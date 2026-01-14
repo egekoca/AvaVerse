@@ -144,6 +144,53 @@ export class Game {
       }
     });
 
+    // Listen for primary domain cleared
+    window.addEventListener('primaryDomainCleared', async () => {
+      console.log('Primary domain cleared');
+      
+      // Clear stored somName
+      if (this.playerManager) {
+        this.playerManager.setCurrentSomName(null);
+        
+        // Update player label to show wallet address
+        const profile = ProfileService.getCurrentProfile();
+        if (profile && this.player) {
+          this.playerManager.updatePlayerLabel(profile, null);
+        }
+      }
+    });
+
+    // Listen for domain name refresh (after operations like swap, deposit, etc.)
+    window.addEventListener('refreshDomainName', async (e) => {
+      const { account } = e.detail;
+      if (!account || !this.playerManager) return;
+      
+      const profile = ProfileService.getCurrentProfile();
+      if (!profile || profile.wallet_address !== account) return;
+      
+      try {
+        // Only show domain if it's set as primary on-chain
+        const { domainService } = await import('../services/DomainService.js');
+        const primaryDomain = await domainService.getPrimaryDomain(account);
+        
+        if (primaryDomain && primaryDomain.trim()) {
+          // Only set if there's a valid primary domain (set primary)
+          const domainName = primaryDomain.endsWith('.somi') ? primaryDomain : `${primaryDomain}.somi`;
+          this.playerManager.setCurrentSomName(domainName);
+          this.playerManager.updatePlayerLabel(profile, domainName);
+        } else {
+          // No primary domain set - show wallet address
+          this.playerManager.setCurrentSomName(null);
+          this.playerManager.updatePlayerLabel(profile, null);
+        }
+      } catch (err) {
+        console.warn('Failed to refresh domain name for player:', err);
+        // Fallback to wallet address (no domain shown)
+        this.playerManager.setCurrentSomName(null);
+        this.playerManager.updatePlayerLabel(profile, null);
+      }
+    });
+
     window.addEventListener('walletDisconnected', () => {
       this.resetPlayerState();
     });
@@ -233,9 +280,9 @@ export class Game {
     this.sceneManager.add(this.player.getMesh());
   }
 
-  handleWalletConnected(detail) {
+  async handleWalletConnected(detail) {
     if (this.playerManager) {
-      this.playerManager.handleWalletConnected(detail);
+      await this.playerManager.handleWalletConnected(detail);
     }
   }
 

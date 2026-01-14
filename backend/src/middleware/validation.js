@@ -1,0 +1,110 @@
+/**
+ * Input Validation Middleware
+ * Validation rules for API endpoints using express-validator
+ */
+import { body, param, query, validationResult } from 'express-validator';
+
+/**
+ * Validation error handler middleware
+ */
+export const handleValidationErrors = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      error: 'Validation Error',
+      message: 'Invalid input data',
+      errors: errors.array()
+    });
+  }
+  next();
+};
+
+/**
+ * Wallet address validation
+ * Ethereum address format: 0x followed by 40 hex characters
+ */
+const walletAddressRegex = /^0x[a-fA-F0-9]{40}$/;
+
+/**
+ * Domain name validation
+ * Alphanumeric and hyphens, 3-63 characters
+ */
+const domainNameRegex = /^[a-zA-Z0-9-]{3,63}$/;
+
+// Wallet address param validation
+export const validateWalletAddress = [
+  param('address')
+    .matches(walletAddressRegex)
+    .withMessage('Invalid wallet address format'),
+  handleValidationErrors
+];
+
+// XP amount validation
+export const validateXPAmount = [
+  body('amount')
+    .isInt({ min: 0, max: 10000 })
+    .withMessage('XP amount must be an integer between 0 and 10000'),
+  handleValidationErrors
+];
+
+// Position validation
+export const validatePosition = [
+  body('x')
+    .isFloat()
+    .withMessage('X coordinate must be a number'),
+  body('z')
+    .isFloat()
+    .withMessage('Z coordinate must be a number'),
+  body('y')
+    .optional()
+    .isFloat()
+    .withMessage('Y coordinate must be a number'),
+  handleValidationErrors
+];
+
+// Stats validation
+export const validateStats = [
+  body('stat')
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage('Stat key is required'),
+  body('increment')
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage('Increment must be a positive integer'),
+  handleValidationErrors
+];
+
+// NFT validation
+export const validateNFT = [
+  body('tokenId')
+    .optional()
+    .isString()
+    .withMessage('Token ID must be a string'),
+  body('contractAddress')
+    .optional()
+    .matches(walletAddressRegex)
+    .withMessage('Contract address must be a valid Ethereum address'),
+  handleValidationErrors
+];
+
+// Leaderboard limit validation
+export const validateLeaderboardLimit = [
+  query('limit')
+    .optional()
+    .isInt({ min: 1, max: 100 })
+    .withMessage('Limit must be an integer between 1 and 100'),
+  handleValidationErrors
+];
+
+// Domain name validation
+export const validateDomainName = [
+  body('domain')
+    .optional()
+    .isString()
+    .trim()
+    .matches(domainNameRegex)
+    .withMessage('Domain name must be 3-63 alphanumeric characters or hyphens'),
+  handleValidationErrors
+];

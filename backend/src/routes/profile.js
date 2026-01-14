@@ -4,32 +4,41 @@
  */
 import { Router } from 'express';
 import { ProfileController } from '../controllers/ProfileController.js';
+import {
+  validateWalletAddress,
+  validateXPAmount,
+  validatePosition,
+  validateStats,
+  validateNFT,
+  validateLeaderboardLimit
+} from '../middleware/validation.js';
+import { xpLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
 // Get leaderboard
-router.get('/leaderboard', ProfileController.getLeaderboard);
+router.get('/leaderboard', validateLeaderboardLimit, ProfileController.getLeaderboard);
 
 // Somnia Domain Lookup (Proxy to avoid CORS)
-router.get('/domain/:address', ProfileController.getSomniaDomain);
+router.get('/domain/:address', validateWalletAddress, ProfileController.getSomniaDomain);
 
 // Get profile by address
-router.get('/:address', ProfileController.getProfile);
+router.get('/:address', validateWalletAddress, ProfileController.getProfile);
 
 // Create or update profile
-router.post('/:address', ProfileController.createOrUpdateProfile);
-router.put('/:address', ProfileController.createOrUpdateProfile);
+router.post('/:address', validateWalletAddress, ProfileController.createOrUpdateProfile);
+router.put('/:address', validateWalletAddress, ProfileController.createOrUpdateProfile);
 
-// Add XP
-router.post('/:address/xp', ProfileController.addXP);
+// Add XP (with rate limiting and validation)
+router.post('/:address/xp', xpLimiter, validateWalletAddress, validateXPAmount, ProfileController.addXP);
 
 // Add NFT
-router.post('/:address/nfts', ProfileController.addNFT);
+router.post('/:address/nfts', validateWalletAddress, validateNFT, ProfileController.addNFT);
 
 // Update stats
-router.post('/:address/stats', ProfileController.updateStats);
+router.post('/:address/stats', validateWalletAddress, validateStats, ProfileController.updateStats);
 
 // Update position
-router.post('/:address/position', ProfileController.updatePosition);
+router.post('/:address/position', validateWalletAddress, validatePosition, ProfileController.updatePosition);
 
 export { router as profileRoutes };

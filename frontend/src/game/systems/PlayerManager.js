@@ -57,11 +57,8 @@ export class PlayerManager {
   }
 
 
-  handleWalletConnected(detail) {
+  async handleWalletConnected(detail) {
     const { profile, somName } = detail;
-    
-    // Store somName for later use
-    this.currentSomName = somName || null;
     
     if (this.player && profile) {
       // Always start at spawn point (0, 0, 0)
@@ -72,8 +69,30 @@ export class PlayerManager {
         // TODO: Implement visual updates
       }
 
-      // Update Name Label with Somnia domain support
-      this.updatePlayerLabel(profile, somName);
+      // Only use somName if it's actually a primary domain (set primary)
+      // Check primary domain from service to ensure it's set as primary
+      let primaryDomain = null;
+      try {
+        const { domainService } = await import('../../services/DomainService.js');
+        primaryDomain = await domainService.getPrimaryDomain(profile.wallet_address);
+        
+        if (primaryDomain && primaryDomain.trim()) {
+          // Only set if there's a valid primary domain
+          const domainName = primaryDomain.endsWith('.somi') ? primaryDomain : `${primaryDomain}.somi`;
+          this.currentSomName = domainName;
+          this.updatePlayerLabel(profile, domainName);
+        } else {
+          // No primary domain set - show wallet address
+          this.currentSomName = null;
+          this.updatePlayerLabel(profile, null);
+        }
+      } catch (err) {
+        console.warn('Failed to check primary domain on wallet connect:', err);
+        // Fallback: only use somName if it was explicitly set as primary
+        // Otherwise show wallet address
+        this.currentSomName = null;
+        this.updatePlayerLabel(profile, null);
+      }
     }
   }
 

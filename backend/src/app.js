@@ -1,20 +1,46 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import { gameRoutes } from './routes/game.js';
 import { defiRoutes } from './routes/defi.js';
 import { profileRoutes } from './routes/profile.js';
+import { globalLimiter, xpLimiter, profileLimiter, gameLimiter } from './middleware/rateLimiter.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// Middleware
-app.use(cors());
-app.use(express.json());
+// Security middleware
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'"],
+      imgSrc: ["'self'", "data:", "https:"],
+    },
+  },
+  crossOriginEmbedderPolicy: false, // Allow external resources
+}));
 
-// Routes
-app.use('/api/game', gameRoutes);
+// CORS configuration - Allow all origins (backend doesn't need to know frontend URL)
+app.use(cors({
+  origin: true, // Allow all origins
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
+
+// Body parsing
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Global rate limiting
+app.use('/api', globalLimiter);
+
+// Routes with endpoint-specific rate limiting
+app.use('/api/game', gameLimiter, gameRoutes);
 app.use('/api/defi', defiRoutes);
-app.use('/api/profile', profileRoutes);
+app.use('/api/profile', profileLimiter, profileRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -130,6 +130,47 @@ export class Header {
       }
     });
 
+    // Primary domain cleared event
+    window.addEventListener('primaryDomainCleared', async () => {
+      console.log('Primary domain cleared in header');
+      
+      // Update wallet address display to show short address
+      if (this.isConnected && this.account) {
+        this.somName = null;
+        const shortAddr = `${this.account.slice(0, 6)}...${this.account.slice(-4)}`;
+        this.setWalletLabel(shortAddr);
+      }
+    });
+
+    // Refresh domain name after swap or other operations
+    window.addEventListener('refreshDomainName', async (e) => {
+      const { account } = e.detail;
+      if (account && this.account === account && this.isConnected) {
+        // Re-resolve domain name
+        try {
+          const primaryDomain = await this.domainService.getPrimaryDomain(account);
+          if (primaryDomain) {
+            this.somName = `${primaryDomain}.somi`;
+            this.setWalletLabel(this.somName);
+          } else {
+            // Fallback to SomniaNameService
+            const somName = await SomniaNameService.getPrimarySomName(account);
+            if (somName) {
+              this.somName = somName;
+              this.setWalletLabel(somName);
+            } else {
+              // No domain found - show short address
+              const shortAddr = `${account.slice(0, 6)}...${account.slice(-4)}`;
+              this.setWalletLabel(shortAddr);
+              this.somName = null;
+            }
+          }
+        } catch (err) {
+          console.warn('Failed to refresh domain name:', err);
+        }
+      }
+    });
+
     // Check existing connection
     this.checkConnection();
 
