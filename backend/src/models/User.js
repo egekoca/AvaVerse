@@ -17,7 +17,7 @@ export class User {
       swapsCompleted: 0,
       lendingActions: 0,
       nftsMinted: 0,
-      faucetClaims: 0
+      gamesPlayed: 0
     };
     this.achievements = data.achievements || [];
     this.visual_config = data.visual_config || {
@@ -67,7 +67,7 @@ export class User {
         swapsCompleted: 0,
         lendingActions: 0,
         nftsMinted: 0,
-        faucetClaims: 0
+        gamesPlayed: 0
       },
       visual_config: {
         lightColor: '#00ffff',

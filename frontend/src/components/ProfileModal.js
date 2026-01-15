@@ -93,9 +93,9 @@ export class ProfileModal {
                   <span class="stat-value minted-count">0</span>
                   <span class="stat-label">MINTED</span>
                 </div>
-                <div class="stat-item stat-faucet">
-                  <span class="stat-value faucet-count">0</span>
-                  <span class="stat-label">CLAIMS</span>
+                <div class="stat-item stat-games">
+                  <span class="stat-value games-count">0</span>
+                  <span class="stat-label">GAMES</span>
                 </div>
               </div>
             </div>
@@ -255,7 +255,7 @@ export class ProfileModal {
       this.element.querySelector('.swaps-count').textContent = profile.stats.swapsCompleted || 0;
       this.element.querySelector('.lending-count').textContent = profile.stats.lendingActions || 0;
       this.element.querySelector('.minted-count').textContent = profile.stats.nftsMinted || 0;
-      this.element.querySelector('.faucet-count').textContent = profile.stats.faucetClaims || 0;
+      this.element.querySelector('.games-count').textContent = profile.stats.gamesPlayed || 0;
     }
     
     // NFTs

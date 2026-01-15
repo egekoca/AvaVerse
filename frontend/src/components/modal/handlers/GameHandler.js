@@ -2,6 +2,8 @@
  * Game Handler
  * Handles casino game interactions (Coin Flip, Dice Roll)
  */
+import { ProfileService } from '../../../services/ProfileService.js';
+
 export class GameHandler {
   constructor(modal) {
     this.modal = modal;
@@ -157,7 +159,7 @@ export class GameHandler {
       coinDisplay.classList.add('flipping');
       coinResult.textContent = 'Flipping...';
 
-      setTimeout(() => {
+      setTimeout(async () => {
         const result = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
         const won = result === choice.toUpperCase();
         
@@ -170,6 +172,12 @@ export class GameHandler {
         } else {
           coinResult.textContent = `YOU LOSE! Result: ${result}`;
           coinResult.style.color = '#ff0000';
+        }
+
+        // Update games played stat
+        const walletAddress = this.modal.walletAddress;
+        if (walletAddress) {
+          await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
         }
 
         isFlipping = false;
@@ -335,7 +343,7 @@ export class GameHandler {
       diceDisplay.classList.add('rolling');
       diceResult.textContent = 'Rolling...';
 
-      setTimeout(() => {
+      setTimeout(async () => {
         const result = Math.floor(Math.random() * 6) + 1;
         const won = result === selectedNumber;
         
@@ -348,6 +356,12 @@ export class GameHandler {
         } else {
           diceResult.textContent = `YOU LOSE! Rolled: ${result}, You chose: ${selectedNumber}`;
           diceResult.style.color = '#ff0000';
+        }
+
+        // Update games played stat
+        const walletAddress = this.modal.walletAddress;
+        if (walletAddress) {
+          await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
         }
 
         isRolling = false;

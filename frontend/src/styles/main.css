@@ -615,18 +615,18 @@ body {
   box-shadow: 0 0 15px rgba(0, 255, 136, 0.3);
 }
 
-.stat-faucet {
+.stat-games {
   border-color: rgba(255, 170, 0, 0.4);
   background: rgba(255, 170, 0, 0.08);
 }
-.stat-faucet .stat-value {
+.stat-games .stat-value {
   color: #ffaa00;
   text-shadow: 0 0 15px rgba(255, 170, 0, 0.6);
 }
-.stat-faucet .stat-label {
+.stat-games .stat-label {
   color: #cc8800;
 }
-.stat-faucet:hover {
+.stat-games:hover {
   transform: translateY(-2px);
   border-color: #ffaa00;
   box-shadow: 0 0 15px rgba(255, 170, 0, 0.3);
@@ -1920,12 +1920,12 @@ button#header-connect.hidden {
   text-shadow: 0 0 10px rgba(0, 255, 153, 0.6) !important;
 }
 
-/* CLAIMS: Orange/Gold */
-.stat-faucet {
+/* GAMES: Orange/Gold */
+.stat-games {
   border-color: #ffaa00 !important;
   box-shadow: 0 0 5px rgba(255, 170, 0, 0.3);
 }
-.stat-faucet .stat-value {
+.stat-games .stat-value {
   color: #ffaa00 !important;
   text-shadow: 0 0 10px rgba(255, 170, 0, 0.6) !important;
 }
@@ -2135,8 +2135,8 @@ button#header-connect.hidden {
   text-shadow: 0 0 5px rgba(0, 255, 153, 0.6) !important;
 }
 
-/* CLAIMS: Orange/Gold */
-.stat-faucet .stat-label {
+/* GAMES: Orange/Gold */
+.stat-games .stat-label {
   color: #ffaa00 !important;
   text-shadow: 0 0 5px rgba(255, 170, 0, 0.6) !important;
 }
