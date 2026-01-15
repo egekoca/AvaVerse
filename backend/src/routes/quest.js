@@ -1,0 +1,28 @@
+/**
+ * Quest Routes
+ * API endpoints for SomniaQuest integration
+ */
+import { Router } from 'express';
+import { QuestController } from '../controllers/QuestController.js';
+import { validateWalletAddress } from '../middleware/validation.js';
+import { questGetLimiter, questPostLimiter } from '../middleware/rateLimiter.js';
+
+const router = Router();
+
+// Log activity (POST /api/quest/activity)
+router.post('/activity', questPostLimiter, QuestController.logActivity);
+
+// Quest status check endpoints (with higher rate limit for polling)
+// GET /api/quest/swap-somi-wsomi/:address
+router.get('/swap-somi-wsomi/:address', questGetLimiter, validateWalletAddress, QuestController.checkSwapQuest);
+
+// GET /api/quest/domain-purchase/:address
+router.get('/domain-purchase/:address', questGetLimiter, validateWalletAddress, QuestController.checkDomainQuest);
+
+// GET /api/quest/nft-mint/:address
+router.get('/nft-mint/:address', questGetLimiter, validateWalletAddress, QuestController.checkNFTQuest);
+
+// GET /api/quest/game-win/:address
+router.get('/game-win/:address', questGetLimiter, validateWalletAddress, QuestController.checkGameQuest);
+
+export { router as questRoutes };

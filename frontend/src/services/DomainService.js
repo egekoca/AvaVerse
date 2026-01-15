@@ -16,6 +16,7 @@
 import { ethers } from 'ethers';
 import { DOMAIN_CONFIG, DOMAIN_REGISTRY_ABI } from '../config/domain.config.js';
 import { SwapService } from './SwapService.js';
+import { QuestService } from './QuestService.js';
 
 export class DomainService {
   /**
@@ -372,6 +373,12 @@ export class DomainService {
       console.log('Saving domain to storage for address:', signerAddress);
       this.addDomainToStorage(signerAddress, registeredDomain);
       console.log('Domain saved to storage. Current domains:', this.getDomainsFromStorage(signerAddress));
+
+      // Log quest activity for SomniaQuest
+      QuestService.logActivity(signerAddress, 'domain_purchase', {
+        domain: registeredDomain,
+        txHash: tx.hash
+      });
 
       return {
         success: true,

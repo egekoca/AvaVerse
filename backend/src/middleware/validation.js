@@ -108,3 +108,12 @@ export const validateDomainName = [
     .withMessage('Domain name must be 3-63 alphanumeric characters or hyphens'),
   handleValidationErrors
 ];
+
+// Quest type validation
+const validQuestTypes = ['swap-somi-wsomi', 'domain-purchase', 'nft-mint', 'game-win'];
+export const validateQuestType = [
+  param('type')
+    .isIn(validQuestTypes)
+    .withMessage(`Quest type must be one of: ${validQuestTypes.join(', ')}`),
+  handleValidationErrors
+];

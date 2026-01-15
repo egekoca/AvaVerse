@@ -3,6 +3,7 @@
  * Handles casino game interactions (Coin Flip, Dice Roll)
  */
 import { ProfileService } from '../../../services/ProfileService.js';
+import { QuestService } from '../../../services/QuestService.js';
 
 export class GameHandler {
   constructor(modal) {
@@ -178,6 +179,15 @@ export class GameHandler {
         const walletAddress = this.modal.walletAddress;
         if (walletAddress) {
           await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
+          
+          // Log quest activity for SomniaQuest (only if won)
+          if (won) {
+            QuestService.logActivity(walletAddress, 'game_win', {
+              gameType: 'coinflip',
+              outcome: 'win',
+              result: result
+            });
+          }
         }
 
         isFlipping = false;
@@ -362,6 +372,16 @@ export class GameHandler {
         const walletAddress = this.modal.walletAddress;
         if (walletAddress) {
           await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
+          
+          // Log quest activity for SomniaQuest (only if won)
+          if (won) {
+            QuestService.logActivity(walletAddress, 'game_win', {
+              gameType: 'dice',
+              outcome: 'win',
+              result: result,
+              selectedNumber: selectedNumber
+            });
+          }
         }
 
         isRolling = false;

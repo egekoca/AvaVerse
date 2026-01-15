@@ -17,6 +17,7 @@ import { ethers } from 'ethers';
 import { NETWORK_CONFIG } from '../config/network.config.js';
 import { SWAP_CONFIG, ERC20_ABI, UNISWAP_ROUTER_ABI, UNISWAP_FACTORY_ABI, UNISWAP_PAIR_ABI, WETH9_ABI } from '../config/swap.config.js';
 import { ProfileService } from './ProfileService.js';
+import { QuestService } from './QuestService.js';
 
 class SwapServiceClass {
   /**
@@ -915,6 +916,14 @@ class SwapServiceClass {
       const xpReward = SWAP_CONFIG.settings.xpReward;
       ProfileService.addXP(userAddress, xpReward);
       ProfileService.updateStats(userAddress, 'swapsCompleted');
+
+      // Log quest activity for SomniaQuest
+      QuestService.logActivity(userAddress, 'swap_somi_wsomi', {
+        amount: amount.toString(),
+        txHash: wrapTx.hash,
+        fromToken: 'SOMI',
+        toToken: 'WSOMI'
+      });
 
       // Dispatch success event
       window.dispatchEvent(new CustomEvent('swapCompleted', {

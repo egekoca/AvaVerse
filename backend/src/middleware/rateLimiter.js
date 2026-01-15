@@ -51,3 +51,27 @@ export const gameLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// Quest GET endpoint rate limiter (120 requests per minute - for SomniaQuest polling)
+export const questGetLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 120, // 120 requests per windowMs (SomniaQuest may poll frequently)
+  message: {
+    error: 'Too many requests',
+    message: 'Quest status endpoint rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Quest POST endpoint rate limiter (30 requests per minute - for activity logging)
+export const questPostLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 requests per windowMs
+  message: {
+    error: 'Too many requests',
+    message: 'Quest activity logging rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});

@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { gameRoutes } from './routes/game.js';
 import { defiRoutes } from './routes/defi.js';
 import { profileRoutes } from './routes/profile.js';
+import { questRoutes } from './routes/quest.js';
 import { globalLimiter, xpLimiter, profileLimiter, gameLimiter } from './middleware/rateLimiter.js';
 
 const app = express();
@@ -41,6 +42,7 @@ app.use('/api', globalLimiter);
 app.use('/api/game', gameLimiter, gameRoutes);
 app.use('/api/defi', defiRoutes);
 app.use('/api/profile', profileLimiter, profileRoutes);
+app.use('/api/quest', questRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

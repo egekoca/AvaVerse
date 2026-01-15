@@ -17,6 +17,7 @@ import { SwapService } from '../services/SwapService.js';
 import { GearboxService } from '../services/GearboxService.js';
 import { domainService } from '../services/DomainService.js';
 import { BridgeService } from '../services/BridgeService.js';
+import { QuestService } from '../services/QuestService.js';
 import { SWAP_CONFIG } from '../config/swap.config.js';
 import { NotificationManager } from './modal/utils/NotificationManager.js';
 import { NetworkManager } from './modal/utils/NetworkManager.js';
@@ -686,6 +687,13 @@ export class Modal {
         break;
       case 'mint':
         await this.simulateTransaction(button, 'NFT MINTED: CYBER PUNK #8842', 150);
+        // Log quest activity for SomniaQuest
+        if (this.walletAddress) {
+          QuestService.logActivity(this.walletAddress, 'nft_mint', {
+            nftId: 'CYBER_PUNK_8842',
+            nftName: 'CYBER PUNK #8842'
+          });
+        }
         break;
       default:
         console.log('Unknown action:', action);
