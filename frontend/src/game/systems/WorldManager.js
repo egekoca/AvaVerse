@@ -11,7 +11,7 @@ import {
   buildSwapCity,
   buildLendingTower,
   buildMintLab,
-  buildGoldFaucet,
+  buildGameHouse,
   buildDomainHub,
   buildBridge
 } from '../builders/BuildingBuilders.js';
@@ -19,7 +19,7 @@ import {
   generateSwapContent,
   generateLendingContent,
   generateMintContent,
-  generateFaucetContent,
+  generateGameHouseContent,
   generateDomainContent,
   generateBridgeContent
 } from '../../components/ModalContent.js';
@@ -68,7 +68,7 @@ export class WorldManager {
 
   createInteractiveBuildings() {
     const dist = CONFIG.city.buildingDistance;
-    const domainX = -dist * 3; // further left of faucet lane
+    const domainX = -dist * 3; // further left of game house lane
     const domainZ = dist;
     const bridgeX = -dist * 3.0; // Left of Lend, not too close to edge
     const bridgeZ = -dist * 1.0; // Align roughly with Lend's Z row
@@ -79,7 +79,7 @@ export class WorldManager {
       { x: dist, z: -dist, w: mainColliderSize, d: mainColliderSize }, // Swap
       { x: -dist, z: -dist, w: mainColliderSize, d: mainColliderSize }, // Lend
       { x: dist, z: dist, w: mainColliderSize, d: mainColliderSize }, // Mint
-      { x: -dist, z: dist, w: mainColliderSize, d: mainColliderSize }, // Faucet
+      { x: -dist, z: dist, w: mainColliderSize, d: mainColliderSize }, // Game House
       { x: domainX, z: domainZ, w: mainColliderSize, d: mainColliderSize }, // Domain
       { x: bridgeX, z: bridgeZ, w: mainColliderSize * 0.6, d: mainColliderSize * 0.6 } // Bridge (smaller collider)
     );
@@ -140,19 +140,19 @@ export class WorldManager {
     this.scene.add(mintBuilding.getMesh());
     this.buildings.push(mintBuilding);
 
-    // GOLD FAUCET
-    const faucetBuilding = new Building({
+    // GAME HOUSE (CASINO)
+    const gameHouseBuilding = new Building({
       x: -dist,
       z: dist,
       color: CONFIG.colors.gold,
-      title: 'STT FAUCET',
-      subtitle: 'DAILY REWARDS',
-      type: 'CLAIM',
-      builderFn: buildGoldFaucet,
-      contentGenerator: generateFaucetContent
+      title: 'GAME HOUSE',
+      subtitle: 'CASINO GAMES',
+      type: 'GAME',
+      builderFn: buildGameHouse,
+      contentGenerator: generateGameHouseContent
     });
-    this.scene.add(faucetBuilding.getMesh());
-    this.buildings.push(faucetBuilding);
+    this.scene.add(gameHouseBuilding.getMesh());
+    this.buildings.push(gameHouseBuilding);
 
     // SOMNIA DOMAIN SERVICE (center hub)
     const domainBuilding = new Building({

@@ -2,7 +2,7 @@
  * Modal Content Generators
  * Content generator functions for each building type
  */
-import { FaucetService } from '../services/FaucetService.js';
+// FaucetService removed - Game House replaces faucet
 import { SomniaNameService } from '../services/SomniaNameService.js';
 import { ProfileService } from '../services/ProfileService.js';
 import { SwapService } from '../services/SwapService.js';
@@ -711,6 +711,112 @@ export function generateFaucetContent(walletAddress = null) {
 }
 
 /**
+ * Generate Game House (Casino) UI content
+ * @param {string} walletAddress - Connected wallet address (optional)
+ */
+export function generateGameHouseContent(walletAddress = null) {
+  const isConnected = !!walletAddress;
+
+  return `
+    <style>
+      .game-house-container {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        padding: 10px;
+      }
+      .game-selection {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+      }
+      .game-card {
+        background: rgba(0, 0, 0, 0.4);
+        border: 2px solid rgba(255, 170, 0, 0.5);
+        border-radius: 12px;
+        padding: 20px;
+        cursor: pointer;
+        transition: all 0.3s;
+        text-align: center;
+      }
+      .game-card:hover {
+        border-color: rgba(255, 170, 0, 1);
+        background: rgba(255, 170, 0, 0.1);
+        transform: translateY(-2px);
+      }
+      .game-card.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .game-icon {
+        font-size: 48px;
+        margin-bottom: 10px;
+      }
+      .game-title {
+        font-family: 'Courier New', monospace;
+        font-size: 18px;
+        font-weight: bold;
+        color: #ffaa00;
+        margin-bottom: 8px;
+      }
+      .game-description {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 10px;
+      }
+      .game-play-btn {
+        background: rgba(255, 170, 0, 0.2);
+        border: 1px solid #ffaa00;
+        color: #ffaa00;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-family: 'Courier New', monospace;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .game-play-btn:hover:not(.disabled) {
+        background: rgba(255, 170, 0, 0.4);
+      }
+      .game-play-btn.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .casino-welcome {
+        text-align: center;
+        color: #ffaa00;
+        font-family: 'Courier New', monospace;
+        font-size: 14px;
+        margin-bottom: 10px;
+      }
+    </style>
+    <div class="game-house-container">
+      <div class="casino-welcome">
+        ⚡ WELCOME TO THE GAME HOUSE ⚡
+      </div>
+      <div class="game-selection">
+        <div class="game-card" data-game="coinflip">
+          <div class="game-icon">🪙</div>
+          <div class="game-title">COIN FLIP</div>
+          <div class="game-description">Heads or Tails?<br/>50/50 chance to win</div>
+          <button class="game-play-btn" data-action="play-coinflip" ${!isConnected ? 'disabled class="disabled"' : ''}>
+            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+          </button>
+        </div>
+        <div class="game-card" data-game="dice">
+          <div class="game-icon">🎲</div>
+          <div class="game-title">DICE ROLL</div>
+          <div class="game-description">Roll the dice!<br/>Predict the number</div>
+          <button class="game-play-btn" data-action="play-dice" ${!isConnected ? 'disabled class="disabled"' : ''}>
+            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/**
  * Somnia Domain Service content
  * Two tabs: Register Domain and Domain Management
  */
@@ -1352,7 +1458,7 @@ export default {
   generateSwapContent,
   generateLendingContent,
   generateMintContent,
-  generateFaucetContent,
+  generateGameHouseContent,
   generateDomainContent,
   generateBridgeContent
 };

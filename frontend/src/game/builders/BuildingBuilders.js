@@ -457,133 +457,220 @@ export function buildMintLab(group) {
   group.add(neonText);
 }
 
-// ==================== GOLD FAUCET ====================
-export function buildGoldFaucet(group) {
+// ==================== GAME HOUSE (CASINO THEME) ====================
+export function buildGameHouse(group) {
   const goldNeon = new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false });
   const goldBright = new THREE.MeshBasicMaterial({ color: 0xffcc00, fog: false });
-  // Dark brown-orange (not black)
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x2a1a08, fog: false });
+  // BLACK base - casino aesthetic
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x050505, fog: false });
+  const darkAccent = new THREE.MeshLambertMaterial({ color: 0x0a0a0a, fog: false });
   
-  // Base platform
-  const platform = new THREE.Mesh(
-    new THREE.CylinderGeometry(14, 16, 5, 12),
+  // Casino base - octagonal platform (more interesting than box)
+  const baseRadius = 16;
+  const baseHeight = 2;
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(baseRadius, baseRadius, baseHeight, 8),
     bodyMat
   );
-  platform.position.y = 2.5;
-  setAlwaysVisible(platform);
-  group.add(platform);
+  base.position.y = 1;
+  setAlwaysVisible(base);
+  group.add(base);
 
-  // Platform neon edge
-  group.add(createNeonRing(15, 0.8, 0xffaa00, 0.5));
-  group.add(createNeonRing(15, 0.8, 0xffaa00, 5));
+  // Base golden neon ring
+  group.add(createNeonRing(baseRadius + 1, 0.4, 0xffaa00, 0.3));
 
-  // Main vertical pipe
-  const mainPipe = new THREE.Mesh(
-    new THREE.CylinderGeometry(4, 4, 40, 12),
+  // Main casino structure - octagonal tower (unique casino design)
+  const towerRadius = 14;
+  const towerHeight = 28;
+  
+  // Main tower body (octagonal)
+  const mainTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(towerRadius, towerRadius, towerHeight, 8),
     bodyMat
   );
-  mainPipe.position.y = 25;
-  setAlwaysVisible(mainPipe);
-  group.add(mainPipe);
+  mainTower.position.y = towerHeight / 2 + 1;
+  setAlwaysVisible(mainTower);
+  group.add(mainTower);
 
-  // Pipe neon rings
-  group.add(createNeonRing(5, 0.5, 0xffcc00, 10));
-  group.add(createNeonRing(5, 0.5, 0xffcc00, 25));
-  group.add(createNeonRing(5, 0.5, 0xffcc00, 40));
+  // Golden vertical stripes (casino style, like slot machines) - OPTIMIZED: 8 -> 4
+  const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffcc00, fog: false });
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * Math.PI * 2;
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, towerHeight, 0.4),
+      stripeMat
+    );
+    stripe.position.set(
+      Math.cos(angle) * towerRadius,
+      towerHeight / 2 + 1,
+      Math.sin(angle) * towerRadius
+    );
+    setAlwaysVisible(stripe);
+    group.add(stripe);
+  }
 
-  // Top cap
-  const topCap = new THREE.Mesh(
-    new THREE.SphereGeometry(5, 16, 16),
-    bodyMat
+  // Horizontal golden neon rings (casino bands) - OPTIMIZED: 4 -> 3
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(towerRadius + 0.2, 0.5, 8, 8),
+      goldNeon
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 6 + i * 9;
+    setAlwaysVisible(ring);
+    group.add(ring);
+  }
+
+  // Casino window lights (circular, like casino portholes) - OPTIMIZED: 24 -> 12 windows
+  const windowLightMat = new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false, transparent: true, opacity: 0.8 });
+  const windowRows = 2; // Reduced from 3
+  const windowsPerRow = 6; // Reduced from 8
+  
+  for (let row = 0; row < windowRows; row++) {
+    const rowY = 6 + row * 12;
+    for (let i = 0; i < windowsPerRow; i++) {
+      const angle = (i / windowsPerRow) * Math.PI * 2;
+      const window = new THREE.Mesh(
+        new THREE.CircleGeometry(1.2, 8), // Reduced segments: 16 -> 8
+        windowLightMat
+      );
+      window.position.set(
+        Math.cos(angle) * (towerRadius - 0.3),
+        rowY,
+        Math.sin(angle) * (towerRadius - 0.3)
+      );
+      window.lookAt(new THREE.Vector3(0, rowY, 0));
+      setAlwaysVisible(window);
+      group.add(window);
+    }
+  }
+
+  // Middle section - smaller octagon (stepped design)
+  const middleRadius = towerRadius - 2;
+  const middleHeight = 8;
+  const middleTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(middleRadius, middleRadius, middleHeight, 8),
+    darkAccent
   );
-  topCap.position.y = 45;
-  setAlwaysVisible(topCap);
-  group.add(topCap);
+  middleTower.position.y = towerHeight + middleHeight / 2 + 1;
+  setAlwaysVisible(middleTower);
+  group.add(middleTower);
 
-  // Spout arm
-  const spout = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.5, 2.5, 15, 8),
-    bodyMat
+  // Middle section golden ring - OPTIMIZED: reduced segments
+  const middleRing = new THREE.Mesh(
+    new THREE.TorusGeometry(middleRadius + 0.2, 0.5, 8, 8),
+    goldNeon
   );
-  spout.position.set(8, 40, 0);
-  spout.rotation.z = Math.PI / 2;
-  setAlwaysVisible(spout);
-  group.add(spout);
+  middleRing.rotation.x = Math.PI / 2;
+  middleRing.position.y = towerHeight + 1;
+  setAlwaysVisible(middleRing);
+  group.add(middleRing);
 
-  // Spout tip (downward)
-  const spoutTip = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.5, 2, 10, 8),
-    bodyMat
+  // Top section - smallest octagon (crown)
+  const topRadius = middleRadius - 2;
+  const topHeight = 6;
+  const topTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(topRadius, topRadius, topHeight, 8),
+    darkAccent
   );
-  spoutTip.position.set(15, 36, 0);
-  spoutTip.rotation.z = 0.2;
-  setAlwaysVisible(spoutTip);
-  group.add(spoutTip);
+  topTower.position.y = towerHeight + middleHeight + topHeight / 2 + 1;
+  setAlwaysVisible(topTower);
+  group.add(topTower);
 
-  // Spout neon ring
-  const spoutRing = new THREE.Mesh(
-    new THREE.TorusGeometry(3, 0.4, 8, 32),
+  // Top golden ring - OPTIMIZED: reduced segments
+  const topRing = new THREE.Mesh(
+    new THREE.TorusGeometry(topRadius + 0.2, 0.5, 8, 8),
     goldBright
   );
-  spoutRing.position.set(15, 40, 0);
-  spoutRing.rotation.x = Math.PI / 2;
-  setAlwaysVisible(spoutRing);
-  group.add(spoutRing);
+  topRing.rotation.x = Math.PI / 2;
+  topRing.position.y = towerHeight + middleHeight + 1;
+  setAlwaysVisible(topRing);
+  group.add(topRing);
 
-  // WATER STREAM - bright orange neon
-  const waterStream = new THREE.Mesh(
-    new THREE.CylinderGeometry(1, 2, 28, 8),
-    new THREE.MeshBasicMaterial({
-      color: 0xffaa00,
-      transparent: true,
-      opacity: 0.85,
-      fog: false
-    })
-  );
-  waterStream.position.set(15, 17, 0);
-  setAlwaysVisible(waterStream);
-  group.add(waterStream);
-
-  // Water glow (inner stream)
-  const waterGlow = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.5, 1, 28, 8),
-    new THREE.MeshBasicMaterial({
-      color: 0xffdd00,
-      fog: false
-    })
-  );
-  waterGlow.position.set(15, 17, 0);
-  setAlwaysVisible(waterGlow);
-  group.add(waterGlow);
-
-  // Splash pool
-  const pool = new THREE.Mesh(
-    new THREE.CylinderGeometry(8, 8, 1, 16),
-    new THREE.MeshBasicMaterial({
-      color: 0xffaa00,
-      transparent: true,
-      opacity: 0.3,
-      fog: false
-    })
-  );
-  pool.position.set(15, 1, 0);
-  setAlwaysVisible(pool);
-  group.add(pool);
-
-  // Splash rings
-  group.add(createNeonRing(6, 0.6, 0xffcc00, 2));
-  const innerSplash = createNeonRing(3, 0.4, 0xffdd00, 2.5);
-  innerSplash.position.x = 15;
-  group.add(innerSplash);
+  // Rotating dollar coin on top center
+  const coinContainer = new THREE.Group();
+  coinContainer.position.y = towerHeight + middleHeight + topHeight + 8;
+  group.add(coinContainer);
   
-  const outerSplash = createNeonRing(6, 0.5, 0xffaa00, 2);
-  outerSplash.position.x = 15;
-  group.add(outerSplash);
+  // Dollar coin (cylinder with $ symbol) - OPTIMIZED: reduced segments
+  const coinRadius = 5;
+  const coinThickness = 1;
+  
+  // Coin body (gold) - brighter - OPTIMIZED: 32 -> 16 segments
+  const coinBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(coinRadius, coinRadius, coinThickness, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffd700, fog: false })
+  );
+  coinBody.rotation.x = Math.PI / 2;
+  coinContainer.add(coinBody);
+  
+  // Coin edge (brighter gold) - thicker - OPTIMIZED: reduced segments
+  const coinEdge = new THREE.Mesh(
+    new THREE.TorusGeometry(coinRadius, 0.4, 8, 16),
+    goldBright
+  );
+  coinEdge.rotation.x = Math.PI / 2;
+  coinContainer.add(coinEdge);
+  
+  // Coin glow halo - more prominent - OPTIMIZED: 32 -> 16 segments
+  const coinGlow = new THREE.Mesh(
+    new THREE.RingGeometry(coinRadius + 0.8, coinRadius + 2.5, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.6, fog: false })
+  );
+  coinGlow.rotation.x = Math.PI / 2;
+  coinContainer.add(coinGlow);
+  
+  // $ symbol on coin - larger and more visible
+  const dollarSign = new THREE.Mesh(
+    new THREE.BoxGeometry(3.5, 5, 0.15),
+    new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })
+  );
+  dollarSign.position.z = coinThickness / 2 + 0.15;
+  coinContainer.add(dollarSign);
+  
+  // Additional $ symbol on back side (so it's visible from both sides when rotating)
+  const dollarSignBack = new THREE.Mesh(
+    new THREE.BoxGeometry(3.5, 5, 0.15),
+    new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })
+  );
+  dollarSignBack.position.z = -(coinThickness / 2 + 0.15);
+  dollarSignBack.rotation.y = Math.PI; // Flipped for back side
+  coinContainer.add(dollarSignBack);
+  
+  // Store coin container for animation
+  group.userData.animItem = coinContainer;
+  group.userData.animType = 'rotate'; // Rotate animation for coin
 
-  // Main ground ring
-  group.add(createNeonRing(18, 1, 0xffaa00, 0.5));
+  // Decorative poker chip elements (casino theme) - OPTIMIZED: 8 -> 4 chips
+  const chipMat = new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false });
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * Math.PI * 2;
+    const chip = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.5, 1.5, 0.3, 8), // Reduced segments: 16 -> 8
+      chipMat
+    );
+    chip.rotation.x = Math.PI / 2;
+    chip.position.set(
+      Math.cos(angle) * (baseRadius + 2),
+      2,
+      Math.sin(angle) * (baseRadius + 2)
+    );
+    setAlwaysVisible(chip);
+    group.add(chip);
+  }
 
-  const neonText = createNeonText('FAUCET', 0xffcc00, 55);
+  // Point lights (golden illumination) - OPTIMIZED: reduced intensity and range
+  const gameLight1 = new THREE.PointLight(0xffaa00, 2, 60);
+  gameLight1.position.set(0, towerHeight / 2 + 1, 0);
+  group.add(gameLight1);
+
+  const gameLight2 = new THREE.PointLight(0xffcc00, 1.5, 50);
+  gameLight2.position.set(0, towerHeight + middleHeight + topHeight + 5, 0);
+  group.add(gameLight2);
+
+  // Removed gameLight3 and spotlight for better performance
+
+  const neonText = createNeonText('GAME HOUSE', 0xffcc00, towerHeight + middleHeight + topHeight + 20);
   group.add(neonText);
 }
 
@@ -795,6 +882,6 @@ export default {
   buildSwapCity,
   buildLendingTower,
   buildMintLab,
-  buildGoldFaucet,
+  buildGameHouse,
   buildBridge
 };

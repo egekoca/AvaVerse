@@ -157,7 +157,11 @@ export class Building {
     if (this.animItem) {
       if (this.animType === 'float') {
         this.animItem.position.y = 25 + Math.sin(Date.now() * 0.003) * 2;
+      } else if (this.animType === 'rotate') {
+        // Rotate coin continuously - faster rotation for better visibility
+        this.animItem.rotation.y += 0.03;
       } else {
+        // Default rotation
         this.animItem.rotation.y += 0.02;
       }
     }

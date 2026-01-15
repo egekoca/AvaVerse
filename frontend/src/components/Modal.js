@@ -13,7 +13,6 @@
  * modal.open('swap', { title: 'SWAP CITY' });
  * ```
  */
-import { FaucetService } from '../services/FaucetService.js';
 import { SwapService } from '../services/SwapService.js';
 import { GearboxService } from '../services/GearboxService.js';
 import { domainService } from '../services/DomainService.js';
@@ -21,7 +20,7 @@ import { BridgeService } from '../services/BridgeService.js';
 import { SWAP_CONFIG } from '../config/swap.config.js';
 import { NotificationManager } from './modal/utils/NotificationManager.js';
 import { NetworkManager } from './modal/utils/NetworkManager.js';
-import { FaucetHandler } from './modal/handlers/FaucetHandler.js';
+import { GameHandler } from './modal/handlers/GameHandler.js';
 import { SwapHandler } from './modal/handlers/SwapHandler.js';
 import { LendingHandler } from './modal/handlers/LendingHandler.js';
 import { DomainHandler } from './modal/handlers/DomainHandler.js';
@@ -39,7 +38,7 @@ export class Modal {
     this.walletAddress = null;
     
     // Initialize handlers
-    this.faucetHandler = new FaucetHandler(this);
+    this.gameHandler = new GameHandler(this);
     this.swapHandler = new SwapHandler(this);
     this.lendingHandler = new LendingHandler(this);
     this.domainHandler = new DomainHandler(this);
@@ -130,8 +129,8 @@ export class Modal {
       this.walletAddress = e.detail.account;
       // Refresh content if modal is open
       if (this.isOpen) {
-        if (this.currentType === 'CLAIM') {
-          await this.faucetHandler.refreshContent();
+        if (this.currentType === 'GAME') {
+          // Game house doesn't need refresh
         } else if (this.currentType === 'SWAP') {
           this.swapHandler.loadBalances();
         } else if (this.currentType === 'LEND') {
@@ -145,8 +144,8 @@ export class Modal {
     window.addEventListener('walletDisconnected', () => {
       this.walletAddress = null;
       if (this.isOpen) {
-        if (this.currentType === 'CLAIM') {
-          this.faucetHandler.refreshContent();
+        if (this.currentType === 'GAME') {
+          // Game house doesn't need refresh
         } else if (this.currentType === 'SWAP') {
           this.swapHandler.refreshContent();
         } else if (this.currentType === 'LEND') {
@@ -157,8 +156,8 @@ export class Modal {
   }
 
   open(title, content, color = null, type = null) {
-    if (type === 'CLAIM') {
-      this.titleEl.innerHTML = `<img src="/somniablack.png" class="modal-title-icon" alt="logo" /> STT Faucet`;
+    if (type === 'GAME') {
+      this.titleEl.textContent = 'GAME HOUSE';
     } else {
       this.titleEl.textContent = title;
     }
@@ -173,9 +172,9 @@ export class Modal {
     this.overlay.classList.add('active');
     this.isOpen = true;
 
-    // Initialize services based on type
-    if (type === 'CLAIM') {
-      FaucetService.init();
+    // Initialize game house UI if needed
+    if (type === 'GAME') {
+      setTimeout(() => this.gameHandler.initUI(), 100);
     }
 
     // Initialize swap UI if needed
@@ -198,8 +197,8 @@ export class Modal {
       setTimeout(async () => await this.domainHandler.initUI(), 100);
     }
 
-    // Hide footer for lending/swap/faucet/bridge modals, but show custom footer for domain
-    if (type === 'LEND' || type === 'SWAP' || type === 'CLAIM' || type === 'BRIDGE') {
+    // Hide footer for lending/swap/game/bridge modals, but show custom footer for domain
+    if (type === 'LEND' || type === 'SWAP' || type === 'GAME' || type === 'BRIDGE') {
       if (this.footerEl) this.footerEl.style.display = 'none';
     } else if (type === 'DOMAIN') {
       // Show footer for domain modal with custom content
@@ -228,10 +227,10 @@ export class Modal {
       `;
     }
 
-    // Hide subtitle/system status for faucet, domain, and bridge modals
+    // Hide subtitle/system status for game, domain, and bridge modals
     const subtitleEl = this.modal.querySelector('.modal-subtitle');
     const systemStatusEl = this.modal.querySelector('.system-status');
-    if (type === 'CLAIM' || type === 'DOMAIN' || type === 'BRIDGE') {
+    if (type === 'GAME' || type === 'DOMAIN' || type === 'BRIDGE') {
       if (subtitleEl) subtitleEl.style.display = 'none';
       if (systemStatusEl) systemStatusEl.style.display = 'none';
     } else {
@@ -617,6 +616,9 @@ export class Modal {
    */
   cleanupHandlers() {
     // Call cleanup on all handlers
+    if (this.gameHandler && typeof this.gameHandler.cleanup === 'function') {
+      this.gameHandler.cleanup();
+    }
     if (this.swapHandler && typeof this.swapHandler.cleanup === 'function') {
       this.swapHandler.cleanup();
     }
@@ -636,8 +638,11 @@ export class Modal {
    */
   async handleAction(action, button) {
     switch (action) {
-      case 'faucet':
-        await this.faucetHandler.handleClaim(button);
+      case 'play-coinflip':
+        this.gameHandler.startGame('coinflip');
+        break;
+      case 'play-dice':
+        this.gameHandler.startGame('dice');
         break;
       case 'swap':
         await this.swapHandler.handleExecute(button);

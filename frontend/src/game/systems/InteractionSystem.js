@@ -88,10 +88,10 @@ export class InteractionSystem {
     const building = this.activeBuilding;
     
     // Generate content based on building type
-    // Faucet (CLAIM), Swap (SWAP), and Lending (LEND) need wallet address
+    // Game (GAME), Swap (SWAP), and Lending (LEND) need wallet address
     let content;
     try {
-      if (building.type === 'CLAIM' || building.type === 'SWAP' || building.type === 'LEND' || building.type === 'DOMAIN' || building.type === 'BRIDGE') {
+      if (building.type === 'GAME' || building.type === 'SWAP' || building.type === 'LEND' || building.type === 'DOMAIN' || building.type === 'BRIDGE') {
         // Try to await (works for both sync and async functions)
         const result = building.contentGenerator(this.walletAddress);
         content = result instanceof Promise ? await result : result;
