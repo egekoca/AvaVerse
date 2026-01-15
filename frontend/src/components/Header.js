@@ -1,6 +1,17 @@
 /**
  * Header Component
  * Main navigation bar with logo, profile, XP, and wallet
+ * 
+ * @class Header
+ * @description Header component displaying game logo, XP/level, and wallet connection status.
+ * Handles wallet connection, displays primary domain name or wallet address, and manages
+ * profile modal access.
+ * 
+ * @example
+ * ```javascript
+ * const header = new Header(profileModal);
+ * header.updateXP(100, 2);
+ * ```
  */
 import { ProfileService } from '../services/ProfileService.js';
 import { SomniaNameService } from '../services/SomniaNameService.js';

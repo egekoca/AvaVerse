@@ -1,12 +1,34 @@
 /**
  * ProfileController
  * Handles profile-related operations using Supabase via User model
+ * 
+ * @class ProfileController
+ * @description Controller for managing user profiles, XP, NFTs, stats, and leaderboard.
+ * All methods are static and handle HTTP requests/responses for profile-related endpoints.
+ * 
+ * @example
+ * ```javascript
+ * router.get('/:address', ProfileController.getProfile);
+ * router.post('/:address/xp', ProfileController.addXP);
+ * ```
  */
 import { User } from '../models/User.js';
 
 export class ProfileController {
   /**
    * Get profile by wallet address
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.address - Wallet address
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Retrieves a user profile by wallet address. Returns 404 if profile not found,
+   * 400 if address is missing, or 500 on server error.
+   * 
+   * @example
+   * GET /api/profile/0x1234...
+   * Response: { id, wallet_address, xp, level, ... }
    */
   static async getProfile(req, res) {
     const { address } = req.params;
@@ -31,6 +53,18 @@ export class ProfileController {
 
   /**
    * Create or update profile (Login/Connect)
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.address - Wallet address
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Creates a new profile or updates last_login timestamp for existing profile.
+   * Returns 400 if address is missing, or 500 on server error.
+   * 
+   * @example
+   * POST /api/profile/0x1234...
+   * Response: { id, wallet_address, xp, level, ... }
    */
   static async createOrUpdateProfile(req, res) {
     const { address } = req.params;
@@ -50,6 +84,22 @@ export class ProfileController {
 
   /**
    * Add XP to profile
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.address - Wallet address
+   * @param {Object} req.body - Request body
+   * @param {number} req.body.amount - XP amount to add
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Adds experience points to a user profile and updates level if threshold is reached.
+   * Returns updated XP, level, and visual_config. Returns 404 if profile not found,
+   * 400 if address or amount is invalid, or 500 on server error.
+   * 
+   * @example
+   * POST /api/profile/0x1234.../xp
+   * Body: { amount: 100 }
+   * Response: { xp: 150, level: 2, added: 100, visual_config: {...} }
    */
   static async addXP(req, res) {
     const { address } = req.params;
@@ -82,6 +132,20 @@ export class ProfileController {
 
   /**
    * Add NFT to profile
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.address - Wallet address
+   * @param {Object} req.body - Request body (NFT data)
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Adds an NFT to a user's profile. Returns 404 if profile not found,
+   * 400 if address or NFT data is missing, or 500 on server error.
+   * 
+   * @example
+   * POST /api/profile/0x1234.../nfts
+   * Body: { tokenId: 1, contract: '0x...', ... }
+   * Response: { id, tokenId, contract, ... }
    */
   static async addNFT(req, res) {
     const { address } = req.params;
@@ -108,6 +172,22 @@ export class ProfileController {
 
   /**
    * Update stats
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.address - Wallet address
+   * @param {Object} req.body - Request body
+   * @param {string} req.body.stat - Stat key to update (e.g., 'swapsCompleted', 'lendingActions')
+   * @param {number} [req.body.increment=1] - Increment amount (default: 1)
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Updates a specific stat for a user profile. Returns 404 if profile not found,
+   * 400 if address or stat key is missing, or 500 on server error.
+   * 
+   * @example
+   * POST /api/profile/0x1234.../stats
+   * Body: { stat: 'swapsCompleted', increment: 1 }
+   * Response: { swapsCompleted: 5, lendingActions: 2, ... }
    */
   static async updateStats(req, res) {
     const { address } = req.params;
@@ -134,6 +214,23 @@ export class ProfileController {
 
   /**
    * Update Position
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.address - Wallet address
+   * @param {Object} req.body - Request body
+   * @param {number} req.body.x - X coordinate
+   * @param {number} [req.body.y=0] - Y coordinate (default: 0)
+   * @param {number} req.body.z - Z coordinate
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Updates the player's position in the 3D world. Returns 404 if profile not found,
+   * 400 if address or position (x, z) is missing, or 500 on server error.
+   * 
+   * @example
+   * POST /api/profile/0x1234.../position
+   * Body: { x: 10, y: 0, z: 20 }
+   * Response: { x: 10, y: 0, z: 20 }
    */
   static async updatePosition(req, res) {
     const { address } = req.params;
@@ -160,6 +257,17 @@ export class ProfileController {
 
   /**
    * Get leaderboard
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.query - Query parameters
+   * @param {number} [req.query.limit=10] - Number of entries to return (default: 10)
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Retrieves the top users by XP. Returns 500 on server error.
+   * 
+   * @example
+   * GET /api/profile/leaderboard?limit=20
+   * Response: [{ wallet_address, xp, level, ... }, ...]
    */
   static async getLeaderboard(req, res) {
     const { limit = 10 } = req.query;
@@ -176,6 +284,19 @@ export class ProfileController {
   /**
    * Get Somnia Domain (.somi) for wallet address
    * Proxies request to somnia.domains API to avoid CORS issues
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.address - Wallet address
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Retrieves the primary .somi domain for a wallet address by proxying
+   * the request to somnia.domains API. Returns empty result if domain not found or API fails.
+   * Returns 400 if address is missing.
+   * 
+   * @example
+   * GET /api/profile/domain/0x1234...
+   * Response: { wallet: '0x1234...', primaryDomain: 'mydomain.somi', hasPrimary: true }
    */
   static async getSomniaDomain(req, res) {
     const { address } = req.params;

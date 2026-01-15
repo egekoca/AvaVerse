@@ -1,6 +1,18 @@
 /**
  * Swap Handler
  * Handles swap UI initialization and swap operations
+ * 
+ * @class SwapHandler
+ * @description Handler for managing the Swap City modal UI and swap operations.
+ * Handles token selection, balance loading, quote fetching, and swap execution.
+ * Manages event listeners and UI updates for the swap interface.
+ * 
+ * @example
+ * ```javascript
+ * const swapHandler = new SwapHandler(modal);
+ * await swapHandler.initUI();
+ * await swapHandler.handleExecute(button);
+ * ```
  */
 import { SwapService } from '../../../services/SwapService.js';
 import { SWAP_CONFIG } from '../../../config/swap.config.js';
@@ -8,6 +20,12 @@ import { NotificationManager } from '../utils/NotificationManager.js';
 import { NetworkManager } from '../utils/NetworkManager.js';
 
 export class SwapHandler {
+  /**
+   * Create a new SwapHandler instance
+   * 
+   * @param {Object} modal - Modal instance with bodyEl and walletAddress properties
+   * @constructor
+   */
   constructor(modal) {
     this.modal = modal;
     this.currentFromBalance = 0;
@@ -16,6 +34,16 @@ export class SwapHandler {
 
   /**
    * Initialize swap UI
+   * 
+   * @returns {Promise<void>}
+   * @description Initializes the swap UI by setting up event listeners for amount input,
+   * token switching, and percent buttons. Loads token balances if wallet is connected.
+   * Should be called when the swap modal is opened.
+   * 
+   * @example
+   * ```javascript
+   * await swapHandler.initUI();
+   * ```
    */
   async initUI() {
     // Cleanup previous listeners if any
@@ -71,6 +99,14 @@ export class SwapHandler {
 
   /**
    * Cleanup event listeners
+   * 
+   * @description Removes all event listeners and clears timeouts to prevent memory leaks.
+   * Should be called when the modal is closed.
+   * 
+   * @example
+   * ```javascript
+   * swapHandler.cleanup();
+   * ```
    */
   cleanup() {
     // Clear timeout
@@ -491,6 +527,15 @@ export class SwapHandler {
 
   /**
    * Load token balances for swap UI
+   * 
+   * @returns {Promise<void>}
+   * @description Loads and displays token balances for both 'from' and 'to' tokens.
+   * Updates the balance display elements in the UI. Sets balances to 0 if wallet is not connected.
+   * 
+   * @example
+   * ```javascript
+   * await swapHandler.loadBalances();
+   * ```
    */
   async loadBalances() {
     if (!this.modal.walletAddress) {
@@ -555,6 +600,15 @@ export class SwapHandler {
 
   /**
    * Handle percent button click
+   * 
+   * @param {string} percentStr - Percent value as string ('25', '50', '100')
+   * @description Sets the input amount to a percentage of the current balance.
+   * For native tokens (STT), reserves 0.01 for gas when using 100%.
+   * 
+   * @example
+   * ```javascript
+   * swapHandler.handlePercent('50'); // Sets amount to 50% of balance
+   * ```
    */
   handlePercent(percentStr) {
     const fromInput = this.modal.bodyEl.querySelector('#from-amount');
@@ -575,6 +629,15 @@ export class SwapHandler {
 
   /**
    * Handle token switch button
+   * 
+   * @returns {Promise<void>}
+   * @description Swaps the 'from' and 'to' tokens, including their icons, network info,
+   * and amounts. Reloads balances and fetches a new quote after switching.
+   * 
+   * @example
+   * ```javascript
+   * await swapHandler.handleSwitch();
+   * ```
    */
   async handleSwitch() {
     const fromBtn = this.modal.bodyEl.querySelector('#swap-from-btn');
@@ -676,6 +739,16 @@ export class SwapHandler {
 
   /**
    * Get and display swap quote
+   * 
+   * @returns {Promise<void>}
+   * @description Fetches a swap quote from SwapService and updates the UI with the
+   * estimated output amount, exchange rate, price impact, and fee. Handles wrapping/unwrapping
+   * operations (1:1 rate) and regular swaps. Disables swap button if quote is invalid.
+   * 
+   * @example
+   * ```javascript
+   * await swapHandler.handleQuote();
+   * ```
    */
   async handleQuote() {
     const fromBtn = this.modal.bodyEl.querySelector('#swap-from-btn');
@@ -797,6 +870,18 @@ export class SwapHandler {
 
   /**
    * Execute swap transaction
+   * 
+   * @param {HTMLElement} button - Swap button element
+   * @returns {Promise<void>}
+   * @description Executes the swap transaction using SwapService. Validates input,
+   * shows loading state, handles wrapping/unwrapping operations, and displays success/error messages.
+   * Dispatches refreshDomainName event after successful swap.
+   * 
+   * @example
+   * ```javascript
+   * const swapBtn = document.querySelector('#swap-btn');
+   * await swapHandler.handleExecute(swapBtn);
+   * ```
    */
   async handleExecute(button) {
     // Check wallet connection

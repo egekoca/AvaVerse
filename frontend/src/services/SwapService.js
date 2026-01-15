@@ -1,6 +1,17 @@
 /**
  * SwapService
  * Handles token swaps via Uniswap V2 Router on Somnia Network
+ * 
+ * @class SwapServiceClass
+ * @description Service for executing token swaps, getting quotes, and managing swap-related operations
+ * on the Somnia blockchain network using Uniswap V2 protocol.
+ * 
+ * @example
+ * ```javascript
+ * await SwapService.init();
+ * const quote = await SwapService.getSwapQuote('STT', 'USDT', '1');
+ * const result = await SwapService.swapTokens('STT', 'USDT', '1');
+ * ```
  */
 import { ethers } from 'ethers';
 import { NETWORK_CONFIG } from '../config/network.config.js';
@@ -8,6 +19,10 @@ import { SWAP_CONFIG, ERC20_ABI, UNISWAP_ROUTER_ABI, UNISWAP_FACTORY_ABI, UNISWA
 import { ProfileService } from './ProfileService.js';
 
 class SwapServiceClass {
+  /**
+   * Create a new SwapService instance
+   * @constructor
+   */
   constructor() {
     this.isInitialized = false;
     this.provider = null;
@@ -17,6 +32,18 @@ class SwapServiceClass {
 
   /**
    * Initialize the swap service
+   * Sets up the read-only provider for quotes and balance checks
+   * 
+   * @returns {Promise<boolean>} True if initialization successful, false otherwise
+   * @throws {Error} If provider creation fails
+   * 
+   * @example
+   * ```javascript
+   * const success = await SwapService.init();
+   * if (success) {
+   *   console.log('Swap service initialized');
+   * }
+   * ```
    */
   async init() {
     if (this.isInitialized) return true;
@@ -35,6 +62,16 @@ class SwapServiceClass {
   /**
    * Get read-only provider (always uses Somnia RPC)
    * For balance checks and quotes - ensures correct network
+   * 
+   * @returns {ethers.JsonRpcProvider} Read-only JSON-RPC provider for Somnia network
+   * @description Creates a new provider instance for read operations. Always uses Somnia RPC
+   * to ensure correct network regardless of MetaMask's current network.
+   * 
+   * @example
+   * ```javascript
+   * const provider = SwapService.getProvider();
+   * const balance = await provider.getBalance(address);
+   * ```
    */
   getProvider() {
     // Always use Somnia RPC for read operations to ensure correct network
@@ -43,6 +80,18 @@ class SwapServiceClass {
   
   /**
    * Get browser provider (MetaMask) for transactions
+   * 
+   * @returns {ethers.BrowserProvider|null} Browser provider if MetaMask is available, null otherwise
+   * @description Returns a BrowserProvider instance connected to MetaMask for signing transactions.
+   * Returns null if no wallet is detected.
+   * 
+   * @example
+   * ```javascript
+   * const provider = SwapService.getBrowserProvider();
+   * if (provider) {
+   *   const signer = await provider.getSigner();
+   * }
+   * ```
    */
   getBrowserProvider() {
     if (window.ethereum) {
@@ -53,6 +102,19 @@ class SwapServiceClass {
 
   /**
    * Get signer from connected wallet (for transactions)
+   * 
+   * @returns {Promise<ethers.Signer>} Signer instance for transaction signing
+   * @throws {Error} If no wallet is detected
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const signer = await SwapService.getSigner();
+   *   // Use signer for transactions
+   * } catch (error) {
+   *   console.error('No wallet detected');
+   * }
+   * ```
    */
   async getSigner() {
     const browserProvider = this.getBrowserProvider();
@@ -64,6 +126,18 @@ class SwapServiceClass {
 
   /**
    * Get connected wallet address
+   * 
+   * @returns {Promise<string|null>} Connected wallet address or null if not connected
+   * @description Retrieves the currently connected wallet address from MetaMask.
+   * Returns null if no wallet is connected or if an error occurs.
+   * 
+   * @example
+   * ```javascript
+   * const address = await SwapService.getWalletAddress();
+   * if (address) {
+   *   console.log('Connected:', address);
+   * }
+   * ```
    */
   async getWalletAddress() {
     if (!window.ethereum) return null;
@@ -78,6 +152,17 @@ class SwapServiceClass {
 
   /**
    * Get token address from symbol (with checksum validation)
+   * 
+   * @param {string} symbol - Token symbol (e.g., 'STT', 'USDT', 'SOMI', 'WSOMI')
+   * @returns {string|null} Token contract address with checksum or null if not found
+   * @description Converts a token symbol to its contract address. Returns checksummed address
+   * for ERC20 tokens, or the native token placeholder for native tokens.
+   * 
+   * @example
+   * ```javascript
+   * const address = SwapService.getTokenAddress('STT');
+   * // Returns: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
+   * ```
    */
   getTokenAddress(symbol) {
     const address = SWAP_CONFIG.tokens[symbol];
@@ -98,7 +183,16 @@ class SwapServiceClass {
   }
 
   /**
-   * Check if token is native (STT)
+   * Check if token is native (STT or WSTT)
+   * 
+   * @param {string} symbol - Token symbol to check
+   * @returns {boolean} True if token is native (STT or WSTT), false otherwise
+   * 
+   * @example
+   * ```javascript
+   * const isNative = SwapService.isNativeToken('STT'); // true
+   * const isNative2 = SwapService.isNativeToken('USDT'); // false
+   * ```
    */
   isNativeToken(symbol) {
     return symbol === 'STT' || symbol === 'WSTT';
@@ -106,8 +200,19 @@ class SwapServiceClass {
 
   /**
    * Get user's token balance
+   * 
    * @param {string} tokenSymbol - Token symbol (STT, USDT, SOMI, WSOMI, etc.)
    * @param {string} userAddress - User wallet address
+   * @returns {Promise<string>} Token balance as a formatted string (e.g., '10.5')
+   * @description Retrieves the balance of a specific token for a given wallet address.
+   * Automatically uses the correct network provider based on token type (mainnet/testnet).
+   * Returns '0' if address is null or if an error occurs.
+   * 
+   * @example
+   * ```javascript
+   * const balance = await SwapService.getBalance('STT', '0x1234...');
+   * console.log(`Balance: ${balance} STT`);
+   * ```
    */
   async getBalance(tokenSymbol, userAddress) {
     if (!userAddress) return '0';
@@ -167,9 +272,21 @@ class SwapServiceClass {
   }
 
   /**
-   * Get rate from pool reserves
-   * @param {string} tokenInAddress - Input token address
-   * @param {string} tokenOutAddress - Output token address
+   * Get exchange rate from Uniswap pool reserves
+   * 
+   * @param {string} tokenInAddress - Input token contract address
+   * @param {string} tokenOutAddress - Output token contract address
+   * @returns {Promise<number|null>} Exchange rate (output/input) or null if pool doesn't exist
+   * @description Calculates the exchange rate between two tokens by querying the Uniswap V2
+   * pair contract reserves. Returns null if the pair doesn't exist or if an error occurs.
+   * 
+   * @example
+   * ```javascript
+   * const rate = await SwapService.getRateFromPool(tokenInAddr, tokenOutAddr);
+   * if (rate) {
+   *   console.log(`1 tokenIn = ${rate} tokenOut`);
+   * }
+   * ```
    */
   async getRateFromPool(tokenInAddress, tokenOutAddress) {
     try {
@@ -242,9 +359,33 @@ class SwapServiceClass {
 
   /**
    * Get swap quote from router or pool
-   * @param {string} fromToken - Source token symbol
+   * 
+   * @param {string} fromToken - Source token symbol (e.g., 'STT', 'USDT', 'SOMI', 'WSOMI')
    * @param {string} toToken - Destination token symbol
-   * @param {string} amount - Input amount
+   * @param {string|number} amount - Input amount to swap
+   * @returns {Promise<SwapQuote>} Quote object with swap details
+   * @throws {Error} If token is not supported or if trying to swap same token
+   * 
+   * @typedef {Object} SwapQuote
+   * @property {string} fromToken - Source token symbol
+   * @property {string} toToken - Destination token symbol
+   * @property {string} inputAmount - Input amount
+   * @property {string} outputAmount - Expected output amount
+   * @property {string} rate - Exchange rate
+   * @property {string} priceImpact - Price impact estimate
+   * @property {string} fee - Swap fee amount
+   * @property {boolean} estimated - Whether quote is estimated (true) or from router (false)
+   * 
+   * @description Gets a swap quote from the Uniswap router. Falls back to pool reserves
+   * or configured fallback rates if router query fails. Used to display estimated output
+   * before executing a swap.
+   * 
+   * @example
+   * ```javascript
+   * const quote = await SwapService.getSwapQuote('STT', 'USDT', '1');
+   * console.log(`1 STT = ${quote.outputAmount} USDT`);
+   * console.log(`Fee: ${quote.fee}`);
+   * ```
    */
   async getSwapQuote(fromToken, toToken, amount) {
     await this.init();
@@ -325,7 +466,22 @@ class SwapServiceClass {
   }
 
   /**
-   * Check if MetaMask is on correct network (Somnia)
+   * Check if MetaMask is on correct network (Somnia) and switch if needed
+   * 
+   * @returns {Promise<boolean>} True if network is correct or successfully switched
+   * @throws {Error} If wallet is not detected or network switch fails
+   * @description Verifies that MetaMask is connected to the Somnia network. If not,
+   * attempts to switch or add the network. Throws an error if the user rejects the switch.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   await SwapService.checkNetwork();
+   *   // Network is correct, proceed with swap
+   * } catch (error) {
+   *   console.error('Network switch required:', error.message);
+   * }
+   * ```
    */
   async checkNetwork() {
     if (!window.ethereum) {
@@ -364,10 +520,33 @@ class SwapServiceClass {
   }
 
   /**
-   * Execute token swap
-   * @param {string} fromToken - Source token symbol
+   * Execute token swap transaction
+   * 
+   * @param {string} fromToken - Source token symbol (e.g., 'STT', 'USDT', 'SOMI', 'WSOMI')
    * @param {string} toToken - Destination token symbol
-   * @param {string} amount - Amount to swap
+   * @param {string|number} amount - Amount to swap
+   * @returns {Promise<SwapResult>} Swap result object
+   * @throws {Error} If wallet not connected, insufficient balance, or transaction fails
+   * 
+   * @typedef {Object} SwapResult
+   * @property {boolean} success - Whether swap was successful
+   * @property {string} message - Success message
+   * @property {string} txHash - Transaction hash
+   * @property {string} outputAmount - Actual output amount received
+   * 
+   * @description Executes a token swap on the Somnia network using Uniswap V2 router.
+   * Handles native token swaps (STT), ERC20 token swaps, and mixed swaps. Automatically
+   * approves tokens if needed. Adds XP reward and updates stats on successful swap.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await SwapService.swapTokens('STT', 'USDT', '1');
+   *   console.log('Swap successful:', result.txHash);
+   * } catch (error) {
+   *   console.error('Swap failed:', error.message);
+   * }
+   * ```
    */
   async swapTokens(fromToken, toToken, amount) {
     // Check wallet connection
@@ -525,6 +704,21 @@ class SwapServiceClass {
 
   /**
    * Get supported tokens list (filtered by network)
+   * 
+   * @returns {Promise<Array<Object>>} Array of supported token objects with metadata
+   * @returns {string} returns[].symbol - Token symbol
+   * @returns {string} returns[].name - Token name
+   * @returns {string} returns[].network - Network type ('mainnet' or 'testnet')
+   * @description Returns a list of all supported tokens for swapping, including both
+   * mainnet (SOMI, WSOMI) and testnet (STT, USDT) tokens.
+   * 
+   * @example
+   * ```javascript
+   * const tokens = await SwapService.getSupportedTokens();
+   * tokens.forEach(token => {
+   *   console.log(`${token.symbol} (${token.network})`);
+   * });
+   * ```
    */
   async getSupportedTokens() {
     // Return all tokens (mainnet and testnet) - user will select in popup
@@ -538,8 +732,18 @@ class SwapServiceClass {
   
   /**
    * Get token balance based on network
-   * @param {string} tokenSymbol - Token symbol
+   * 
+   * @param {string} tokenSymbol - Token symbol (STT, USDT, SOMI, WSOMI)
    * @param {string} userAddress - User wallet address
+   * @returns {Promise<string>} Token balance as formatted string, '0' if error or not found
+   * @description Gets the balance of a specific token, automatically using the correct
+   * network provider (mainnet for SOMI/WSOMI, testnet for STT/USDT).
+   * 
+   * @example
+   * ```javascript
+   * const balance = await SwapService.getTokenBalance('SOMI', address);
+   * console.log(`SOMI balance: ${balance}`);
+   * ```
    */
   async getTokenBalance(tokenSymbol, userAddress) {
     if (!userAddress) return '0';
@@ -587,6 +791,21 @@ class SwapServiceClass {
   /**
    * Check if current network is mainnet (chainId 5031)
    */
+  /**
+   * Check if current network is Somnia Mainnet
+   * 
+   * @returns {Promise<boolean>} True if connected to mainnet, false if testnet
+   * @description Determines whether the user's wallet is connected to Somnia Mainnet
+   * or Testnet by checking the chain ID.
+   * 
+   * @example
+   * ```javascript
+   * const isMainnet = await SwapService.isMainnet();
+   * if (isMainnet) {
+   *   // Use mainnet tokens (SOMI, WSOMI)
+   * }
+   * ```
+   */
   async isMainnet() {
     if (!window.ethereum) return false;
     try {
@@ -600,7 +819,28 @@ class SwapServiceClass {
 
   /**
    * Wrap native SOMI to WSOMI (Mainnet only)
-   * @param {string} amount - Amount of SOMI to wrap
+   * 
+   * @param {string|number} amount - Amount of SOMI to wrap
+   * @returns {Promise<Object>} Wrap result object
+   * @returns {boolean} returns.success - Whether wrap was successful
+   * @returns {string} returns.message - Success message
+   * @returns {string} returns.txHash - Transaction hash
+   * @returns {string} returns.outputAmount - Amount of WSOMI received (1:1 ratio)
+   * @throws {Error} If wallet not connected, insufficient balance, or transaction fails
+   * 
+   * @description Wraps native SOMI tokens to WSOMI (Wrapped SOMI) on Somnia Mainnet.
+   * Uses WETH9 contract's deposit() function. Automatically switches network if needed.
+   * Adds XP reward and updates stats on successful wrap.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await SwapService.wrapSOMI('10');
+   *   console.log('Wrapped:', result.txHash);
+   * } catch (error) {
+   *   console.error('Wrap failed:', error.message);
+   * }
+   * ```
    */
   async wrapSOMI(amount) {
     const userAddress = await this.getWalletAddress();
@@ -711,7 +951,28 @@ class SwapServiceClass {
 
   /**
    * Unwrap WSOMI to native SOMI (Mainnet only)
-   * @param {string} amount - Amount of WSOMI to unwrap
+   * 
+   * @param {string|number} amount - Amount of WSOMI to unwrap
+   * @returns {Promise<Object>} Unwrap result object
+   * @returns {boolean} returns.success - Whether unwrap was successful
+   * @returns {string} returns.message - Success message
+   * @returns {string} returns.txHash - Transaction hash
+   * @returns {string} returns.outputAmount - Amount of SOMI received (1:1 ratio)
+   * @throws {Error} If wallet not connected, insufficient balance, or transaction fails
+   * 
+   * @description Unwraps WSOMI (Wrapped SOMI) tokens back to native SOMI on Somnia Mainnet.
+   * Uses WETH9 contract's withdraw() function. Automatically switches network if needed.
+   * Adds XP reward and updates stats on successful unwrap.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await SwapService.unwrapWSOMI('10');
+   *   console.log('Unwrapped:', result.txHash);
+   * } catch (error) {
+   *   console.error('Unwrap failed:', error.message);
+   * }
+   * ```
    */
   async unwrapWSOMI(amount) {
     const userAddress = await this.getWalletAddress();

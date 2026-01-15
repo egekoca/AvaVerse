@@ -2,6 +2,17 @@
  * FaucetService
  * Handles Somnia STT faucet claims
  * Sends STT from faucet wallet to user wallet
+ * 
+ * @class FaucetServiceClass
+ * @description Service for claiming testnet tokens (STT) from the faucet.
+ * Implements cooldown mechanism to prevent abuse. Requires VITE_FAUCET_PRIVATE_KEY
+ * environment variable to be configured.
+ * 
+ * @example
+ * ```javascript
+ * await FaucetService.init();
+ * const result = await FaucetService.claim(userAddress);
+ * ```
  */
 import { ethers } from 'ethers';
 import { NETWORK_CONFIG } from '../config/network.config.js';

@@ -1,0 +1,74 @@
+/**
+ * Service Template
+ * Template for creating new service classes
+ * 
+ * @class ServiceClass
+ * @description Description of what this service does
+ * 
+ * @example
+ * ```typescript
+ * await Service.init();
+ * const result = await Service.method();
+ * ```
+ */
+import { ethers } from 'ethers';
+
+class ServiceClass {
+  /**
+   * Create a new Service instance
+   * @constructor
+   */
+  constructor() {
+    this.isInitialized = false;
+  }
+
+  /**
+   * Initialize the service
+   * 
+   * @returns {Promise<boolean>} True if initialization successful, false otherwise
+   * @description Initializes the service by setting up providers and contracts
+   * 
+   * @example
+   * ```typescript
+   * const success = await Service.init();
+   * ```
+   */
+  async init(): Promise<boolean> {
+    if (this.isInitialized) return true;
+    
+    try {
+      // Initialize service
+      this.isInitialized = true;
+      return true;
+    } catch (error) {
+      console.error('Service init error:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Example method
+   * 
+   * @param {string} param - Parameter description
+   * @returns {Promise<Object>} Result object
+   * @throws {Error} If operation fails
+   * 
+   * @example
+   * ```typescript
+   * const result = await Service.method('value');
+   * ```
+   */
+  async method(param: string): Promise<Object> {
+    await this.init();
+    
+    try {
+      // Implementation
+      return { success: true };
+    } catch (error) {
+      throw new Error(`Method failed: ${error.message}`);
+    }
+  }
+}
+
+export const Service = new ServiceClass();
+export default Service;

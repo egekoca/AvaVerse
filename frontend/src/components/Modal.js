@@ -1,6 +1,17 @@
 /**
  * Modal Component
  * HUD-style modal window system with action handlers
+ * 
+ * @class Modal
+ * @description Main modal component for displaying building interactions (Swap City, Lending Tower,
+ * Domain Service, Faucet, Bridge). Manages modal lifecycle, delegates actions to specialized handlers,
+ * and handles wallet connection events.
+ * 
+ * @example
+ * ```javascript
+ * const modal = new Modal();
+ * modal.open('swap', { title: 'SWAP CITY' });
+ * ```
  */
 import { FaucetService } from '../services/FaucetService.js';
 import { SwapService } from '../services/SwapService.js';

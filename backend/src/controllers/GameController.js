@@ -1,6 +1,16 @@
 /**
  * Game Controller
  * Oyun mantığı ve oyuncu yönetimi
+ * 
+ * @class GameController
+ * @description Controller for managing game state, players, and buildings.
+ * Currently uses in-memory storage (should be replaced with database in production).
+ * 
+ * @example
+ * ```javascript
+ * const gameController = new GameController();
+ * const status = gameController.getGameStatus();
+ * ```
  */
 export class GameController {
   constructor() {

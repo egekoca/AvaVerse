@@ -1,6 +1,17 @@
 /**
  * DeFi Controller
  * Swap, Lending, NFT ve Faucet işlemleri
+ * 
+ * @class DefiController
+ * @description Controller for managing DeFi operations including swaps, lending pools,
+ * NFT minting, and faucet claims. Currently uses mock data (should be replaced with
+ * real blockchain integration in production).
+ * 
+ * @example
+ * ```javascript
+ * const defiController = new DefiController();
+ * const quote = defiController.getSwapQuote('ETH', 'USDC', 1);
+ * ```
  */
 export class DefiController {
   constructor() {

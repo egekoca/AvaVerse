@@ -1,6 +1,17 @@
 /**
  * ProfileService
  * Manages user profiles, XP, and NFTs via Backend API
+ * 
+ * @class ProfileServiceClass
+ * @description Service for managing user profiles, experience points (XP), NFTs,
+ * and statistics through the backend API. Handles profile creation, XP rewards,
+ * and NFT minting.
+ * 
+ * @example
+ * ```javascript
+ * const profile = await ProfileService.getOrCreateProfile(walletAddress);
+ * await ProfileService.addXP(walletAddress, 100);
+ * ```
  */
 
 // API URL from environment variable (for production) or localhost (for development)

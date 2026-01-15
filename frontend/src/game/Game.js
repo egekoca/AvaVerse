@@ -26,6 +26,18 @@ import { ProfileService } from '../services/ProfileService.js';
 /**
  * Main Game Class
  * Coordinates all game systems
+ * 
+ * @class Game
+ * @description Main game class that initializes and coordinates all game systems including
+ * scene management, camera, renderer, player, input, interactions, and world. Manages the
+ * game loop and handles wallet connection events.
+ * 
+ * @example
+ * ```javascript
+ * const game = new Game({ loader, modal, actionButton });
+ * await game.init();
+ * game.start();
+ * ```
  */
 export class Game {
   constructor(options = {}) {

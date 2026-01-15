@@ -2,6 +2,16 @@
  * BridgeService
  * Handles cross-chain bridging via Relay Protocol
  * Ethereum -> Somnia Mainnet (ETH -> SOMI via USDC)
+ * 
+ * @class BridgeService
+ * @description Service for bridging assets from Ethereum Mainnet to Somnia Mainnet
+ * using the Relay Protocol. Supports bridging ETH (wrapped as WETH) and USDC.
+ * 
+ * @example
+ * ```javascript
+ * await BridgeService.init();
+ * const result = await BridgeService.bridge('ETH', '0.1');
+ * ```
  */
 import { ethers } from 'ethers';
 import { ERC20_ABI } from '../config/swap.config.js';

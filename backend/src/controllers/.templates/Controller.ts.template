@@ -1,0 +1,81 @@
+/**
+ * Controller Template
+ * Template for creating new Express controllers
+ * 
+ * @class Controller
+ * @description Controller for handling HTTP requests and responses
+ * 
+ * @example
+ * ```typescript
+ * router.get('/endpoint', Controller.getMethod);
+ * ```
+ */
+import { Request, Response } from 'express';
+import { Model } from '../models/Model.js';
+
+export class Controller {
+  /**
+   * Get resource
+   * 
+   * @param {Request} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.id - Resource ID
+   * @param {Response} res - Express response object
+   * @returns {Promise<void>}
+   * @description Retrieves a resource by ID
+   * 
+   * @example
+   * GET /api/resource/:id
+   * Response: { id, ... }
+   */
+  static async getMethod(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    
+    if (!id) {
+      res.status(400).json({ error: 'ID required' });
+      return;
+    }
+
+    try {
+      const resource = await Model.findById(id);
+      
+      if (!resource) {
+        res.status(404).json({ error: 'Resource not found' });
+        return;
+      }
+
+      res.json(resource);
+    } catch (error) {
+      console.error('Get Error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+
+  /**
+   * Create resource
+   * 
+   * @param {Request} req - Express request object
+   * @param {Object} req.body - Request body
+   * @param {Response} res - Express response object
+   * @returns {Promise<void>}
+   * @description Creates a new resource
+   * 
+   * @example
+   * POST /api/resource
+   * Body: { ... }
+   * Response: { id, ... }
+   */
+  static async createMethod(req: Request, res: Response): Promise<void> {
+    const data = req.body;
+
+    try {
+      const resource = await Model.create(data);
+      res.status(201).json(resource);
+    } catch (error) {
+      console.error('Create Error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
+}
+
+export default Controller;

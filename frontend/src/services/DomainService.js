@@ -1,12 +1,27 @@
 /**
  * Domain Service
- * Handles .somi domain registration and management
+ * Handles .somi domain registration and management on Somnia Mainnet
+ * 
+ * @class DomainService
+ * @description Service for registering, managing, and querying .somi domain names
+ * on the Somnia blockchain. All domain operations occur on Somnia Mainnet (chainId 5031).
+ * 
+ * @example
+ * ```javascript
+ * const domainService = new DomainService();
+ * await domainService.init();
+ * const domains = await domainService.getDomains(walletAddress);
+ * ```
  */
 import { ethers } from 'ethers';
 import { DOMAIN_CONFIG, DOMAIN_REGISTRY_ABI } from '../config/domain.config.js';
 import { SwapService } from './SwapService.js';
 
 export class DomainService {
+  /**
+   * Create a new DomainService instance
+   * @constructor
+   */
   constructor() {
     this.registryAddress = null;
     this.registryContract = null;
@@ -15,6 +30,18 @@ export class DomainService {
   /**
    * Initialize domain service
    * Always uses Mainnet RPC since domains are on Mainnet
+   * 
+   * @returns {Promise<boolean>} True if initialization successful, false otherwise
+   * @description Initializes the domain service by connecting to Somnia Mainnet RPC
+   * and setting up the domain registry contract. Must be called before using other methods.
+   * 
+   * @example
+   * ```javascript
+   * const success = await domainService.init();
+   * if (success) {
+   *   console.log('Domain service ready');
+   * }
+   * ```
    */
   async init() {
     try {
@@ -39,6 +66,21 @@ export class DomainService {
 
   /**
    * Switch to Somnia Mainnet
+   * 
+   * @returns {Promise<void>}
+   * @throws {Error} If wallet is not detected or network switch fails
+   * @description Switches MetaMask to Somnia Mainnet. If the network is not added,
+   * it will be added automatically. Required for domain registration and management.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   await domainService.switchToMainnet();
+   *   // Network switched, proceed with domain operations
+   * } catch (error) {
+   *   console.error('Network switch failed:', error.message);
+   * }
+   * ```
    */
   async switchToMainnet() {
     if (!window.ethereum) {
@@ -80,8 +122,20 @@ export class DomainService {
   }
 
   /**
-   * Check if domain is available
-   * Checks by getting domain info - if owner is zero address, domain is available
+   * Check if domain is available for registration
+   * 
+   * @param {string} domainName - Domain name (with or without .somi extension)
+   * @returns {Promise<boolean>} True if domain is available, false if taken or invalid
+   * @description Checks if a domain name is available by querying the registry contract.
+   * A domain is available if its owner is the zero address.
+   * 
+   * @example
+   * ```javascript
+   * const available = await domainService.isAvailable('mydomain');
+   * if (available) {
+   *   console.log('Domain is available!');
+   * }
+   * ```
    */
   async isAvailable(domainName) {
     try {
@@ -145,9 +199,28 @@ export class DomainService {
   }
 
   /**
-   * Register a new domain
-   * @param {string} domainName - Domain name without .somi
-   * @returns {Promise<Object>} Transaction receipt
+   * Register a new .somi domain
+   * 
+   * @param {string} domainName - Domain name without .somi extension (e.g., 'mydomain')
+   * @returns {Promise<Object>} Registration result object
+   * @returns {boolean} returns.success - Whether registration was successful
+   * @returns {string} returns.domain - Registered domain name
+   * @returns {string} returns.txHash - Transaction hash
+   * @throws {Error} If wallet not connected, domain taken, insufficient balance, or transaction fails
+   * 
+   * @description Registers a new .somi domain on Somnia Mainnet. Requires wallet connection
+   * and sufficient SOMI balance (default 5 SOMI for 1 year). Automatically switches to
+   * mainnet if needed. Saves domain to local storage on success.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await domainService.register('mydomain');
+   *   console.log('Domain registered:', result.domain);
+   * } catch (error) {
+   *   console.error('Registration failed:', error.message);
+   * }
+   * ```
    */
   async register(domainName) {
     try {
@@ -321,9 +394,28 @@ export class DomainService {
   }
 
   /**
-   * Set primary domain
-   * @param {string} domainName - Domain name without .somi
-   * @returns {Promise<Object>} Transaction receipt
+   * Set primary domain on-chain
+   * 
+   * @param {string} domainName - Domain name without .somi extension (e.g., 'mydomain')
+   * @returns {Promise<Object>} Transaction result object
+   * @returns {boolean} returns.success - Whether operation was successful
+   * @returns {string} returns.txHash - Transaction hash
+   * @returns {Object} returns.receipt - Transaction receipt
+   * @throws {Error} If wallet not connected or transaction fails
+   * 
+   * @description Sets a domain as the primary domain for the connected wallet address.
+   * The primary domain is displayed in the UI and can be used as a display name.
+   * Requires wallet connection and switches to mainnet if needed.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await domainService.setPrimary('mydomain');
+   *   console.log('Primary domain set:', result.txHash);
+   * } catch (error) {
+   *   console.error('Failed to set primary:', error.message);
+   * }
+   * ```
    */
   async setPrimary(domainName) {
     try {
@@ -378,7 +470,27 @@ export class DomainService {
 
   /**
    * Clear primary domain on-chain
-   * Calls clearPrimary() on SomiNameRegistryV2
+   * Calls clearPrimary() on SomiNameRegistryV2 contract
+   * 
+   * @returns {Promise<Object>} Transaction result object
+   * @returns {boolean} returns.success - Whether operation was successful
+   * @returns {string} returns.txHash - Transaction hash
+   * @returns {Object} returns.receipt - Transaction receipt
+   * @throws {Error} If wallet not connected or transaction fails
+   * 
+   * @description Clears the primary domain for the connected wallet address on-chain.
+   * After clearing, the wallet address will be displayed instead of the domain name.
+   * Requires wallet connection and switches to mainnet if needed.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await domainService.clearPrimary();
+   *   console.log('Primary domain cleared:', result.txHash);
+   * } catch (error) {
+   *   console.error('Failed to clear primary:', error.message);
+   * }
+   * ```
    */
   async clearPrimary() {
     try {
@@ -432,6 +544,21 @@ export class DomainService {
    * @param {string} address - Wallet address
    * @returns {Array} Array of domain names
    */
+  /**
+   * Get domains from local storage (cached)
+   * 
+   * @param {string} address - Wallet address
+   * @returns {Array<string>} Array of domain names (without .somi extension)
+   * @description Retrieves cached domain list from browser localStorage. Returns empty array
+   * if no domains are stored or if an error occurs. Used for fast retrieval before
+   * refreshing from the contract.
+   * 
+   * @example
+   * ```javascript
+   * const cachedDomains = domainService.getDomainsFromStorage(address);
+   * console.log(`Cached: ${cachedDomains.length} domains`);
+   * ```
+   */
   getDomainsFromStorage(address) {
     try {
       const normalizedAddress = address.toLowerCase();
@@ -455,6 +582,19 @@ export class DomainService {
    * @param {string} address - Wallet address
    * @param {Array} domains - Array of domain names (without .somi)
    */
+  /**
+   * Save domains to local storage
+   * 
+   * @param {string} address - Wallet address
+   * @param {Array<string>} domains - Array of domain names (without .somi extension)
+   * @description Saves a list of domains to browser localStorage for fast retrieval.
+   * Automatically removes .somi extension from domain names before saving.
+   * 
+   * @example
+   * ```javascript
+   * domainService.saveDomainsToStorage(address, ['mydomain', 'otherdomain']);
+   * ```
+   */
   saveDomainsToStorage(address, domains) {
     try {
       const normalizedAddress = address.toLowerCase();
@@ -472,6 +612,21 @@ export class DomainService {
    * Add a domain to local storage
    * @param {string} address - Wallet address
    * @param {string} domain - Domain name (without .somi)
+   */
+  /**
+   * Add a domain to local storage
+   * 
+   * @param {string} address - Wallet address
+   * @param {string} domain - Domain name (with or without .somi extension)
+   * @description Adds a single domain to the cached list in localStorage. If the domain
+   * already exists, it won't be duplicated. Automatically removes .somi extension.
+   * 
+   * @example
+   * ```javascript
+   * domainService.addDomainToStorage(address, 'mydomain');
+   * // or
+   * domainService.addDomainToStorage(address, 'mydomain.somi');
+   * ```
    */
   addDomainToStorage(address, domain) {
     // Ensure address is lowercase
@@ -559,8 +714,19 @@ export class DomainService {
 
   /**
    * Get all domains owned by address
+   * 
    * @param {string} address - Wallet address
-   * @returns {Promise<Array>} Array of domain names
+   * @returns {Promise<Array<string>>} Array of domain names (without .somi extension)
+   * @description Retrieves all domains owned by a wallet address. First checks local storage
+   * for fast retrieval, then attempts to refresh from the contract in the background.
+   * Returns an empty array if no domains are found or if an error occurs.
+   * 
+   * @example
+   * ```javascript
+   * const domains = await domainService.getDomains('0x1234...');
+   * console.log(`User has ${domains.length} domains`);
+   * domains.forEach(domain => console.log(`${domain}.somi`));
+   * ```
    */
   async getDomains(address) {
     try {
@@ -793,6 +959,25 @@ export class DomainService {
    * @param {string} address - Wallet address
    * @returns {Promise<string>} Primary domain name
    */
+  /**
+   * Get primary domain for address
+   * 
+   * @param {string} address - Wallet address
+   * @returns {Promise<string>} Primary domain name (without .somi extension) or empty string if none
+   * @description Retrieves the primary domain for a wallet address. First checks localStorage
+   * for fast retrieval, then attempts to refresh from the contract in the background.
+   * Returns empty string if no primary domain is set.
+   * 
+   * @example
+   * ```javascript
+   * const primary = await domainService.getPrimaryDomain(address);
+   * if (primary) {
+   *   console.log(`Primary domain: ${primary}.somi`);
+   * } else {
+   *   console.log('No primary domain set');
+   * }
+   * ```
+   */
   async getPrimaryDomain(address) {
     try {
       // First, try to get from local storage (most reliable)
@@ -1010,9 +1195,27 @@ export class DomainService {
   }
 
   /**
-   * Renew domain
-   * @param {string} domainName - Domain name without .somi
-   * @returns {Promise<Object>} Transaction receipt
+   * Renew domain registration
+   * 
+   * @param {string} domainName - Domain name without .somi extension (e.g., 'mydomain')
+   * @returns {Promise<Object>} Renewal result object
+   * @returns {boolean} returns.success - Whether renewal was successful
+   * @returns {string} returns.txHash - Transaction hash
+   * @returns {Object} returns.receipt - Transaction receipt
+   * @throws {Error} If wallet not connected, domain not found, insufficient balance, or transaction fails
+   * 
+   * @description Renews a domain registration for an additional year. Requires wallet connection
+   * and sufficient SOMI balance (default 5 SOMI). Automatically switches to mainnet if needed.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await domainService.renew('mydomain');
+   *   console.log('Domain renewed:', result.txHash);
+   * } catch (error) {
+   *   console.error('Renewal failed:', error.message);
+   * }
+   * ```
    */
   async renew(domainName) {
     try {

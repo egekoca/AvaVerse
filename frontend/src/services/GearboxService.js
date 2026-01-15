@@ -1,12 +1,24 @@
 /**
  * GearboxService
- * Handles lending operations via Gearbox Protocol
+ * Handles lending operations via Gearbox Protocol on Somnia Mainnet
+ * 
+ * @class GearboxServiceClass
+ * @description Service for interacting with Gearbox Protocol for lending operations.
+ * Supports depositing assets to earn yield and withdrawing deposited assets.
+ * All operations occur on Somnia Mainnet (chainId 5031).
  * 
  * Features:
  * - Deposit assets to earn passive yield
  * - Withdraw deposited assets
  * - View pool APY and statistics
  * - Single-asset deposits (no impermanent loss)
+ * 
+ * @example
+ * ```javascript
+ * await GearboxService.init();
+ * const pools = await GearboxService.getPools();
+ * const result = await GearboxService.deposit('WSOMI', '100');
+ * ```
  */
 import { ethers } from 'ethers';
 import { NETWORK_CONFIG } from '../config/network.config.js';
@@ -14,6 +26,10 @@ import { GEARBOX_CONFIG, GEARBOX_CREDIT_FACADE_ABI, GEARBOX_CREDIT_MANAGER_ABI, 
 import { ProfileService } from './ProfileService.js';
 
 class GearboxServiceClass {
+  /**
+   * Create a new GearboxService instance
+   * @constructor
+   */
   constructor() {
     this.isInitialized = false;
     this.provider = null;
@@ -27,6 +43,18 @@ class GearboxServiceClass {
 
   /**
    * Initialize the Gearbox service
+   * 
+   * @returns {Promise<boolean>} True if initialization successful, false otherwise
+   * @description Initializes the Gearbox service by connecting to Somnia Mainnet RPC
+   * and detecting available Gearbox contracts. Must be called before using other methods.
+   * 
+   * @example
+   * ```javascript
+   * const success = await GearboxService.init();
+   * if (success) {
+   *   console.log('Gearbox service ready');
+   * }
+   * ```
    */
   async init() {
     if (this.isInitialized) return true;
@@ -201,7 +229,28 @@ class GearboxServiceClass {
 
   /**
    * Get available lending pools
-   * Returns pool data with APY, TVL, etc.
+   * 
+   * @returns {Promise<Array<Object>>} Array of pool objects with APY, TVL, and other statistics
+   * @returns {string} returns[].id - Pool identifier
+   * @returns {string} returns[].token - Token symbol (e.g., 'WSOMI')
+   * @returns {string} returns[].poolAddress - Pool contract address
+   * @returns {number} returns[].apy - Annual percentage yield (as percentage, e.g., 5.5 for 5.5%)
+   * @returns {string} returns[].totalSupply - Total supply in the pool
+   * @returns {string} returns[].totalValueLocked - Total value locked (same as totalSupply)
+   * @returns {number} returns[].utilizationRate - Utilization rate (0-1)
+   * @returns {string} returns[].availableLiquidity - Available liquidity for deposits
+   * @returns {Object} returns[].tokenInfo - Token metadata
+   * @description Retrieves available lending pools from Gearbox Protocol. Returns pool data
+   * including APY, total value locked, and available liquidity. Falls back to configured pools
+   * if contract queries fail.
+   * 
+   * @example
+   * ```javascript
+   * const pools = await GearboxService.getPools();
+   * pools.forEach(pool => {
+   *   console.log(`${pool.token}: ${pool.apy}% APY`);
+   * });
+   * ```
    */
   async getPools() {
     await this.init();
@@ -487,6 +536,28 @@ class GearboxServiceClass {
 
   /**
    * Deposit assets to Gearbox pool
+   * 
+   * @param {string} tokenSymbol - Token symbol ('SOMI' or 'WSOMI'). If 'SOMI', it will be wrapped to WSOMI first
+   * @param {string|number} amount - Amount to deposit
+   * @returns {Promise<Object>} Deposit result object
+   * @returns {boolean} returns.success - Whether deposit was successful
+   * @returns {string} returns.message - Success message
+   * @returns {string} returns.txHash - Transaction hash
+   * @throws {Error} If wallet not connected, insufficient balance, or transaction fails
+   * 
+   * @description Deposits assets to a Gearbox Protocol lending pool. If SOMI is provided,
+   * it will be automatically wrapped to WSOMI before deposit. Requires wallet connection
+   * and sufficient token balance. Adds XP reward and updates stats on successful deposit.
+   * 
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await GearboxService.deposit('WSOMI', '100');
+   *   console.log('Deposit successful:', result.txHash);
+   * } catch (error) {
+   *   console.error('Deposit failed:', error.message);
+   * }
+   * ```
    */
   async deposit(tokenSymbol, amount) {
     // Check wallet connection
@@ -593,19 +664,31 @@ class GearboxServiceClass {
   }
 
   /**
-   * Withdraw WSOMI from Gearbox Pool
+   * Withdraw assets from Gearbox pool
    * 
-   * Transaction örneği:
-   * https://explorer.somnia.network/tx/0x229096ae41ef5b1159b199dc31cc91d36844a5b6ddb5fda05ae6b66751e4a70d
+   * @param {string} tokenSymbol - Token symbol (only 'WSOMI' supported, parameter kept for compatibility)
+   * @param {string|number} amount - Amount in dWSOMI-V3-1 (Diesel/LP shares) to redeem
+   * @returns {Promise<Object>} Withdraw result object
+   * @returns {boolean} returns.success - Whether withdrawal was successful
+   * @returns {string} returns.message - Success message
+   * @returns {string} returns.txHash - Transaction hash
+   * @returns {string} returns.amountReceived - Amount of WSOMI received
+   * @throws {Error} If wallet not connected, insufficient balance, or transaction fails
    * 
-   * PoolV3 kontratı: 0x6f652fbCfC2107ef9C99456311B5650cd52D6419
-   * Fonksiyon: redeem(uint256 shares, address to)
+   * @description Withdraws assets from a Gearbox Protocol lending pool by redeeming Diesel tokens
+   * (dWSOMI-V3-1 shares). The amount parameter should be in Diesel token shares, not WSOMI.
+   * Requires wallet connection and sufficient Diesel token balance. Adds XP reward and updates
+   * stats on successful withdrawal.
    * 
-   * NOT: Orijinal Gearbox UI'da kullanıcı dWSOMI-V3-1 (shares) miktarını giriyor,
-   * biz de bu miktarı direkt redeem fonksiyonuna gönderiyoruz.
-   * 
-   * @param {string} tokenSymbol - Token symbol (only WSOMI supported, ignored - for compatibility)
-   * @param {string|number} amount - Amount in dWSOMI-V3-1 (shares) to redeem
+   * @example
+   * ```javascript
+   * try {
+   *   const result = await GearboxService.withdraw('WSOMI', '50');
+   *   console.log('Withdrawn:', result.amountReceived, 'WSOMI');
+   * } catch (error) {
+   *   console.error('Withdrawal failed:', error.message);
+   * }
+   * ```
    */
   async withdraw(tokenSymbol, amount) {
     const userAddress = await this.getWalletAddress();

@@ -1,0 +1,82 @@
+/**
+ * Handler Template
+ * Template for creating new modal handlers
+ * 
+ * @class Handler
+ * @description Handler for managing modal UI and operations
+ * 
+ * @example
+ * ```typescript
+ * const handler = new Handler(modal);
+ * await handler.initUI();
+ * ```
+ */
+import { Service } from '../../../services/Service.js';
+import { NotificationManager } from '../utils/NotificationManager.js';
+
+export class Handler {
+  /**
+   * Create a new Handler instance
+   * 
+   * @param {Object} modal - Modal instance with bodyEl and walletAddress properties
+   * @constructor
+   */
+  constructor(modal: any) {
+    this.modal = modal;
+  }
+
+  /**
+   * Initialize handler UI
+   * 
+   * @returns {Promise<void>}
+   * @description Initializes the handler UI by setting up event listeners
+   * 
+   * @example
+   * ```typescript
+   * await handler.initUI();
+   * ```
+   */
+  async initUI(): Promise<void> {
+    // Cleanup previous listeners if any
+    this.cleanup();
+    
+    // Initialize UI
+    // Setup event listeners
+  }
+
+  /**
+   * Cleanup event listeners
+   * 
+   * @description Removes all event listeners to prevent memory leaks
+   */
+  cleanup(): void {
+    // Remove event listeners
+  }
+
+  /**
+   * Handle action execution
+   * 
+   * @param {HTMLElement} button - Action button element
+   * @returns {Promise<void>}
+   * @description Executes the handler action
+   * 
+   * @example
+   * ```typescript
+   * await handler.handleExecute(button);
+   * ```
+   */
+  async handleExecute(button: HTMLElement): Promise<void> {
+    // Check wallet connection
+    if (!this.modal.walletAddress) {
+      window.dispatchEvent(new CustomEvent('requestWalletConnect'));
+      return;
+    }
+
+    try {
+      // Execute action
+      NotificationManager.showXPPopup('ACTION COMPLETED', 100);
+    } catch (error) {
+      this.modal.showMessage(error.message, 'error');
+    }
+  }
+}
