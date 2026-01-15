@@ -21,8 +21,7 @@
       "@services/*": ["src/services/*"],
       "@game/*": ["src/game/*"],
       "@config/*": ["src/config/*"]
-    },
-    "types": ["vite/client"]
+    }
   },
   "include": [
     "src/**/*"

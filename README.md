@@ -207,10 +207,6 @@ npm run build
 | ESC | Close modal |
 | Mouse | Rotate camera (in profile modal) |
 
-## API Documentation
-
-For detailed API documentation, see [docs/API.md](docs/API.md).
-
 ## API Endpoints
 
 ### Health Check
