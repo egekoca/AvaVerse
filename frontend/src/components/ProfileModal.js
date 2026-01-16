@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { ProfileService } from '../services/ProfileService.js';
+import { NFTService } from '../services/NFTService.js';
 import { SomniaNameService } from '../services/SomniaNameService.js';
 
 export class ProfileModal {
@@ -139,8 +140,12 @@ export class ProfileModal {
       }
     });
     
-    // Listen for new NFTs or other updates if implemented
-    // window.addEventListener('nftMinted', ...) 
+    // Listen for new NFTs
+    window.addEventListener('nftMinted', () => {
+      if (this.isOpen && this.currentAddress) {
+        this.loadProfile(this.currentAddress);
+      }
+    }); 
   }
 
   async open(walletAddress) {
@@ -258,26 +263,13 @@ export class ProfileModal {
       this.element.querySelector('.games-count').textContent = profile.stats.gamesPlayed || 0;
     }
     
-    // NFTs
-    const nfts = profile.nfts || [];
-    const nftGrid = this.element.querySelector('.nft-grid');
-    const noNfts = this.element.querySelector('.no-nfts');
-    const nftCount = this.element.querySelector('.nft-count');
-    
-    nftCount.textContent = `(${nfts.length})`;
-    
-    if (nfts.length > 0) {
-      noNfts.style.display = 'none';
-      nftGrid.innerHTML = nfts.map(nft => `
-        <div class="nft-item" title="${nft.name || 'NFT'}">
-          <div class="nft-icon">${nft.icon || '◆'}</div>
-          <div class="nft-name">${nft.name || 'NFT'}</div>
-        </div>
-      `).join('');
-    } else {
-      noNfts.style.display = 'block';
-      nftGrid.innerHTML = '';
-    }
+    // NFTs - Load from blockchain (async, don't block)
+    this.loadUserNFTs(address, profile).catch(error => {
+      console.error('Error loading NFTs:', error);
+      // Fallback to profile NFTs if blockchain load fails
+      const nfts = profile.nfts || [];
+      this.displayNFTs(nfts);
+    });
   }
 
   copyAddress() {
@@ -572,6 +564,147 @@ export class ProfileModal {
     this.dispose3DViewer();
     if (this.element && this.element.parentNode) {
       this.element.parentNode.removeChild(this.element);
+    }
+  }
+
+  /**
+   * Load user NFTs from blockchain
+   * @param {string} address - Wallet address
+   * @param {Object} profile - User profile
+   */
+  async loadUserNFTs(address, profile) {
+    // Check if modal is still open
+    if (!this.isOpen) {
+      return;
+    }
+
+    const nftGrid = this.element.querySelector('.nft-grid');
+    const noNfts = this.element.querySelector('.no-nfts');
+    const nftCount = this.element.querySelector('.nft-count');
+
+    // First show profile NFTs immediately (non-blocking)
+    const profileNFTs = profile.nfts || [];
+    if (profileNFTs.length > 0) {
+      this.displayNFTs(profileNFTs);
+    }
+
+    // Then try to load from blockchain in background (non-blocking, delayed)
+    setTimeout(async () => {
+      // Check again if modal is still open
+      if (!this.isOpen) {
+        return;
+      }
+
+      try {
+        // Try to load from blockchain
+        const { getNFTConfig } = await import('../config/nft.config.js');
+        const config = getNFTConfig();
+        
+        // Check if contract address is configured
+        if (!config.contractAddress || config.contractAddress === '0x0000000000000000000000000000000000000000') {
+          return; // Contract not configured, keep profile NFTs
+        }
+
+        // Only initialize if not already initialized (to avoid performance issues)
+        if (!NFTService.contract) {
+          await NFTService.init();
+        }
+        
+        // Check again if modal is still open
+        if (!this.isOpen) {
+          return;
+        }
+        
+        // Get user's NFT token IDs (limit to first 10 to avoid performance issues)
+        const tokenIds = await NFTService.getUserNFTs(address);
+        
+        // Check again if modal is still open
+        if (!this.isOpen) {
+          return;
+        }
+        
+        if (tokenIds.length > 0) {
+          // Limit to first 10 NFTs to avoid performance issues
+          const limitedTokenIds = tokenIds.slice(0, 10);
+          
+          // Fetch metadata for each NFT (with timeout to prevent hanging)
+          const nftPromises = limitedTokenIds.map(async (tokenId) => {
+            try {
+              const metadata = await Promise.race([
+                NFTService.getNFTMetadata(tokenId),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 5000))
+              ]);
+              
+              if (metadata) {
+                return {
+                  id: tokenId,
+                  name: metadata.name,
+                  image: metadata.image,
+                  description: metadata.description,
+                  attributes: metadata.attributes
+                };
+              }
+              return {
+                id: tokenId,
+                name: `NFT #${tokenId}`,
+                image: '/Somi.png',
+                description: '',
+                attributes: []
+              };
+            } catch (error) {
+              // Silently fail for individual NFTs
+              return {
+                id: tokenId,
+                name: `NFT #${tokenId}`,
+                image: '/Somi.png',
+                description: '',
+                attributes: []
+              };
+            }
+          });
+
+          const nfts = await Promise.all(nftPromises);
+          
+          // Check again if modal is still open before updating
+          if (this.isOpen) {
+            this.displayNFTs(nfts);
+          }
+        }
+      } catch (error) {
+        // Silently fail - keep profile NFTs
+        console.warn('Error loading NFTs from blockchain:', error);
+      }
+    }, 500); // Delay to not block profile modal opening
+  }
+
+  /**
+   * Display NFTs in the grid
+   * @param {Array} nfts - Array of NFT objects
+   */
+  displayNFTs(nfts) {
+    const nftGrid = this.element.querySelector('.nft-grid');
+    const noNfts = this.element.querySelector('.no-nfts');
+    const nftCount = this.element.querySelector('.nft-count');
+
+    nftCount.textContent = `(${nfts.length})`;
+
+    if (nfts.length > 0) {
+      noNfts.style.display = 'none';
+      nftGrid.innerHTML = nfts.map(nft => {
+        const imageUrl = nft.image || '/Somi.png';
+        const name = nft.name || `NFT #${nft.id || 'Unknown'}`;
+        return `
+          <div class="nft-item" title="${name}">
+            <div class="nft-icon" style="background-image: url('${imageUrl}'); background-size: cover; background-position: center;">
+              ${!nft.image ? '◆' : ''}
+            </div>
+            <div class="nft-name">${name}</div>
+          </div>
+        `;
+      }).join('');
+    } else {
+      noNfts.style.display = 'block';
+      nftGrid.innerHTML = '';
     }
   }
 }

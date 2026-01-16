@@ -624,7 +624,13 @@ export function generateLendingContent(walletAddress = null) {
   `;
 }
 
-export function generateMintContent() {
+export function generateMintContent(walletAddress = null) {
+  // Simple, synchronous content generation - no async operations
+  // Data will be loaded asynchronously in initUI() after modal opens
+  const isConnected = !!walletAddress;
+  const buttonText = isConnected ? 'MINT NFT' : 'CONNECT WALLET';
+  const buttonDisabled = isConnected ? '' : 'disabled';
+
   return `
     <div class="nft-preview">
       <div class="nft-preview-box" style="
@@ -635,17 +641,25 @@ export function generateMintContent() {
     </div>
     <div class="defi-row">
       <span class="defi-label">COLLECTION</span>
-      <span class="defi-value">CYBER PUNKS</span>
+      <span class="defi-value">SOMIVERSE NFT</span>
+    </div>
+    <div class="defi-row">
+      <span class="defi-label">SUPPLY</span>
+      <span class="defi-value nft-supply">Loading...</span>
     </div>
     <div class="defi-row">
       <span class="defi-label">PRICE</span>
-      <span class="defi-value">0.05 ETH</span>
+      <span class="defi-value">FREE (Gas Only)</span>
     </div>
+    <div class="mint-requirement-message" style="display: none;"></div>
     <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
       <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
       <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+150 XP</div>
     </div>
-    <button class="primary-btn" data-action="mint">MINT NFT</button>
+    <button class="primary-btn" data-action="mint" ${buttonDisabled}>
+      <span class="btn-text">${buttonText}</span>
+      <span class="btn-loader hidden">⏳</span>
+    </button>
   `;
 }
 

@@ -27,6 +27,7 @@ import { SwapHandler } from './modal/handlers/SwapHandler.js';
 import { LendingHandler } from './modal/handlers/LendingHandler.js';
 import { DomainHandler } from './modal/handlers/DomainHandler.js';
 import { BridgeHandler } from './modal/handlers/BridgeHandler.js';
+import { NFTHandler } from './modal/handlers/NFTHandler.js';
 
 export class Modal {
   constructor() {
@@ -45,6 +46,7 @@ export class Modal {
     this.lendingHandler = new LendingHandler(this);
     this.domainHandler = new DomainHandler(this);
     this.bridgeHandler = new BridgeHandler(this);
+    this.nftHandler = new NFTHandler(this);
     
     this.create();
     this.setupWalletListener();
@@ -199,8 +201,13 @@ export class Modal {
       setTimeout(async () => await this.domainHandler.initUI(), 100);
     }
 
-    // Hide footer for lending/swap/game/bridge modals, but show custom footer for domain
-    if (type === 'LEND' || type === 'SWAP' || type === 'GAME' || type === 'BRIDGE') {
+    // Initialize NFT UI if needed
+    if (type === 'MINT') {
+      setTimeout(async () => await this.nftHandler.initUI(), 100);
+    }
+
+    // Hide footer for lending/swap/game/bridge/mint modals, but show custom footer for domain
+    if (type === 'LEND' || type === 'SWAP' || type === 'GAME' || type === 'BRIDGE' || type === 'MINT') {
       if (this.footerEl) this.footerEl.style.display = 'none';
     } else if (type === 'DOMAIN') {
       // Show footer for domain modal with custom content
@@ -229,10 +236,10 @@ export class Modal {
       `;
     }
 
-    // Hide subtitle/system status for game, domain, and bridge modals
+    // Hide subtitle/system status for game, domain, bridge, and mint modals
     const subtitleEl = this.modal.querySelector('.modal-subtitle');
     const systemStatusEl = this.modal.querySelector('.system-status');
-    if (type === 'GAME' || type === 'DOMAIN' || type === 'BRIDGE') {
+    if (type === 'GAME' || type === 'DOMAIN' || type === 'BRIDGE' || type === 'MINT') {
       if (subtitleEl) subtitleEl.style.display = 'none';
       if (systemStatusEl) systemStatusEl.style.display = 'none';
     } else {
@@ -687,14 +694,7 @@ export class Modal {
         await this.lendingHandler.handleDeposit(button);
         break;
       case 'mint':
-        await this.simulateTransaction(button, 'NFT MINTED: CYBER PUNK #8842', 150);
-        // Log quest activity for SomniaQuest
-        if (this.walletAddress) {
-          QuestService.logActivity(this.walletAddress, 'nft_mint', {
-            nftId: 'CYBER_PUNK_8842',
-            nftName: 'CYBER PUNK #8842'
-          });
-        }
+        await this.nftHandler.handleMint(button);
         break;
       default:
         console.log('Unknown action:', action);
