@@ -7,8 +7,8 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load .env from backend root (if exists, Railway uses environment variables directly)
-// Railway and other cloud providers set environment variables directly, no .env file needed
+// Load .env from backend root (if exists)
+// Cloud providers set environment variables directly, no .env file needed
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 const supabaseUrl = process.env.SUPABASE_URL;
