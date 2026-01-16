@@ -9,7 +9,7 @@ export class QuestActivity {
    * Log a quest activity
    * 
    * @param {string} walletAddress - User wallet address
-   * @param {string} activityType - Activity type ('swap_somi_wsomi', 'domain_purchase', 'nft_mint', 'game_win')
+   * @param {string} activityType - Activity type ('swap_somi_wsomi', 'domain_purchase', 'nft_mint', 'game_play')
    * @param {Object} metadata - Additional metadata (amount, domain_name, nft_id, game_type, tx_hash, etc.)
    * @returns {Promise<Object>} Created activity record
    */

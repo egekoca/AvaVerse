@@ -180,14 +180,20 @@ export class GameHandler {
         if (walletAddress) {
           await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
           
-          // Log quest activity for SomniaQuest (only if won)
-          if (won) {
-            QuestService.logActivity(walletAddress, 'game_win', {
-              gameType: 'coinflip',
-              outcome: 'win',
-              result: result
-            });
+          // Log quest activity for SomniaQuest (any game played counts)
+          console.log('Game played! Logging quest activity for coinflip...', { walletAddress, result, won });
+          const activityResult = await QuestService.logActivity(walletAddress, 'game_play', {
+            gameType: 'coinflip',
+            outcome: won ? 'win' : 'lose',
+            result: result
+          });
+          if (activityResult) {
+            console.log('Quest activity logged successfully:', activityResult);
+          } else {
+            console.error('Failed to log quest activity for coinflip');
           }
+        } else {
+          console.warn('No wallet address found, cannot log quest activity');
         }
 
         isFlipping = false;
@@ -373,15 +379,21 @@ export class GameHandler {
         if (walletAddress) {
           await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
           
-          // Log quest activity for SomniaQuest (only if won)
-          if (won) {
-            QuestService.logActivity(walletAddress, 'game_win', {
-              gameType: 'dice',
-              outcome: 'win',
-              result: result,
-              selectedNumber: selectedNumber
-            });
+          // Log quest activity for SomniaQuest (any game played counts)
+          console.log('Game played! Logging quest activity for dice...', { walletAddress, result, selectedNumber, won });
+          const activityResult = await QuestService.logActivity(walletAddress, 'game_play', {
+            gameType: 'dice',
+            outcome: won ? 'win' : 'lose',
+            result: result,
+            selectedNumber: selectedNumber
+          });
+          if (activityResult) {
+            console.log('Quest activity logged successfully:', activityResult);
+          } else {
+            console.error('Failed to log quest activity for dice');
           }
+        } else {
+          console.warn('No wallet address found, cannot log quest activity');
         }
 
         isRolling = false;

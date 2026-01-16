@@ -103,18 +103,18 @@ export class QuestController {
   }
 
   /**
-   * Check game win quest status
+   * Check game play quest status
    * 
    * @param {Object} req - Express request object
    * @param {Object} req.params - Request parameters
    * @param {string} req.params.address - Wallet address
    * @param {Object} res - Express response object
    * @returns {Promise<void>}
-   * @description Checks if user completed game win quest today.
+   * @description Checks if user completed game play quest today (any game played counts).
    * Returns { completed: true/false }
    * 
    * @example
-   * GET /api/quest/game-win/0x1234...
+   * GET /api/quest/game-play/0x1234...
    * Response: { completed: false }
    */
   static async checkGameQuest(req, res) {
@@ -125,7 +125,7 @@ export class QuestController {
     }
 
     try {
-      const completed = await QuestActivity.checkQuestStatus(address, 'game_win');
+      const completed = await QuestActivity.checkQuestStatus(address, 'game_play');
       res.json({ completed });
     } catch (error) {
       console.error('Check Game Quest Error:', error);
@@ -159,7 +159,7 @@ export class QuestController {
     }
 
     // Validate activity type
-    const validTypes = ['swap_somi_wsomi', 'domain_purchase', 'nft_mint', 'game_win'];
+    const validTypes = ['swap_somi_wsomi', 'domain_purchase', 'nft_mint', 'game_play'];
     if (!validTypes.includes(activityType)) {
       return res.status(400).json({ error: `Invalid activity type. Must be one of: ${validTypes.join(', ')}` });
     }

@@ -110,7 +110,7 @@ export const validateDomainName = [
 ];
 
 // Quest type validation
-const validQuestTypes = ['swap-somi-wsomi', 'domain-purchase', 'nft-mint', 'game-win'];
+const validQuestTypes = ['swap-somi-wsomi', 'domain-purchase', 'nft-mint', 'game-play'];
 export const validateQuestType = [
   param('type')
     .isIn(validQuestTypes)

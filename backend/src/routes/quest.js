@@ -22,7 +22,7 @@ router.get('/domain-purchase/:address', questGetLimiter, validateWalletAddress, 
 // GET /api/quest/nft-mint/:address
 router.get('/nft-mint/:address', questGetLimiter, validateWalletAddress, QuestController.checkNFTQuest);
 
-// GET /api/quest/game-win/:address
-router.get('/game-win/:address', questGetLimiter, validateWalletAddress, QuestController.checkGameQuest);
+// GET /api/quest/game-play/:address
+router.get('/game-play/:address', questGetLimiter, validateWalletAddress, QuestController.checkGameQuest);
 
 export { router as questRoutes };
