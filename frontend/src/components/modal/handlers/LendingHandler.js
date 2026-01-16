@@ -5,6 +5,7 @@
 import { GearboxService } from '../../../services/GearboxService.js';
 import { SwapService } from '../../../services/SwapService.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
+import { SoundManager } from '../utils/SoundManager.js';
 
 export class LendingHandler {
   constructor(modal) {
@@ -435,6 +436,9 @@ export class LendingHandler {
       const result = await GearboxService.withdraw(tokenSymbol, amount);
 
       if (result.success) {
+        // Play success sound
+        SoundManager.playActionSuccessSound('lending');
+        
         NotificationManager.showXPPopup('WITHDRAW SUCCESSFUL', 50);
         
         // Refresh domain name in header after withdraw

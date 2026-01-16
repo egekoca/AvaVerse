@@ -21,6 +21,7 @@ import { QuestService } from '../services/QuestService.js';
 import { SWAP_CONFIG } from '../config/swap.config.js';
 import { NotificationManager } from './modal/utils/NotificationManager.js';
 import { NetworkManager } from './modal/utils/NetworkManager.js';
+import { SoundManager } from './modal/utils/SoundManager.js';
 import { GameHandler } from './modal/handlers/GameHandler.js';
 import { SwapHandler } from './modal/handlers/SwapHandler.js';
 import { LendingHandler } from './modal/handlers/LendingHandler.js';
@@ -726,6 +727,9 @@ export class Modal {
     // Simulate network delay
     await new Promise(resolve => setTimeout(resolve, 1500));
 
+    // Play success sound for NFT mint
+    SoundManager.playActionSuccessSound('nft');
+    
     // Show XP Popup instead of inline message for major actions
     NotificationManager.showXPPopup(successMessage.split(':')[0], xpReward);
     

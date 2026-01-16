@@ -18,6 +18,7 @@ import { SwapService } from '../../../services/SwapService.js';
 import { SWAP_CONFIG } from '../../../config/swap.config.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
 import { NetworkManager } from '../utils/NetworkManager.js';
+import { SoundManager } from '../utils/SoundManager.js';
 
 export class SwapHandler {
   /**
@@ -935,6 +936,9 @@ export class SwapHandler {
       }
 
       if (result.success) {
+        // Play success sound
+        SoundManager.playActionSuccessSound('swap');
+        
         // Show XP Popup
         NotificationManager.showXPPopup('SWAP COMPLETED', 50);
 

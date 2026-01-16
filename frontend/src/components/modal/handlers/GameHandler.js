@@ -4,6 +4,7 @@
  */
 import { ProfileService } from '../../../services/ProfileService.js';
 import { QuestService } from '../../../services/QuestService.js';
+import { SoundManager } from '../utils/SoundManager.js';
 
 export class GameHandler {
   constructor(modal) {
@@ -170,6 +171,8 @@ export class GameHandler {
         if (won) {
           coinResult.textContent = `YOU WIN! Result: ${result}`;
           coinResult.style.color = '#00ff00';
+          // Play success sound for winning
+          SoundManager.playActionSuccessSound('game');
         } else {
           coinResult.textContent = `YOU LOSE! Result: ${result}`;
           coinResult.style.color = '#ff0000';
@@ -369,6 +372,8 @@ export class GameHandler {
         if (won) {
           diceResult.textContent = `YOU WIN! Rolled: ${result}`;
           diceResult.style.color = '#00ff00';
+          // Play success sound for winning
+          SoundManager.playActionSuccessSound('game');
         } else {
           diceResult.textContent = `YOU LOSE! Rolled: ${result}, You chose: ${selectedNumber}`;
           diceResult.style.color = '#ff0000';

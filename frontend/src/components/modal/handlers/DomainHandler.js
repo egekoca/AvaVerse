@@ -5,6 +5,7 @@
 import { domainService } from '../../../services/DomainService.js';
 import { BridgeService } from '../../../services/BridgeService.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
+import { SoundManager } from '../utils/SoundManager.js';
 
 export class DomainHandler {
   constructor(modal) {
@@ -205,6 +206,9 @@ export class DomainHandler {
       const result = await domainService.register(cleanName);
 
       if (result.success) {
+        // Play success sound
+        SoundManager.playActionSuccessSound('domain');
+        
         NotificationManager.showXPPopup('DOMAIN REGISTERED', 100);
         this.modal.showMessage(`Domain ${cleanName}.somi registered successfully!`, 'success');
         

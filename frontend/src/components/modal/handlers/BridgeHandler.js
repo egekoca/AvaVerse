@@ -4,6 +4,7 @@
  */
 import { BridgeService } from '../../../services/BridgeService.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
+import { SoundManager } from '../utils/SoundManager.js';
 
 export class BridgeHandler {
   constructor(modal) {
@@ -96,6 +97,9 @@ export class BridgeHandler {
       const result = await BridgeService.bridgeETHToSOMI(amount.toString(), this.modal.walletAddress);
 
       if (result.success) {
+        // Play success sound
+        SoundManager.playActionSuccessSound('bridge');
+        
         NotificationManager.showXPPopup('BRIDGE SUCCESS', 100);
         this.modal.showMessage(result.message, 'success');
         
