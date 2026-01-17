@@ -77,8 +77,38 @@ export class ProfileController {
       const user = await User.findOrCreate(address);
       res.json(user);
     } catch (error) {
-      console.error('Create/Update Profile Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      console.error('Create/Update Profile Error:', {
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+        code: error.code
+      });
+      
+      // Check if it's a network/connection error
+      if (error.message && error.message.includes('fetch failed')) {
+        return res.status(503).json({ 
+          error: 'Database connection failed',
+          message: 'Unable to connect to database. Please check your connection and try again.'
+        });
+      }
+      
+      // Check if it's a duplicate key error (user already exists)
+      if (error.code === '23505') {
+        // Try to fetch the existing user
+        try {
+          const existingUser = await User.findByAddress(address);
+          if (existingUser) {
+            return res.json(existingUser);
+          }
+        } catch (fetchError) {
+          console.error('Error fetching existing user after duplicate error:', fetchError);
+        }
+      }
+      
+      res.status(500).json({ 
+        error: 'Internal server error',
+        message: error.message || 'Failed to create or update profile'
+      });
     }
   }
 

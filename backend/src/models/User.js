@@ -43,21 +43,35 @@ export class User {
       .single();
 
     if (existingUser) {
-      // Update last login
-      await supabase
-        .from('users')
-        .update({ last_login: new Date().toISOString() })
-        .eq('id', existingUser.id);
+      // Update last login (ignore errors for this non-critical operation)
+      try {
+        await supabase
+          .from('users')
+          .update({ last_login: new Date().toISOString() })
+          .eq('id', existingUser.id);
+      } catch (updateError) {
+        console.warn('Failed to update last_login, continuing:', updateError);
+      }
         
       return new User(existingUser);
     }
 
-    if (findError && findError.code !== 'PGRST116') { // PGRST116 is "Row not found"
-      console.error('Error finding user:', findError);
-      throw findError;
+    // Only throw error if it's not a "not found" error
+    // PGRST116 is "Row not found" - this is expected for new users
+    // Network errors (ENOTFOUND, etc.) should still allow creation attempt
+    if (findError && findError.code === 'PGRST116') {
+      // Row not found - proceed to create
+    } else if (findError) {
+      // For other errors (including network errors), log but still try to create
+      // This handles cases where find fails but insert might succeed
+      console.warn('Error finding user, will attempt to create:', {
+        code: findError.code,
+        message: findError.message,
+        details: findError.details
+      });
     }
 
-    // Create new
+    // Create new user
     const newUser = {
       wallet_address: normalizedAddress,
       xp: 0,
@@ -83,7 +97,12 @@ export class User {
       .single();
 
     if (createError) {
-      console.error('Error creating user:', createError);
+      console.error('Error creating user:', {
+        code: createError.code,
+        message: createError.message,
+        details: createError.details,
+        hint: createError.hint
+      });
       throw createError;
     }
 
@@ -94,14 +113,41 @@ export class User {
    * Find user by wallet address
    */
   static async findByAddress(walletAddress) {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('wallet_address', walletAddress.toLowerCase())
-      .single();
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('wallet_address', walletAddress.toLowerCase())
+        .single();
 
-    if (error) return null;
-    return new User(data);
+      // PGRST116 is "Row not found" - this is expected for non-existent users
+      if (error && error.code === 'PGRST116') {
+        return null;
+      }
+
+      // For other errors (network, etc.), log and return null
+      if (error) {
+        console.warn('Error finding user by address:', {
+          code: error.code,
+          message: error.message,
+          details: error.details
+        });
+        return null;
+      }
+
+      if (!data) {
+        return null;
+      }
+
+      return new User(data);
+    } catch (error) {
+      // Catch any unexpected errors (network failures, etc.)
+      console.warn('Unexpected error in findByAddress:', {
+        message: error.message,
+        details: error.details
+      });
+      return null;
+    }
   }
 
   /**

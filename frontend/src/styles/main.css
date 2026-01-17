@@ -1516,11 +1516,6 @@ body {
   backdrop-filter: none !important;
 }
 
-/* Restore Wallet Button Styles */
-.header-btn.connect-btn {
-  /* Hide the new style if it conflicts, but we changed the class in JS to .wallet-button */
-}
-
 /* New XP Display Style to match Wallet Button */
 .xp-display {
   background: linear-gradient(135deg, rgba(170, 0, 255, 0.2), rgba(255, 0, 102, 0.2));
