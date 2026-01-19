@@ -226,13 +226,27 @@ export class Header {
             this.walletConnected = true;
             this.account = accounts[0];
             
-            // Get user from AuthService (already loaded during restore)
-            const user = AuthService.getUser();
-            const profile = user || await ProfileService.getProfile(accounts[0]);
-            
-            if (profile) {
-              this.updateXP(profile.xp, profile.level);
-              ProfileService.currentProfile = profile;
+            // Get full profile from backend (includes visual_config, domain, etc.)
+            let profile = null;
+            try {
+              profile = await ProfileService.getProfile(accounts[0]);
+              if (profile) {
+                this.updateXP(profile.xp, profile.level);
+                ProfileService.currentProfile = profile;
+                // Update AuthService user cache with full profile
+                AuthService.setUser(profile);
+                if (profile) {
+                  localStorage.setItem('auth_user', JSON.stringify(profile));
+                }
+              }
+            } catch (err) {
+              console.warn('Failed to load profile, using cached user:', err);
+              // Fallback to cached user
+              const user = AuthService.getUser();
+              if (user) {
+                profile = user;
+                ProfileService.currentProfile = user;
+              }
             }
             
             // Update UI
@@ -255,7 +269,7 @@ export class Header {
               console.warn('Failed to resolve domain name:', err);
             }
             
-            // Dispatch event
+            // Dispatch event with full profile (includes visual_config)
             window.dispatchEvent(new CustomEvent('walletConnected', { 
               detail: { account: accounts[0], profile, somName: this.somName } 
             }));
@@ -523,14 +537,30 @@ export class Header {
   async setConnected(account, requireAuth = true) {
     // If requireAuth is false, skip authentication (session already restored)
     if (!requireAuth) {
-      // Just update UI without authentication
+      // Get full profile from backend (includes visual_config, domain, etc.)
       const { AuthService } = await import('../services/AuthService.js');
-      const user = AuthService.getUser();
-      const profile = user || await ProfileService.getProfile(account);
+      let profile = null;
       
-      if (profile) {
-        this.updateXP(profile.xp, profile.level);
-        ProfileService.currentProfile = profile;
+      try {
+        // Always fetch fresh profile from backend to get latest visual_config
+        profile = await ProfileService.getProfile(account);
+        if (profile) {
+          this.updateXP(profile.xp, profile.level);
+          ProfileService.currentProfile = profile;
+          // Update AuthService user cache with full profile
+          AuthService.setUser(profile);
+          if (profile) {
+            localStorage.setItem('auth_user', JSON.stringify(profile));
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load profile, using cached user:', err);
+        // Fallback to cached user
+        const user = AuthService.getUser();
+        if (user) {
+          profile = user;
+          ProfileService.currentProfile = user;
+        }
       }
       
       // Update UI
@@ -553,6 +583,7 @@ export class Header {
         console.warn('Failed to resolve domain name:', err);
       }
       
+      // Dispatch event with full profile (includes visual_config)
       window.dispatchEvent(new CustomEvent('walletConnected', { 
         detail: { account, profile, somName: this.somName } 
       }));
