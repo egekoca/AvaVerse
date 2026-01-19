@@ -20,48 +20,107 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 class ProfileServiceClass {
   constructor() {
     this.currentProfile = null;
+    this.authService = null; // Will be set when AuthService is imported
   }
 
   /**
-   * Helper for API requests
+   * Lazy load AuthService to avoid circular dependencies
+   */
+  async getAuthService() {
+    if (!this.authService) {
+      const { AuthService } = await import('./AuthService.js');
+      this.authService = AuthService;
+    }
+    return this.authService;
+  }
+
+  /**
+   * Helper for API requests with authentication and auto-refresh
    */
   async request(endpoint, options = {}) {
     try {
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        ...options
+      const authService = await this.getAuthService();
+      const token = authService.getToken();
+
+      const headers = {
+        'Content-Type': 'application/json',
+        ...options.headers
+      };
+
+      // Add Authorization header if token exists
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      let response = await fetch(`${API_URL}${endpoint}`, {
+        ...options,
+        headers,
+        credentials: 'include' // Important for cookies
       });
 
+      // Handle 401 Unauthorized - try to refresh token
+      if (response.status === 401 && token) {
+        try {
+          // Try to refresh the token
+          const refreshResult = await authService.refreshAccessToken();
+          
+          // Retry the original request with new token
+          if (refreshResult && refreshResult.token) {
+            headers['Authorization'] = `Bearer ${refreshResult.token}`;
+            response = await fetch(`${API_URL}${endpoint}`, {
+              ...options,
+              headers,
+              credentials: 'include'
+            });
+          } else {
+            // Refresh failed
+            await authService.logout();
+            throw new Error('Session expired. Please reconnect your wallet.');
+          }
+        } catch (refreshError) {
+          // Refresh failed, logout and throw error
+          await authService.logout();
+          throw new Error('Session expired. Please reconnect your wallet.');
+        }
+      }
+
       if (!response.ok) {
-        throw new Error(`API Error: ${response.statusText}`);
+        const errorData = await response.json().catch(() => ({ 
+          message: response.statusText 
+        }));
+        throw new Error(errorData.message || `API Error: ${response.statusText}`);
       }
 
       return await response.json();
     } catch (error) {
       console.error('API Request failed:', error);
-      return null;
+      throw error; // Re-throw to allow caller to handle
     }
   }
 
   /**
    * Get or create profile (Login)
+   * Note: This now requires authentication. Use AuthService.authenticate() first.
    */
   async getOrCreateProfile(walletAddress) {
     if (!walletAddress) return null;
 
-    // Call backend to find or create
-    const profile = await this.request(`/profile/${walletAddress}`, {
-      method: 'POST', // Using POST for "create or update" semantics
-      body: JSON.stringify({}) 
-    });
+    try {
+      // Call backend to find or create (requires authentication)
+      const profile = await this.request(`/profile/${walletAddress}`, {
+        method: 'POST', // Using POST for "create or update" semantics
+        body: JSON.stringify({}) 
+      });
 
-    if (profile) {
-      this.currentProfile = profile;
+      if (profile) {
+        this.currentProfile = profile;
+      }
+
+      return profile;
+    } catch (error) {
+      console.error('Error getting/creating profile:', error);
+      return null;
     }
-
-    return profile;
   }
 
   /**
@@ -75,65 +134,80 @@ class ProfileServiceClass {
    * Add XP to profile
    */
   async addXP(walletAddress, amount) {
-    const response = await this.request(`/profile/${walletAddress}/xp`, {
-      method: 'POST',
-      body: JSON.stringify({ amount })
-    });
+    try {
+      const response = await this.request(`/profile/${walletAddress}/xp`, {
+        method: 'POST',
+        body: JSON.stringify({ amount })
+      });
 
-    if (response) {
-      // Update local cache if it matches current profile
-      if (this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-        this.currentProfile.xp = response.xp;
-        this.currentProfile.level = response.level;
-        this.currentProfile.visual_config = response.visual_config;
+      if (response) {
+        // Update local cache if it matches current profile
+        if (this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
+          this.currentProfile.xp = response.xp;
+          this.currentProfile.level = response.level;
+          this.currentProfile.visual_config = response.visual_config;
+        }
+
+        // Dispatch XP event
+        window.dispatchEvent(new CustomEvent('xpGained', {
+          detail: { amount, totalXP: response.xp, level: response.level }
+        }));
+        
+        // If visual config changed, we might want to dispatch an event for that too
+        if (response.visual_config) {
+           window.dispatchEvent(new CustomEvent('visualsUpdated', {
+              detail: response.visual_config
+           }));
+        }
       }
 
-      // Dispatch XP event
-      window.dispatchEvent(new CustomEvent('xpGained', {
-        detail: { amount, totalXP: response.xp, level: response.level }
-      }));
-      
-      // If visual config changed, we might want to dispatch an event for that too
-      if (response.visual_config) {
-         window.dispatchEvent(new CustomEvent('visualsUpdated', {
-            detail: response.visual_config
-         }));
-      }
+      return response;
+    } catch (error) {
+      console.error('Error adding XP:', error);
+      return null;
     }
-
-    return response;
   }
 
   /**
    * Add NFT to profile
    */
   async addNFT(walletAddress, nft) {
-    const newNFT = await this.request(`/profile/${walletAddress}/nft`, {
-      method: 'POST',
-      body: JSON.stringify(nft)
-    });
+    try {
+      const newNFT = await this.request(`/profile/${walletAddress}/nfts`, {
+        method: 'POST',
+        body: JSON.stringify(nft)
+      });
 
-    if (newNFT && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-      this.currentProfile.nfts.push(newNFT);
+      if (newNFT && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
+        this.currentProfile.nfts.push(newNFT);
+      }
+
+      return newNFT;
+    } catch (error) {
+      console.error('Error adding NFT:', error);
+      return null;
     }
-
-    return newNFT;
   }
 
   /**
    * Update stats
    */
   async updateStats(walletAddress, statKey, increment = 1) {
-    const stats = await this.request(`/profile/${walletAddress}/stats`, {
-      method: 'POST',
-      body: JSON.stringify({ stat: statKey, increment })
-    });
+    try {
+      const stats = await this.request(`/profile/${walletAddress}/stats`, {
+        method: 'POST',
+        body: JSON.stringify({ stat: statKey, increment })
+      });
 
-    if (stats && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-      this.currentProfile.stats = stats;
+      if (stats && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
+        this.currentProfile.stats = stats;
+      }
+
+      return stats;
+    } catch (error) {
+      console.error('Error updating stats:', error);
+      return null;
     }
-
-    return stats;
   }
 
   /**

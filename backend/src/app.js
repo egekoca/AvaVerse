@@ -1,10 +1,12 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import { gameRoutes } from './routes/game.js';
 import { defiRoutes } from './routes/defi.js';
 import { profileRoutes } from './routes/profile.js';
 import { questRoutes } from './routes/quest.js';
+import { authRoutes } from './routes/auth.js';
 import { globalLimiter, xpLimiter, profileLimiter, gameLimiter } from './middleware/rateLimiter.js';
 
 const app = express();
@@ -35,10 +37,20 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Global rate limiting
-app.use('/api', globalLimiter);
+// Cookie parser (for refresh tokens)
+app.use(cookieParser());
+
+// Global rate limiting (exclude auth routes - they have their own limiters)
+app.use('/api', (req, res, next) => {
+  // Skip global limiter for auth routes
+  if (req.path.startsWith('/auth')) {
+    return next();
+  }
+  return globalLimiter(req, res, next);
+});
 
 // Routes with endpoint-specific rate limiting
+app.use('/api/auth', authRoutes); // Auth routes have their own rate limiters
 app.use('/api/game', gameLimiter, gameRoutes);
 app.use('/api/defi', defiRoutes);
 app.use('/api/profile', profileLimiter, profileRoutes);

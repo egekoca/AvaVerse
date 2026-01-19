@@ -75,3 +75,54 @@ export const questPostLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// Auth nonce endpoint rate limiter (30 requests per minute - increased for development)
+export const authNonceLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: process.env.NODE_ENV === 'production' ? 20 : 30, // More lenient in development
+  message: {
+    error: 'Too many requests',
+    message: 'Nonce generation rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => {
+    // Skip rate limiting for localhost in development
+    return process.env.NODE_ENV !== 'production' && 
+           (req.ip === '127.0.0.1' || req.ip === '::1' || req.ip === '::ffff:127.0.0.1');
+  }
+});
+
+// Auth verify endpoint rate limiter (20 requests per minute - increased significantly)
+export const authVerifyLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: process.env.NODE_ENV === 'production' ? 10 : 20, // More lenient in development
+  message: {
+    error: 'Too many requests',
+    message: 'Authentication rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => {
+    // Skip rate limiting for localhost in development
+    return process.env.NODE_ENV !== 'production' && 
+           (req.ip === '127.0.0.1' || req.ip === '::1' || req.ip === '::ffff:127.0.0.1');
+  }
+});
+
+// Auth refresh endpoint rate limiter (30 requests per minute)
+export const authRefreshLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: process.env.NODE_ENV === 'production' ? 20 : 30, // More lenient in development
+  message: {
+    error: 'Too many requests',
+    message: 'Token refresh rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => {
+    // Skip rate limiting for localhost in development
+    return process.env.NODE_ENV !== 'production' && 
+           (req.ip === '127.0.0.1' || req.ip === '::1' || req.ip === '::ffff:127.0.0.1');
+  }
+});

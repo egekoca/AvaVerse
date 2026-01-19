@@ -12,33 +12,77 @@ import {
   validateNFT,
   validateLeaderboardLimit
 } from '../middleware/validation.js';
+import { authenticateToken, verifyWalletAddress } from '../middleware/auth.js';
 import { xpLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
+// Public routes (no authentication required)
 // Get leaderboard
 router.get('/leaderboard', validateLeaderboardLimit, ProfileController.getLeaderboard);
 
 // Somnia Domain Lookup (Proxy to avoid CORS)
 router.get('/domain/:address', validateWalletAddress, ProfileController.getSomniaDomain);
 
-// Get profile by address
+// Get profile by address (public - anyone can view profiles)
 router.get('/:address', validateWalletAddress, ProfileController.getProfile);
 
+// Protected routes (authentication required)
 // Create or update profile
-router.post('/:address', validateWalletAddress, ProfileController.createOrUpdateProfile);
-router.put('/:address', validateWalletAddress, ProfileController.createOrUpdateProfile);
+router.post(
+  '/:address', 
+  authenticateToken,
+  verifyWalletAddress,
+  validateWalletAddress, 
+  ProfileController.createOrUpdateProfile
+);
+router.put(
+  '/:address', 
+  authenticateToken,
+  verifyWalletAddress,
+  validateWalletAddress, 
+  ProfileController.createOrUpdateProfile
+);
 
 // Add XP (with rate limiting and validation)
-router.post('/:address/xp', xpLimiter, validateWalletAddress, validateXPAmount, ProfileController.addXP);
+router.post(
+  '/:address/xp', 
+  authenticateToken,
+  verifyWalletAddress,
+  xpLimiter, 
+  validateWalletAddress, 
+  validateXPAmount, 
+  ProfileController.addXP
+);
 
 // Add NFT
-router.post('/:address/nfts', validateWalletAddress, validateNFT, ProfileController.addNFT);
+router.post(
+  '/:address/nfts', 
+  authenticateToken,
+  verifyWalletAddress,
+  validateWalletAddress, 
+  validateNFT, 
+  ProfileController.addNFT
+);
 
 // Update stats
-router.post('/:address/stats', validateWalletAddress, validateStats, ProfileController.updateStats);
+router.post(
+  '/:address/stats', 
+  authenticateToken,
+  verifyWalletAddress,
+  validateWalletAddress, 
+  validateStats, 
+  ProfileController.updateStats
+);
 
 // Update position
-router.post('/:address/position', validateWalletAddress, validatePosition, ProfileController.updatePosition);
+router.post(
+  '/:address/position', 
+  authenticateToken,
+  verifyWalletAddress,
+  validateWalletAddress, 
+  validatePosition, 
+  ProfileController.updatePosition
+);
 
 export { router as profileRoutes };

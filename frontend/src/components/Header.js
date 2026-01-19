@@ -28,6 +28,8 @@ export class Header {
     this.xp = 0;
     this.level = 1;
     this.domainService = new DomainService();
+    this.walletConnected = false; // Wallet bağlı ama account authenticate edilmemiş
+    this.connectModal = null; // Wallet connection modal
     
     this.create();
     this.setupListeners();
@@ -110,10 +112,10 @@ export class Header {
       }
     });
 
-    // Wallet events
-    window.addEventListener('walletConnected', (e) => {
-      this.setConnected(e.detail.account);
-    });
+    // Wallet events - REMOVED: setConnected should only be called from handleAccountConnect
+    // window.addEventListener('walletConnected', (e) => {
+    //   this.setConnected(e.detail.account);
+    // });
 
     window.addEventListener('walletDisconnected', () => {
       this.setDisconnected();
@@ -189,9 +191,17 @@ export class Header {
     if (window.ethereum) {
       window.ethereum.on('accountsChanged', (accounts) => {
         if (accounts.length === 0) {
+          // Account disconnected - clear state
           this.setDisconnected();
         } else {
-          this.setConnected(accounts[0]);
+          // Account changed - but don't auto-sign, user must click Connect button
+          // Only update account if already connected, otherwise wait for user to click Connect
+          if (this.isConnected && this.account !== accounts[0]) {
+            // Account changed while connected - disconnect and require re-authentication
+            this.setDisconnected();
+          }
+          // If not connected, just update account but don't auto-sign
+          // User must click Connect button to sign
         }
       });
       window.ethereum.on('chainChanged', () => window.location.reload());
@@ -203,7 +213,63 @@ export class Header {
       try {
         const accounts = await window.ethereum.request({ method: 'eth_accounts' });
         if (accounts.length > 0) {
-          this.setConnected(accounts[0]);
+          const { AuthService } = await import('../services/AuthService.js');
+          const currentAddress = accounts[0].toLowerCase();
+          
+          // Try to restore session using refresh token (no sign required)
+          // Pass current address for validation
+          const sessionRestored = await AuthService.tryRestoreSession(currentAddress);
+          
+          if (sessionRestored) {
+            // Session restored with refresh token - no sign needed
+            this.isConnected = true;
+            this.walletConnected = true;
+            this.account = accounts[0];
+            
+            // Get user from AuthService (already loaded during restore)
+            const user = AuthService.getUser();
+            const profile = user || await ProfileService.getProfile(accounts[0]);
+            
+            if (profile) {
+              this.updateXP(profile.xp, profile.level);
+              ProfileService.currentProfile = profile;
+            }
+            
+            // Update UI
+            this.element.querySelector('#header-connect').classList.add('hidden');
+            const xpDisplay = this.element.querySelector('#header-xp');
+            if (xpDisplay) xpDisplay.classList.remove('hidden');
+            this.element.querySelector('#header-wallet-info').classList.remove('hidden');
+            
+            const shortAddr = `${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`;
+            this.setWalletLabel(shortAddr);
+            
+            // Try to resolve domain
+            try {
+              const primaryDomain = await this.domainService.getPrimaryDomain(accounts[0]);
+              if (primaryDomain) {
+                this.somName = `${primaryDomain}.somi`;
+                this.setWalletLabel(this.somName);
+              }
+            } catch (err) {
+              console.warn('Failed to resolve domain name:', err);
+            }
+            
+            // Dispatch event
+            window.dispatchEvent(new CustomEvent('walletConnected', { 
+              detail: { account: accounts[0], profile, somName: this.somName } 
+            }));
+          } else {
+            // No valid session or wallet changed - user needs to connect and sign again
+            if (this.isConnected) {
+              await this.setDisconnected();
+            }
+          }
+        } else {
+          // No accounts - disconnect if connected
+          if (this.isConnected || this.walletConnected) {
+            await this.setDisconnected();
+          }
         }
       } catch (err) {
         console.log('Error checking connection:', err);
@@ -212,89 +278,390 @@ export class Header {
   }
 
   async handleConnect() {
-    if (this.isConnected) return;
+    // Eğer zaten bağlıysa ve authenticated ise, tekrar bağlanmaya gerek yok
+    if (this.isConnected && this.walletConnected) {
+      const { AuthService } = await import('../services/AuthService.js');
+      if (AuthService.isAuthenticated()) {
+        return; // Zaten bağlı ve authenticated
+      }
+    }
 
+    // Aşama 1: Cüzdan seçim modalını göster
+    this.showWalletSelectionModal();
+  }
+
+  /**
+   * Show wallet selection modal (sadece MetaMask)
+   */
+  showWalletSelectionModal() {
+    // Modal oluştur veya mevcut modal'ı kullan
+    if (!this.connectModal) {
+      this.connectModal = document.createElement('div');
+      this.connectModal.className = 'wallet-connect-modal';
+      document.body.appendChild(this.connectModal);
+    }
+
+    this.connectModal.innerHTML = `
+      <div class="wallet-connect-overlay"></div>
+      <div class="wallet-connect-content">
+        <div class="wallet-connect-header">
+          <h2>Connect Wallet</h2>
+          <button class="wallet-connect-close">&times;</button>
+        </div>
+        <div class="wallet-connect-body">
+          <p class="wallet-connect-subtitle">Choose your wallet to connect</p>
+          <div class="wallet-options">
+            <button class="wallet-option" data-wallet="metamask">
+              <img src="https://upload.wikimedia.org/wikipedia/commons/3/36/MetaMask_Fox.svg" alt="MetaMask" />
+              <span>MetaMask</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.connectModal.classList.add('active');
+
+    // Close button
+    this.connectModal.querySelector('.wallet-connect-close').addEventListener('click', () => {
+      this.hideWalletSelectionModal();
+    });
+
+    // Overlay click
+    this.connectModal.querySelector('.wallet-connect-overlay').addEventListener('click', () => {
+      this.hideWalletSelectionModal();
+    });
+
+    // MetaMask option click
+    this.connectModal.querySelector('.wallet-option').addEventListener('click', async () => {
+      await this.connectMetaMask();
+    });
+  }
+
+  /**
+   * Hide wallet selection modal
+   */
+  hideWalletSelectionModal() {
+    if (this.connectModal) {
+      this.connectModal.classList.remove('active');
+    }
+  }
+
+  /**
+   * Connect MetaMask wallet (Aşama 2: Direkt MetaMask popup)
+   */
+  async connectMetaMask() {
     if (typeof window.ethereum === 'undefined') {
       window.open('https://metamask.io/download/', '_blank');
+      this.hideWalletSelectionModal();
       return;
     }
 
     try {
+      // Modal'ı kapat
+      this.hideWalletSelectionModal();
+      
+      // MetaMask popup'ı açılacak - kullanıcı onaylayacak (cüzdan bağlantısı)
       const accounts = await window.ethereum.request({ 
         method: 'eth_requestAccounts' 
       });
       
       if (accounts.length > 0) {
-        this.setConnected(accounts[0]);
+        const currentAddress = accounts[0].toLowerCase();
+        this.walletConnected = true;
+        this.account = accounts[0];
+        
+        // If we already have a valid stored token for this address, skip sign
+        try {
+          const { AuthService } = await import('../services/AuthService.js');
+          if (AuthService.hasValidSessionForAddress(accounts[0])) {
+            this.isConnected = true;
+            await this.setConnected(accounts[0], false);
+            return;
+          }
+        } catch (error) {
+          console.log('Stored token check failed, will require sign:', error);
+        }
+
+        // Optional: try refresh-cookie session (if you still use refresh tokens)
+        try {
+          const { AuthService } = await import('../services/AuthService.js');
+          const sessionRestored = await AuthService.tryRestoreSession(currentAddress);
+          if (sessionRestored) {
+            this.isConnected = true;
+            await this.setConnected(accounts[0], false);
+            return;
+          }
+        } catch (error) {
+          console.log('Refresh-cookie restore failed, will require sign:', error);
+        }
+        
+        // No valid session - require sign
+        this.isConnected = false; // Henüz authenticated değil, imzalama gerekiyor
+        
+        // Aşama 3: Account connection modalını göster (mesaj imzalama için)
+        this.showAccountConnectionModal();
       }
     } catch (err) {
       if (err.code === 4001) {
-        console.log('User rejected connection');
+        console.log('User rejected wallet connection');
+        // Kullanıcı MetaMask'te reddetti, state'i temizle
+        this.walletConnected = false;
+        this.account = null;
       } else {
         console.error('Connection error:', err);
+        alert('Failed to connect wallet. Please try again.');
+        this.walletConnected = false;
+        this.account = null;
       }
     }
   }
 
-  async setConnected(account) {
-    if (this.isConnected && this.account === account) return;
+  /**
+   * Show account connection modal (Stage 2 - Message Signing)
+   */
+  async showAccountConnectionModal() {
+    if (!this.account) return;
 
-    this.isConnected = true;
-    this.account = account;
-    this.somName = null; // Reset on new connection
+    // Modal içeriğini güncelle veya yeni modal oluştur
+    if (!this.connectModal) {
+      this.connectModal = document.createElement('div');
+      this.connectModal.className = 'wallet-connect-modal';
+      document.body.appendChild(this.connectModal);
+    }
 
-    // Update UI
-    this.element.querySelector('#header-connect').classList.add('hidden');
-    
-    const xpDisplay = this.element.querySelector('#header-xp');
-    if (xpDisplay) xpDisplay.classList.remove('hidden');
+    this.connectModal.innerHTML = `
+      <div class="wallet-connect-overlay"></div>
+      <div class="wallet-connect-content">
+        <div class="wallet-connect-header">
+          <h2>Connect Your Account</h2>
+          <button class="wallet-connect-close">&times;</button>
+        </div>
+        <div class="wallet-connect-body">
+          <p class="wallet-connect-subtitle">Login to your account by signing the transaction.</p>
+          <div class="wallet-account-info">
+            <div class="wallet-account-address">
+              <span class="wallet-dot">●</span>
+              <span>${this.account.slice(0, 6)}...${this.account.slice(-4)}</span>
+            </div>
+          </div>
+          <button class="wallet-connect-button" id="connect-account-btn">
+            <span class="btn-text">Connect</span>
+            <span class="btn-loader hidden">⏳</span>
+          </button>
+          <p class="wallet-connect-hint">You'll be asked to sign a message in your wallet</p>
+        </div>
+      </div>
+    `;
 
-    this.element.querySelector('#header-wallet-info').classList.remove('hidden');
-    
-    // Short address as fallback
-    const shortAddr = `${account.slice(0, 6)}...${account.slice(-4)}`;
-    this.setWalletLabel(shortAddr);
+    this.connectModal.classList.add('active');
 
-    // Resolve Somnia domain name (.somi)
+    // Close button
+    this.connectModal.querySelector('.wallet-connect-close').addEventListener('click', () => {
+      this.hideAccountConnectionModal();
+      // State'i temizle - kullanıcı modal'ı kapattı, bağlantıyı iptal etti
+      this.walletConnected = false;
+      this.account = null;
+    });
+
+    // Overlay click
+    this.connectModal.querySelector('.wallet-connect-overlay').addEventListener('click', () => {
+      this.hideAccountConnectionModal();
+      // State'i temizle - kullanıcı modal'ı kapattı, bağlantıyı iptal etti
+      this.walletConnected = false;
+      this.account = null;
+    });
+
+    // Connect account button
+    const connectBtn = this.connectModal.querySelector('#connect-account-btn');
+    connectBtn.addEventListener('click', async () => {
+      await this.handleAccountConnect();
+    });
+  }
+
+  /**
+   * Hide account connection modal
+   */
+  hideAccountConnectionModal() {
+    if (this.connectModal) {
+      this.connectModal.classList.remove('active');
+    }
+  }
+
+  /**
+   * Handle account connection (Stage 2 - Authentication with signature)
+   */
+  async handleAccountConnect() {
+    if (!this.account) return;
+
+    const connectBtn = this.connectModal?.querySelector('#connect-account-btn');
+    const btnText = connectBtn?.querySelector('.btn-text');
+    const btnLoader = connectBtn?.querySelector('.btn-loader');
+
+    if (btnText) btnText.classList.add('hidden');
+    if (btnLoader) btnLoader.classList.remove('hidden');
+    if (connectBtn) connectBtn.disabled = true;
+
     try {
-      // Try DomainService first (new service)
-      const primaryDomain = await this.domainService.getPrimaryDomain(account);
-      if (primaryDomain) {
-        this.somName = `${primaryDomain}.somi`;
-        this.setWalletLabel(this.somName);
-      } else {
-        // Fallback to SomniaNameService
-        const somName = await SomniaNameService.getPrimarySomName(account);
-        if (somName) {
-          this.somName = somName;
-          this.setWalletLabel(somName);
-        }
-      }
-    } catch (err) {
-      // Silent fail - fallback to shortened address
-      console.warn('Failed to resolve domain name:', err);
-    }
+      // Authenticate with signature
+      await this.setConnected(this.account);
+      
+      // Close modal on success
+      this.hideAccountConnectionModal();
+    } catch (error) {
+      console.error('Account connection failed:', error);
+      
+      if (btnText) btnText.classList.remove('hidden');
+      if (btnLoader) btnLoader.classList.add('hidden');
+      if (connectBtn) connectBtn.disabled = false;
 
-    // Load profile
-    const profile = await ProfileService.getOrCreateProfile(account);
-    if (profile) {
-      this.updateXP(profile.xp, profile.level);
+      const errorMessage = error.message || 'Failed to connect account. Please try again.';
+      alert(`Connection Error: ${errorMessage}`);
     }
-
-    // Dispatch event with somName included
-    window.dispatchEvent(new CustomEvent('walletConnected', { 
-      detail: { account, profile, somName: this.somName } 
-    }));
   }
 
-  setDisconnected() {
+  async setConnected(account, requireAuth = true) {
+    // If requireAuth is false, skip authentication (session already restored)
+    if (!requireAuth) {
+      // Just update UI without authentication
+      const { AuthService } = await import('../services/AuthService.js');
+      const user = AuthService.getUser();
+      const profile = user || await ProfileService.getProfile(account);
+      
+      if (profile) {
+        this.updateXP(profile.xp, profile.level);
+        ProfileService.currentProfile = profile;
+      }
+      
+      // Update UI
+      this.element.querySelector('#header-connect').classList.add('hidden');
+      const xpDisplay = this.element.querySelector('#header-xp');
+      if (xpDisplay) xpDisplay.classList.remove('hidden');
+      this.element.querySelector('#header-wallet-info').classList.remove('hidden');
+      
+      const shortAddr = `${account.slice(0, 6)}...${account.slice(-4)}`;
+      this.setWalletLabel(shortAddr);
+      
+      // Try to resolve domain
+      try {
+        const primaryDomain = await this.domainService.getPrimaryDomain(account);
+        if (primaryDomain) {
+          this.somName = `${primaryDomain}.somi`;
+          this.setWalletLabel(this.somName);
+        }
+      } catch (err) {
+        console.warn('Failed to resolve domain name:', err);
+      }
+      
+      window.dispatchEvent(new CustomEvent('walletConnected', { 
+        detail: { account, profile, somName: this.somName } 
+      }));
+      
+      return;
+    }
+    
+    // Eğer walletConnected true ama isConnected false ise, yeniden bağlanma durumu var
+    // Bu durumda her zaman authentication yap - imzalama gerekli
+    const isReconnecting = this.walletConnected && !this.isConnected;
+    
+    // Sadece zaten authenticated ve aynı account ise VE yeniden bağlanma durumu yoksa skip et
+    // NOT: isReconnecting durumunda her zaman authentication yapılmalı (imzalama gerekli)
+    if (this.isConnected && this.account === account && !isReconnecting) {
+      return;
+    }
+    
+    // Yeniden bağlanma veya yeni bağlantı: her zaman authentication yap (imzalama gerekli)
+    // connectMetaMask içinde walletConnected=true ve isConnected=false yapıldığı için
+    // isReconnecting true olacak ve authentication yapılacak
+
+    // Authenticate with signature (NEW: Required for secure authentication)
+    try {
+      const { AuthService } = await import('../services/AuthService.js');
+      
+      // Authenticate wallet (nonce → sign → verify → get token)
+      const authData = await AuthService.authenticate(account);
+      const profile = authData.user;
+
+      // Authentication successful - update state
+      this.isConnected = true;
+      this.account = account;
+      this.somName = null; // Reset on new connection
+
+      // Update UI
+      this.element.querySelector('#header-connect').classList.add('hidden');
+      
+      const xpDisplay = this.element.querySelector('#header-xp');
+      if (xpDisplay) xpDisplay.classList.remove('hidden');
+
+      this.element.querySelector('#header-wallet-info').classList.remove('hidden');
+      
+      // Short address as fallback
+      const shortAddr = `${account.slice(0, 6)}...${account.slice(-4)}`;
+      this.setWalletLabel(shortAddr);
+
+      // Resolve Somnia domain name (.somi)
+      try {
+        // Try DomainService first (new service)
+        const primaryDomain = await this.domainService.getPrimaryDomain(account);
+        if (primaryDomain) {
+          this.somName = `${primaryDomain}.somi`;
+          this.setWalletLabel(this.somName);
+        } else {
+          // Fallback to SomniaNameService
+          const somName = await SomniaNameService.getPrimarySomName(account);
+          if (somName) {
+            this.somName = somName;
+            this.setWalletLabel(somName);
+          }
+        }
+      } catch (err) {
+        // Silent fail - fallback to shortened address
+        console.warn('Failed to resolve domain name:', err);
+      }
+
+      // Update XP display
+      if (profile) {
+        this.updateXP(profile.xp, profile.level);
+        // Store profile in ProfileService
+        ProfileService.currentProfile = profile;
+      }
+
+      // Dispatch event with somName included
+      window.dispatchEvent(new CustomEvent('walletConnected', { 
+        detail: { account, profile, somName: this.somName } 
+      }));
+    } catch (error) {
+      console.error('Authentication failed:', error);
+      
+      // Reset wallet connection state on failure
+      this.walletConnected = false;
+      this.account = null;
+      
+      // Error will be shown in handleAccountConnect
+      throw error;
+    }
+  }
+
+  async setDisconnected() {
+    // IMPORTANT: Soft disconnect
+    // - Only clears wallet/UI state
+    // - DOES NOT clear stored token (so reconnect can skip signing if token is still valid)
     this.isConnected = false;
+    this.walletConnected = false;
     this.account = null;
     this.somName = null;
     this.closeDropdown();
 
+    // Clear profile
+    ProfileService.clearCurrentProfile();
+
     // Clear Somnia name cache
     SomniaNameService.clearCache();
+    
+    // Close any open modals
+    if (this.connectModal) {
+      this.hideAccountConnectionModal();
+    }
 
     // Update UI
     this.element.querySelector('#header-connect').classList.remove('hidden');
