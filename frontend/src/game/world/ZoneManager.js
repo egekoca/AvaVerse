@@ -52,7 +52,7 @@ export class ZoneManager {
     this.addZone(-dist, dist, hubSize, hubSize);   // Sol alt - CLAIM
     // Bridge - left of Lend building (aligned with Game.js)
     this.addZone(-dist * 3.0, -dist * 1.0, hubSize, hubSize);
-    // Somnia Domain Service - west of faucet (shifted further left)
+    // Somnia Domain Service (shifted further left)
     this.addZone(-dist * 2.5, dist, hubSize, hubSize);
 
     // -- BILLBOARD ALANLARI --

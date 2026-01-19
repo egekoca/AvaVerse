@@ -4,7 +4,7 @@
  * 
  * @class Modal
  * @description Main modal component for displaying building interactions (Swap City, Lending Tower,
- * Domain Service, Faucet, Bridge). Manages modal lifecycle, delegates actions to specialized handlers,
+ * Domain Service, Bridge). Manages modal lifecycle, delegates actions to specialized handlers,
  * and handles wallet connection events.
  * 
  * @example
@@ -752,15 +752,13 @@ export class Modal {
   }
 
   // Notification methods moved to NotificationManager - use NotificationManager directly
-  // Faucet methods moved to FaucetHandler - use this.faucetHandler instead
-
 
   showMessage(text, type = 'info', xpAmount = 0) {
-    let messageEl = this.bodyEl.querySelector('.faucet-message');
+    let messageEl = this.bodyEl.querySelector('.message');
     
     if (!messageEl) {
       messageEl = document.createElement('div');
-      messageEl.className = 'faucet-message';
+      messageEl.className = 'message';
       this.bodyEl.appendChild(messageEl);
     }
 
@@ -774,7 +772,7 @@ export class Modal {
       </div>
     `;
     
-    messageEl.className = `faucet-message ${type}`;
+    messageEl.className = `message ${type}`;
     messageEl.classList.remove('hidden');
 
     if (type !== 'error') {

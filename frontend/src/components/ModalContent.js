@@ -2,7 +2,6 @@
  * Modal Content Generators
  * Content generator functions for each building type
  */
-// FaucetService removed - Game House replaces faucet
 import { SomniaNameService } from '../services/SomniaNameService.js';
 import { ProfileService } from '../services/ProfileService.js';
 import { SwapService } from '../services/SwapService.js';
@@ -618,8 +617,6 @@ export function generateLendingContent(walletAddress = null) {
         <span style="font-size: 0.75em; color: rgba(255,255,255,0.7); font-family: 'Courier New', monospace;">GearBox Protocol</span>
         <img src="/gearbox.avif" alt="Gearbox" style="height: 20px; width: auto; opacity: 0.8;">
       </div>
-      
-      <div class="faucet-message hidden"></div>
     </div>
   `;
 }
@@ -660,67 +657,6 @@ export function generateMintContent(walletAddress = null) {
       <span class="btn-text">${buttonText}</span>
       <span class="btn-loader hidden">⏳</span>
     </button>
-  `;
-}
-
-/**
- * Generate Faucet content with live data
- */
-export function generateFaucetContent(walletAddress = null) {
-  const amount = FaucetService.getAmount();
-  const canClaim = walletAddress ? FaucetService.canClaim(walletAddress) : false;
-  const cooldownText = walletAddress ? FaucetService.formatCooldownTime(walletAddress) : null;
-  
-  let buttonText = 'CONNECT WALLET';
-  let buttonDisabled = '';
-  let statusClass = '';
-  let countdownDisplay = '';
-  
-  if (walletAddress) {
-    if (canClaim) {
-      buttonText = `CLAIM ${amount} STT`;
-      statusClass = 'ready';
-    } else {
-      buttonText = 'ON COOLDOWN';
-      buttonDisabled = 'disabled';
-      statusClass = 'cooldown';
-      countdownDisplay = `
-        <div class="cooldown-timer">
-          <span class="cooldown-label">NEXT CLAIM IN</span>
-          <span class="cooldown-value">${cooldownText}</span>
-        </div>
-      `;
-    }
-  }
-
-  return `
-    <div class="faucet-container">
-      ${countdownDisplay}
-      
-      <div class="defi-row">
-        <span class="defi-label">NETWORK</span>
-        <span class="defi-value">SOMNIA</span>
-      </div>
-      <div class="defi-row">
-        <span class="defi-label">REWARD</span>
-        <span class="defi-value">${amount} STT</span>
-      </div>
-      <div class="defi-row">
-        <span class="defi-label">COOLDOWN PERIOD</span>
-        <span class="defi-value">24 HOURS</span>
-      </div>
-      <div class="defi-row">
-        <span class="defi-label">XP REWARD</span>
-        <span class="defi-value text-green">+25 XP</span>
-      </div>
-      
-      <button class="primary-btn faucet-btn ${statusClass}" data-action="faucet" ${buttonDisabled}>
-        <span class="btn-text">${buttonText}</span>
-        <span class="btn-loader hidden">PROCESSING...</span>
-      </button>
-      
-      <div class="faucet-message hidden"></div>
-    </div>
   `;
 }
 
