@@ -67,10 +67,12 @@ export class ProfileController {
    * Response: { id, wallet_address, xp, level, ... }
    */
   static async createOrUpdateProfile(req, res) {
-    const { address } = req.params;
+    // SECURITY: Get wallet address from JWT token (req.user), not URL params
+    // This prevents wallet addresses from appearing in server logs, browser history, and referrer headers
+    const address = req.user?.walletAddress;
 
     if (!address) {
-      return res.status(400).json({ error: 'Wallet address required' });
+      return res.status(401).json({ error: 'Unauthorized', message: 'Wallet address not found in token' });
     }
 
     try {
@@ -329,7 +331,9 @@ export class ProfileController {
    * Response: { wallet: '0x1234...', primaryDomain: 'mydomain.somi', hasPrimary: true }
    */
   static async getSomniaDomain(req, res) {
-    const { address } = req.params;
+    // SECURITY: Get address from POST body, not URL params
+    // This prevents wallet addresses from appearing in server logs, browser history, and referrer headers
+    const { address } = req.body;
 
     if (!address) {
       return res.status(400).json({ error: 'Wallet address required' });

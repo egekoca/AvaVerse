@@ -11,6 +11,9 @@ vi.mock('../../controllers/ProfileController.js', () => ({
     getProfile: vi.fn(),
     createOrUpdateProfile: vi.fn(),
     addXP: vi.fn(),
+    addNFT: vi.fn(),
+    updateStats: vi.fn(),
+    updatePosition: vi.fn(),
     getLeaderboard: vi.fn(),
     getSomniaDomain: vi.fn(),
   },
@@ -37,6 +40,16 @@ vi.mock('../../middleware/validation.js', () => ({
   validateStats: (req, res, next) => next(),
   validateNFT: (req, res, next) => next(),
   validateLeaderboardLimit: (req, res, next) => next(),
+}));
+
+// Mock auth middleware to bypass JWT verification in route tests
+vi.mock('../../middleware/auth.js', () => ({
+  authenticateToken: (req, res, next) => {
+    // Simulate authenticated user
+    req.user = { walletAddress: '0x1234567890123456789012345678901234567890', userId: '1' };
+    next();
+  },
+  verifyWalletAddress: (req, res, next) => next(),
 }));
 
 describe('Profile Routes', () => {
@@ -76,12 +89,12 @@ describe('Profile Routes', () => {
       });
 
       await request(app)
-        .get('/api/profile/')
+        .get('/api/profile/not-an-address')
         .expect(400);
     });
   });
 
-  describe('POST /api/profile/:address', () => {
+  describe('POST /api/profile/me', () => {
     it('should create or update profile', async () => {
       const mockProfile = {
         id: '1',
@@ -95,7 +108,7 @@ describe('Profile Routes', () => {
       });
 
       const response = await request(app)
-        .post('/api/profile/0x1234567890123456789012345678901234567890')
+        .post('/api/profile/me')
         .expect(200);
 
       expect(response.body).toEqual(mockProfile);
@@ -158,7 +171,7 @@ describe('Profile Routes', () => {
     });
   });
 
-  describe('GET /api/profile/domain/:address', () => {
+  describe('POST /api/profile/domain/lookup', () => {
     it('should get Somnia domain', async () => {
       const mockDomain = {
         wallet: '0x1234567890123456789012345678901234567890',
@@ -171,7 +184,8 @@ describe('Profile Routes', () => {
       });
 
       const response = await request(app)
-        .get('/api/profile/domain/0x1234567890123456789012345678901234567890')
+        .post('/api/profile/domain/lookup')
+        .send({ address: '0x1234567890123456789012345678901234567890' })
         .expect(200);
 
       expect(response.body).toEqual(mockDomain);

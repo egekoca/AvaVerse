@@ -65,6 +65,10 @@ export class Game {
     // Raycaster for click interactions
     this.raycaster = new THREE.Raycaster();
     this.mouse = new THREE.Vector2();
+    
+    // Performance throttling timestamps
+    this.lastWorldUpdate = 0;
+    this.lastInteractionUpdate = 0;
   }
 
   async init() {
@@ -322,24 +326,35 @@ export class Game {
     this.animationId = requestAnimationFrame(() => this.animate());
     
     const deltaTime = this.clock.getDelta();
+    
+    // Throttle heavy updates to improve performance
     const now = Date.now();
+    if (this.lastWorldUpdate === undefined) this.lastWorldUpdate = 0;
+    if (this.lastInteractionUpdate === undefined) this.lastInteractionUpdate = 0;
+    
+    const worldUpdateInterval = 16; // ~60fps for world updates
+    const interactionUpdateInterval = 50; // 20fps for interactions (less critical)
 
-    // Update player movement
+    // Update player movement (always, critical for responsiveness)
     if (this.playerManager && this.collisionSystem) {
       this.playerManager.update(this.inputSystem, this.collisionSystem);
     }
 
-    // Update world (highways, billboards, buildings)
-    if (this.worldManager && this.player) {
+    // Update world (throttled - highways, billboards, buildings)
+    // Always update on first frame, then throttle
+    if (this.worldManager && this.player && (this.lastWorldUpdate === 0 || (now - this.lastWorldUpdate >= worldUpdateInterval))) {
       this.worldManager.update(deltaTime, this.player.getPosition());
+      this.lastWorldUpdate = now;
     }
 
-    // Check interactions
-    if (this.player) {
+    // Check interactions (throttled - less critical)
+    // Always update on first frame, then throttle
+    if (this.player && (this.lastInteractionUpdate === 0 || (now - this.lastInteractionUpdate >= interactionUpdateInterval))) {
       this.interactionSystem.update(this.player.getPosition());
+      this.lastInteractionUpdate = now;
     }
 
-    // Render
+    // Render (always - must be smooth)
     this.rendererManager.render(
       this.sceneManager.getScene(),
       this.cameraManager.getCamera()

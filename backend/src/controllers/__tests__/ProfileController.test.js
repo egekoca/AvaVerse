@@ -90,22 +90,23 @@ describe('ProfileController', () => {
         level: 1,
       };
 
-      mockReq.params.address = '0x1234567890123456789012345678901234567890';
+      // Address now comes from JWT middleware (req.user)
+      mockReq.user = { walletAddress: '0x1234567890123456789012345678901234567890' };
       User.findOrCreate.mockResolvedValue(mockUser);
 
       await ProfileController.createOrUpdateProfile(mockReq, mockRes);
 
-      expect(User.findOrCreate).toHaveBeenCalledWith(mockReq.params.address);
+      expect(User.findOrCreate).toHaveBeenCalledWith(mockReq.user.walletAddress);
       expect(mockRes.json).toHaveBeenCalledWith(mockUser);
     });
 
-    it('should return 400 when address is missing', async () => {
-      mockReq.params.address = null;
+    it('should return 401 when address is missing in token', async () => {
+      mockReq.user = null;
 
       await ProfileController.createOrUpdateProfile(mockReq, mockRes);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({ error: 'Wallet address required' });
+      expect(mockRes.status).toHaveBeenCalledWith(401);
+      expect(mockRes.json).toHaveBeenCalledWith({ error: 'Unauthorized', message: 'Wallet address not found in token' });
     });
   });
 
@@ -192,7 +193,7 @@ describe('ProfileController', () => {
 
   describe('getSomniaDomain', () => {
     it('should return domain when found', async () => {
-      mockReq.params.address = '0x1234567890123456789012345678901234567890';
+      mockReq.body.address = '0x1234567890123456789012345678901234567890';
       global.fetch.mockResolvedValue({
         ok: true,
         json: async () => ({
@@ -212,7 +213,7 @@ describe('ProfileController', () => {
     });
 
     it('should return empty result when API fails', async () => {
-      mockReq.params.address = '0x1234567890123456789012345678901234567890';
+      mockReq.body.address = '0x1234567890123456789012345678901234567890';
       global.fetch.mockResolvedValue({
         ok: false,
       });
@@ -227,7 +228,7 @@ describe('ProfileController', () => {
     });
 
     it('should return 400 when address is missing', async () => {
-      mockReq.params.address = null;
+      mockReq.body.address = null;
 
       await ProfileController.getSomniaDomain(mockReq, mockRes);
 

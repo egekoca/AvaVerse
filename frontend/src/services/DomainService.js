@@ -864,7 +864,6 @@ export class DomainService {
         });
       }
 
-      console.log('Found domains from API:', domains);
       if (domains.length > 0) {
         this.saveDomainsToStorage(address, domains);
       }
@@ -901,14 +900,12 @@ export class DomainService {
         }
         
         const domains = await this.registryContract.getDomainsOf(address);
-        console.log('getDomainsOf result (mainnet RPC):', domains);
         if (domains && domains.length > 0) {
           // Filter out empty strings and remove .somi extension
           const filtered = domains.filter(d => d && d.length > 0).map(d => {
             // Remove .somi if present (contract returns with .somi)
             return d.replace(/\.somi$/i, '');
           });
-          console.log('Filtered domains (without .somi):', filtered);
           if (filtered.length > 0) {
             this.saveDomainsToStorage(address, filtered);
             return filtered;
@@ -991,7 +988,6 @@ export class DomainService {
       const key = `primary_${address.toLowerCase()}`;
       const stored = localStorage.getItem(key);
       if (stored && stored.length > 0) {
-        console.log('Using primary from storage:', stored);
         // Try to refresh from contract in background (non-blocking)
         this.tryRefreshPrimaryFromContract(address).catch(() => {});
         return stored;
@@ -1040,10 +1036,6 @@ export class DomainService {
       });
 
       const data = await response.json();
-      // Only log if there's actual data, not errors
-      if (data.data && !data.error) {
-        console.log('Primary API response:', data);
-      }
 
       let primary = '';
       if (data.data && data.data.domains && data.data.domains.length > 0) {
@@ -1093,7 +1085,6 @@ export class DomainService {
         }
         
         const primary = await this.registryContract.getPrimary(address);
-        console.log('getPrimary result (mainnet RPC):', primary);
         if (primary && primary.length > 0) {
           // Remove .somi if present
           const cleanPrimary = primary.replace(/\.somi$/i, '');

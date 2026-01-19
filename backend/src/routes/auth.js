@@ -14,10 +14,10 @@ import {
 const router = Router();
 
 // Get nonce for wallet address
-router.get(
-  '/nonce/:address', 
+// SECURITY: Changed from GET /nonce/:address to POST /nonce to prevent wallet addresses in URLs
+router.post(
+  '/nonce', 
   authNonceLimiter,
-  validateWalletAddress, 
   AuthController.getNonce
 );
 

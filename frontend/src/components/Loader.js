@@ -42,7 +42,7 @@ export class Loader {
         console.error('Failed to load Somi.png');
       };
       img.onload = () => {
-        console.log('Somi.png loaded successfully');
+        // Intentionally no console logs (avoid noisy output in user console)
       };
     }
   }

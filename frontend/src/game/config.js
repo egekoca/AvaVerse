@@ -64,11 +64,12 @@ export const CONFIG = {
   },
 
   performance: {
-    shadowMapSize: 1024,
-    maxLights: 8,
+    shadowMapSize: 512, // Reduced from 1024 for better performance
+    maxLights: 6, // Reduced from 8
     enableStreetLightSpots: false,
-    pixelRatio: Math.min(window.devicePixelRatio, 1.5),
-    antialias: true
+    pixelRatio: Math.min(window.devicePixelRatio, 1.2), // Reduced from 1.5
+    antialias: false, // Disabled for better performance (can enable if needed)
+    frustumCulling: true // Enable frustum culling (default in Three.js)
   }
 };
 

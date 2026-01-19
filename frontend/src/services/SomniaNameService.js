@@ -32,7 +32,15 @@ class SomniaNameServiceClass {
     }
 
     try {
-      const response = await fetch(`${API_URL}/${walletAddress}`);
+      // SECURITY: Send wallet address in POST body, not URL
+      // This prevents wallet addresses from appearing in server logs, browser history, and referrer headers
+      const response = await fetch(`${API_URL}/lookup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ address: walletAddress })
+      });
       if (!response.ok) return null;
 
       const data = await response.json();

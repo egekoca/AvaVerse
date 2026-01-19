@@ -22,25 +22,22 @@ const router = Router();
 router.get('/leaderboard', validateLeaderboardLimit, ProfileController.getLeaderboard);
 
 // Somnia Domain Lookup (Proxy to avoid CORS)
-router.get('/domain/:address', validateWalletAddress, ProfileController.getSomniaDomain);
+// SECURITY: Changed from GET /domain/:address to POST /domain/lookup to prevent wallet addresses in URLs
+router.post('/domain/lookup', ProfileController.getSomniaDomain);
 
 // Get profile by address (public - anyone can view profiles)
 router.get('/:address', validateWalletAddress, ProfileController.getProfile);
 
 // Protected routes (authentication required)
-// Create or update profile
+// Create or update profile (wallet address from JWT token, not URL)
 router.post(
-  '/:address', 
+  '/me', 
   authenticateToken,
-  verifyWalletAddress,
-  validateWalletAddress, 
   ProfileController.createOrUpdateProfile
 );
 router.put(
-  '/:address', 
+  '/me', 
   authenticateToken,
-  verifyWalletAddress,
-  validateWalletAddress, 
   ProfileController.createOrUpdateProfile
 );
 

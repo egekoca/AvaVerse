@@ -29,7 +29,9 @@ const DOMAIN = process.env.DOMAIN || 'localhost:4000';
  */
 export class AuthController {
   static async getNonce(req, res) {
-    const { address } = req.params;
+    // SECURITY: Get address from POST body, not URL params
+    // This prevents wallet addresses from appearing in server logs, browser history, and referrer headers
+    const { address } = req.body;
     
     if (!address) {
       return res.status(400).json({ error: 'Wallet address required' });

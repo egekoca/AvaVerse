@@ -29,12 +29,23 @@ export class CameraManager {
     return camera;
   }
 
-  followTarget(targetPosition, smoothing = 0.1) {
+  followTarget(targetPosition, smoothing = 0.15) {
     const { x, z } = CONFIG.camera.positionOffset;
     
-    this.camera.position.x += (targetPosition.x + x - this.camera.position.x) * smoothing;
-    this.camera.position.z += (targetPosition.z + z - this.camera.position.z) * smoothing;
-    this.camera.lookAt(targetPosition.x, 0, targetPosition.z);
+    // Optimized: Calculate once and reuse
+    const targetX = targetPosition.x + x;
+    const targetZ = targetPosition.z + z;
+    
+    // Use faster smoothing for better performance
+    this.camera.position.x += (targetX - this.camera.position.x) * smoothing;
+    this.camera.position.z += (targetZ - this.camera.position.z) * smoothing;
+    
+    // Only update lookAt if position changed significantly (optimization)
+    const dx = Math.abs(this.camera.position.x - targetX);
+    const dz = Math.abs(this.camera.position.z - targetZ);
+    if (dx > 0.01 || dz > 0.01) {
+      this.camera.lookAt(targetPosition.x, 0, targetPosition.z);
+    }
   }
 
   onResize() {

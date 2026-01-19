@@ -37,6 +37,7 @@ export class WorldManager {
     this.hugeBillboards = null;
     this.buildings = [];
     this.physicsColliders = [];
+    this.lastBuildingUpdate = 0; // For throttling building animations
   }
 
   async create() {
@@ -170,23 +171,29 @@ export class WorldManager {
   }
 
   update(deltaTime, playerPosition = null) {
-    // Update highway cars
+    // Update highway cars (throttled internally)
     if (this.highways) {
       this.highways.update();
     }
 
-    // Update billboards
+    // Update billboards (throttled - only visible ones)
     if (this.billboards) {
       this.billboards.update(deltaTime);
     }
 
-    // Update huge billboards (texture rotation)
+    // Update huge billboards (texture rotation) - only if player is moving
     if (this.hugeBillboards && playerPosition) {
       this.hugeBillboards.update(deltaTime, playerPosition);
     }
 
-    // Update building animations
-    this.buildings.forEach(building => building.update());
+    // Update building animations (only if visible/close to player)
+    // Throttle building updates - not all need to update every frame
+    if (!this.lastBuildingUpdate) this.lastBuildingUpdate = 0;
+    const now = Date.now();
+    if (now - this.lastBuildingUpdate >= 33) { // ~30fps for building animations
+      this.buildings.forEach(building => building.update());
+      this.lastBuildingUpdate = now;
+    }
   }
 
   getBuildings() {

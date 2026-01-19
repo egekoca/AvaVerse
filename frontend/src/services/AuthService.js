@@ -57,17 +57,40 @@ class AuthServiceClass {
    * True if we have a non-expired token and (if provided) it matches walletAddress claim/user cache.
    */
   hasValidSessionForAddress(walletAddress) {
-    const token = this.getToken();
-    if (!token) return false;
-    if (this.isTokenExpired(token)) return false;
+    // First check localStorage directly (before getToken which might clear expired tokens)
+    const storedToken = localStorage.getItem(LS_TOKEN_KEY);
+    if (!storedToken) return false;
+    
+    // Check if token is expired
+    if (this.isTokenExpired(storedToken)) {
+      // Token expired - remove it
+      localStorage.removeItem(LS_TOKEN_KEY);
+      this.token = null;
+      return false;
+    }
 
-    const payload = this.decodeJwt(token);
+    // Token is valid, now check address match
+    const payload = this.decodeJwt(storedToken);
+    if (!payload) return false;
+    
     const tokenAddr = payload?.walletAddress?.toLowerCase?.();
-    if (!walletAddress) return true;
-    if (tokenAddr && tokenAddr === walletAddress.toLowerCase()) return true;
+    if (!walletAddress) return true; // No address provided, just check token validity
+    
+    // Check if token address matches
+    if (tokenAddr && tokenAddr === walletAddress.toLowerCase()) {
+      // Update in-memory token
+      this.token = storedToken;
+      return true;
+    }
 
+    // Fallback: check user cache
     const user = this.getUser();
-    if (user?.wallet_address?.toLowerCase?.() === walletAddress.toLowerCase()) return true;
+    if (user?.wallet_address?.toLowerCase?.() === walletAddress.toLowerCase()) {
+      // Update in-memory token
+      this.token = storedToken;
+      return true;
+    }
+    
     return false;
   }
 
@@ -78,11 +101,14 @@ class AuthServiceClass {
    */
   async getNonce(walletAddress) {
     try {
-      const response = await fetch(`${API_URL}/auth/nonce/${walletAddress}`, {
-        method: 'GET',
+      // SECURITY: Send wallet address in POST body, not URL
+      // This prevents wallet addresses from appearing in server logs, browser history, and referrer headers
+      const response = await fetch(`${API_URL}/auth/nonce`, {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json'
-        }
+        },
+        body: JSON.stringify({ address: walletAddress })
       });
 
       if (!response.ok) {

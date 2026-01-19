@@ -13,8 +13,12 @@ import { Header } from './components/Header.js';
 import { ProfileModal } from './components/ProfileModal.js';
 import { ProfileService } from './services/ProfileService.js';
 import { LevelUpPopup } from './components/LevelUpPopup.js';
+import { initConsoleSecurity } from './utils/logger.js';
 
 async function main() {
+  // SECURITY: prevent leaking wallet/profile/user ids in console by default
+  initConsoleSecurity();
+
   // Create UI components
   const loader = new Loader();
   const modal = new Modal();
@@ -38,8 +42,7 @@ async function main() {
 
   // Wallet connection events
   window.addEventListener('walletConnected', (e) => {
-    console.log('Wallet connected:', e.detail.account);
-    console.log('Profile:', e.detail.profile);
+    // SECURITY: Do not log wallet address / profile in console (even in dev).
     // Set initial level when wallet connects
     if (e.detail.profile && e.detail.profile.level !== undefined) {
       previousLevel = e.detail.profile.level;
@@ -53,14 +56,12 @@ async function main() {
   });
 
   window.addEventListener('walletDisconnected', () => {
-    console.log('Wallet disconnected');
     previousLevel = null;
   });
 
   // XP events - detect level up
   window.addEventListener('xpGained', (e) => {
     const { amount, totalXP, level } = e.detail;
-    console.log(`+${amount} XP! Total: ${totalXP} (Level ${level})`);
     
     // Check if level increased
     if (previousLevel !== null && level > previousLevel) {

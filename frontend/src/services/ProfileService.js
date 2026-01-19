@@ -106,8 +106,10 @@ class ProfileServiceClass {
     if (!walletAddress) return null;
 
     try {
-      // Call backend to find or create (requires authentication)
-      const profile = await this.request(`/profile/${walletAddress}`, {
+      // SECURITY: Wallet address is extracted from JWT token on backend
+      // No need to send it in URL (prevents it from appearing in logs/history)
+      // Backend will use req.user.walletAddress from authenticateToken middleware
+      const profile = await this.request(`/profile/me`, {
         method: 'POST', // Using POST for "create or update" semantics
         body: JSON.stringify({}) 
       });

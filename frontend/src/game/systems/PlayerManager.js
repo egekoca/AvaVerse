@@ -50,6 +50,7 @@ export class PlayerManager {
         }
       }
       
+      // Only update camera when actually moving (optimization)
       this.cameraManager.followTarget(this.player.getPosition());
     } else {
       this.player.animateWalk(false);
@@ -139,7 +140,6 @@ export class PlayerManager {
       }
       
       this.cameraManager.followTarget(this.player.getPosition());
-      console.log('Player reset to spawn point' + (profileData ? ' (connecting)' : ' (disconnecting)') + '.');
     }
   }
 

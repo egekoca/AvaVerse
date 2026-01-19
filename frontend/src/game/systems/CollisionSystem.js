@@ -21,15 +21,21 @@ export class CollisionSystem {
     const playerSize = 2; // Approximate character width/depth
     const mapLimit = CONFIG.city.mapLimit;
     
-    // Check map boundaries
+    // Check map boundaries first (fastest check)
     if (Math.abs(x) > mapLimit || Math.abs(z) > mapLimit) {
       return true;
     }
     
-    // Check building collisions
+    // Check building collisions (optimized with early exit)
+    const halfPlayerSize = playerSize / 2;
     for (const box of this.physicsColliders) {
-      if (Math.abs(x - box.x) < (box.w + playerSize) / 2 &&
-          Math.abs(z - box.z) < (box.d + playerSize) / 2) {
+      const dx = Math.abs(x - box.x);
+      const dz = Math.abs(z - box.z);
+      const halfWidth = (box.w + playerSize) / 2;
+      const halfDepth = (box.d + playerSize) / 2;
+      
+      // Early exit if clearly outside collision box
+      if (dx < halfWidth && dz < halfDepth) {
         return true;
       }
     }

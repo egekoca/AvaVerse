@@ -26,13 +26,18 @@ export class RendererManager {
     // OPTIMIZE: Pixel ratio sınırlandırıldı
     renderer.setPixelRatio(CONFIG.performance.pixelRatio);
     
-    // OPTIMIZE: Gölge ayarları
+    // OPTIMIZE: Gölge ayarları (reduced size for performance)
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.BasicShadowMap; // PCFSoftShadowMap -> BasicShadowMap
+    // Shadow map size is set per light, not globally
+    // Individual lights will use CONFIG.performance.shadowMapSize
     
     // OPTIMIZE: Render ayarları
     renderer.sortObjects = true;
     renderer.info.autoReset = false; // Manuel reset için
+    
+    // Note: Frustum culling is enabled by default in Three.js
+    // Individual objects can set frustumCulled = false if needed
     
     return renderer;
   }
