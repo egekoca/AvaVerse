@@ -129,8 +129,17 @@ export class PlayerManager {
     if (this.player) {
       this.player.resetPosition();
       this.player.removeNameLabel();
+      
+      // Only reset color if disconnecting (profileData is null)
+      // If connecting (profileData exists), updatePlayerLabel will set the correct color
+      if (!profileData) {
+        // Reset to default level 0 appearance (blue neon, no name)
+        // This ensures character returns to default state when disconnected
+        this.player.setNeonColor(0x00ffff); // Default Cyan (level 0)
+      }
+      
       this.cameraManager.followTarget(this.player.getPosition());
-      console.log('Player reset to spawn point.');
+      console.log('Player reset to spawn point' + (profileData ? ' (connecting)' : ' (disconnecting)') + '.');
     }
   }
 
