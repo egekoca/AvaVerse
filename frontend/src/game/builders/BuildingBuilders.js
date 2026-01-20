@@ -13,8 +13,21 @@ const gltfLoader = new GLTFLoader();
 
 function setAlwaysVisible(mesh) {
   mesh.frustumCulled = false;
+  mesh.visible = true;
+  mesh.matrixAutoUpdate = true;
+  // Render order: önemli binaların parçaları her zaman render edilsin
+  if (!mesh.renderOrder) {
+    mesh.renderOrder = 0;
+  }
   if (mesh.material) {
     mesh.material.fog = false;
+    // Transparent materyaller için depth fix
+    if (mesh.material.transparent) {
+      mesh.material.depthWrite = false;
+      mesh.material.polygonOffset = true;
+      mesh.material.polygonOffsetFactor = -2;
+      mesh.material.polygonOffsetUnits = -2;
+    }
   }
 }
 
@@ -84,6 +97,18 @@ function createNeonRing(radius, tubeRadius, color, y) {
 
 // ==================== SWAP CITY ====================
 export function buildSwapCity(group) {
+  // Fix: prevent "parts popping in/out" when moving camera (z-fighting + transparent sorting)
+  const applyGlowDepthFix = (mat) => {
+    if (!mat) return;
+    mat.fog = false;
+    // For glow/transparent parts, don't write depth (reduces flicker/popping)
+    mat.depthWrite = false;
+    mat.depthTest = true;
+    mat.polygonOffset = true;
+    mat.polygonOffsetFactor = -2;
+    mat.polygonOffsetUnits = -2;
+  };
+
   // Main tower - DARK BLUE (not black)
   const tower = new THREE.Mesh(
     new THREE.BoxGeometry(20, 70, 20),
@@ -95,6 +120,7 @@ export function buildSwapCity(group) {
 
   // Accent edges
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x00ddff, fog: false });
+  applyGlowDepthFix(edgeMat);
   
   // Vertical edge lights
   for (let i = 0; i < 4; i++) {
@@ -104,31 +130,36 @@ export function buildSwapCity(group) {
     );
     const angle = (i / 4) * Math.PI * 2;
     edge.position.set(
-      Math.cos(angle) * 10,
+      // Slightly outside the tower surface (tower half-width is 10) to avoid z-fighting
+      Math.cos(angle) * 10.4,
       35,
-      Math.sin(angle) * 10
+      Math.sin(angle) * 10.4
     );
+    edge.renderOrder = 50;
     setAlwaysVisible(edge);
     group.add(edge);
   }
 
   // Bright neon rings - CYAN
   for (let i = 0; i < 4; i++) {
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, fog: false });
+    applyGlowDepthFix(ringMat);
     const ring = new THREE.Mesh(
       new THREE.BoxGeometry(22, 1.5, 22),
-      new THREE.MeshBasicMaterial({ color: 0x00ffff, fog: false })
+      ringMat
     );
     ring.position.y = 10 + i * 15;
+    ring.renderOrder = 40;
     setAlwaysVisible(ring);
     group.add(ring);
   }
 
   // Top crown
-  const crown = new THREE.Mesh(
-    new THREE.BoxGeometry(18, 3, 18),
-    new THREE.MeshBasicMaterial({ color: 0x00ccff, fog: false })
-  );
+  const crownMat = new THREE.MeshBasicMaterial({ color: 0x00ccff, fog: false });
+  applyGlowDepthFix(crownMat);
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(18, 3, 18), crownMat);
   crown.position.y = 71;
+  crown.renderOrder = 45;
   setAlwaysVisible(crown);
   group.add(crown);
 
@@ -140,18 +171,25 @@ export function buildSwapCity(group) {
     side: THREE.DoubleSide,
     fog: false
   });
+  applyGlowDepthFix(panelMat);
   
   for (let i = 0; i < 4; i++) {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(12, 30), panelMat);
     const angle = (i / 4) * Math.PI * 2;
-    panel.position.set(Math.cos(angle) * 11, 40, Math.sin(angle) * 11);
+    // Panel'leri tower yüzeyinden biraz dışarı al (11 -> 11.2) - z-fighting önleme
+    panel.position.set(Math.cos(angle) * 11.2, 40, Math.sin(angle) * 11.2);
     panel.rotation.y = angle + Math.PI / 2;
+    panel.renderOrder = 60; // En üstte render edilsin (transparent)
     setAlwaysVisible(panel);
     group.add(panel);
   }
 
   // Ground ring
-  group.add(createNeonRing(22, 1, 0x00ffff, 1));
+  const groundRing = createNeonRing(22, 1, 0x00ffff, 1);
+  // Ensure ring doesn't fight with ground/base visuals
+  if (groundRing?.material) applyGlowDepthFix(groundRing.material);
+  groundRing.renderOrder = 30;
+  group.add(groundRing);
 
   const neonText = createNeonText('SWAP', 0x00ffff, 80);
   group.add(neonText);
@@ -681,6 +719,19 @@ export function buildBridge(group) {
   const neonRedBright = 0xff3355;
   const darkBase = 0x1a0a0a; // Taban ve pylonlar koyu, neonlar kırmızı
 
+  // Prevent neon parts from flickering when moving (z-fighting with deck/pylons)
+  const applyNeonDepthFix = (mat) => {
+    if (!mat) return;
+    // Neon parts should not write to depth to avoid popping/flicker when overlapping surfaces
+    mat.depthWrite = false;
+    // Keep depth test on (so neon can still be occluded properly) but offset slightly
+    mat.depthTest = true;
+    mat.polygonOffset = true;
+    // More aggressive offset for hangers to prevent z-fighting
+    mat.polygonOffsetFactor = -2;
+    mat.polygonOffsetUnits = -2;
+  };
+
   // Rotate and scale bridge; ~45° around Y for stronger angle
   group.rotation.y = -Math.PI / 4;
   group.scale.set(0.70, 0.70, 0.70);
@@ -700,6 +751,7 @@ export function buildBridge(group) {
 
   // Deck neon edges
   const deckEdgeMat = new THREE.MeshBasicMaterial({ color: neonRed, fog: false });
+  applyNeonDepthFix(deckEdgeMat);
   const edgeThickness = 0.3;
   const edgeHeight = deckHeight + 0.2;
 
@@ -744,6 +796,11 @@ export function buildBridge(group) {
   const pylonMat = new THREE.MeshLambertMaterial({ color: darkBase, fog: false });
   const neonLineMat = new THREE.MeshBasicMaterial({ color: neonRed, fog: false });
   const topMat = new THREE.MeshBasicMaterial({ color: neonRedBright, fog: false });
+  // Keep neon colors visually consistent (avoid tone mapping shifts)
+  neonLineMat.toneMapped = false;
+  topMat.toneMapped = false;
+  applyNeonDepthFix(neonLineMat);
+  applyNeonDepthFix(topMat);
 
   function addPylon(zPos, flip = 1) {
     const pylon = new THREE.Mesh(
@@ -762,9 +819,10 @@ export function buildBridge(group) {
       );
       const angle = (i / 4) * Math.PI * 2;
       line.position.set(
-        Math.cos(angle) * 1.8,
+        // Slightly further out to avoid intersecting the pylon surface (reduces z-fighting)
+        Math.cos(angle) * 1.95,
         pylonHeight / 2,
-        zPos * flip + Math.sin(angle) * 1.8
+        zPos * flip + Math.sin(angle) * 1.95
       );
       setAlwaysVisible(line);
       group.add(line);
@@ -802,6 +860,7 @@ export function buildBridge(group) {
 
   // Main suspension cables (top-to-top parabolic)
   const mainCableMat = new THREE.MeshBasicMaterial({ color: neonRed, fog: false });
+  applyNeonDepthFix(mainCableMat);
   const mainSag = 18;
   const leftToRightCable = createCable(
     new THREE.Vector3(leftTop.x, leftTop.y, leftTop.z),
@@ -813,18 +872,30 @@ export function buildBridge(group) {
   group.add(leftToRightCable);
 
   // Vertical hangers from main cable to deck
+  // FIX: Hanger'ları deck yüzeyinden yeterince yukarı alarak z-fighting'i önle
   const hangersCount = 18;
-  const deckY = edgeHeight;
+  // Deck'in gerçek üst yüzeyi: deckHeight/2 (deck'in merkezi) + deckHeight/2 (yarı yükseklik) = deckHeight
+  const deckTopSurface = deckHeight; // Deck'in üst yüzeyi
+  const hangerEpsilon = 0.8; // Deck yüzeyinden yeterince yukarı (z-fighting'i tamamen önlemek için)
+  const hangerStartY = deckTopSurface + hangerEpsilon;
+  
+  // FIX: These are very thin; when moving camera they shimmer due to sub-pixel aliasing.
+  // Make them slightly thicker so the perceived brightness stays stable.
+  const hangerThickness = 0.32; // was 0.18
+
   for (let i = 1; i < hangersCount; i++) {
     const t = i / hangersCount;
     const pt = leftToRightCable.geometry.parameters.path.getPointAt(t);
-    const hangerHeight = pt.y - deckY;
+    const hangerHeight = pt.y - hangerStartY;
     if (hangerHeight <= 0) continue;
+    
     const hanger = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, hangerHeight, 0.18),
+      new THREE.BoxGeometry(hangerThickness, hangerHeight, hangerThickness),
       neonLineMat
     );
-    hanger.position.set(pt.x, deckY + hangerHeight / 2, pt.z);
+    hanger.position.set(pt.x, hangerStartY + hangerHeight / 2, pt.z);
+    // Render order: hanger'lar deck'ten sonra render edilsin (üstte görünsün)
+    hanger.renderOrder = 100;
     setAlwaysVisible(hanger);
     group.add(hanger);
   }
@@ -834,12 +905,16 @@ export function buildBridge(group) {
   const deckEndZ = deckLength / 2;
   const deckX = deckWidth / 2;
   const sideCableMat = new THREE.MeshBasicMaterial({ color: neonRedBright, fog: false });
+  applyNeonDepthFix(sideCableMat);
+  
+  // Use edgeHeight for side cables (they connect to deck edges)
+  const deckEdgeY = edgeHeight;
 
   // Left pylon to left deck end
   group.add(
     createCable(
       new THREE.Vector3(leftTop.x, leftTop.y, leftTop.z),
-      new THREE.Vector3(-deckX, deckY, -deckEndZ),
+      new THREE.Vector3(-deckX, deckEdgeY, -deckEndZ),
       sideSag,
       0.2,
       sideCableMat
@@ -848,7 +923,7 @@ export function buildBridge(group) {
   group.add(
     createCable(
       new THREE.Vector3(leftTop.x, leftTop.y, leftTop.z),
-      new THREE.Vector3(deckX, deckY, -deckEndZ),
+      new THREE.Vector3(deckX, deckEdgeY, -deckEndZ),
       sideSag,
       0.2,
       sideCableMat
@@ -859,7 +934,7 @@ export function buildBridge(group) {
   group.add(
     createCable(
       new THREE.Vector3(rightTop.x, rightTop.y, rightTop.z),
-      new THREE.Vector3(deckX, deckY, deckEndZ),
+      new THREE.Vector3(deckX, deckEdgeY, deckEndZ),
       sideSag,
       0.2,
       sideCableMat
@@ -868,7 +943,7 @@ export function buildBridge(group) {
   group.add(
     createCable(
       new THREE.Vector3(rightTop.x, rightTop.y, rightTop.z),
-      new THREE.Vector3(-deckX, deckY, deckEndZ),
+      new THREE.Vector3(-deckX, deckEdgeY, deckEndZ),
       sideSag,
       0.2,
       sideCableMat

@@ -15,6 +15,10 @@ export class Building {
     this.contentGenerator = options.contentGenerator || (() => '');
     this.builderFn = options.builderFn;
     
+    // Önemli binalar: SWAP, BRIDGE, MINT, GAME, DOMAIN
+    const importantBuildings = ['SWAP', 'BRIDGE', 'MINT', 'GAME', 'DOMAIN'];
+    this.isImportant = importantBuildings.includes(this.type);
+    
     this.mesh = new THREE.Group();
     this.mesh.position.set(this.x, 0, this.z);
     
@@ -31,6 +35,36 @@ export class Building {
     
     // ANA BİNALAR HER ZAMAN GÖRÜNÜR - frustum culling kapalı
     this.disableFrustumCulling();
+    
+    // ÖNEMLİ BİNALAR: Her zaman görünür, hiçbir zaman dispose edilmez
+    if (this.isImportant) {
+      this.makePermanent();
+    }
+  }
+  
+  /**
+   * Önemli binaları kalıcı yap - hiçbir zaman dispose edilmez, her zaman render edilir
+   */
+  makePermanent() {
+    // Mesh her zaman görünür
+    this.mesh.visible = true;
+    this.mesh.matrixAutoUpdate = true;
+    
+    // Tüm child'lar için de aynı ayarlar
+    this.mesh.traverse((child) => {
+      if (child.isMesh || child.isLine || child.isPoints) {
+        child.visible = true;
+        child.frustumCulled = false;
+        child.matrixAutoUpdate = true;
+        // Render order sabit - önemli binalar her zaman render edilir
+        if (!child.renderOrder) {
+          child.renderOrder = 0;
+        }
+      }
+    });
+    
+    // Group için de render order
+    this.mesh.renderOrder = 0;
   }
 
   disableFrustumCulling() {
@@ -38,9 +72,18 @@ export class Building {
     this.mesh.traverse((child) => {
       if (child.isMesh || child.isLine || child.isPoints) {
         child.frustumCulled = false;
+        // Önemli binalar için ekstra güvenlik
+        if (this.isImportant) {
+          child.visible = true;
+          child.matrixAutoUpdate = true;
+        }
       }
     });
     this.mesh.frustumCulled = false;
+    if (this.isImportant) {
+      this.mesh.visible = true;
+      this.mesh.matrixAutoUpdate = true;
+    }
   }
 
   addBaseElements() {
@@ -154,14 +197,51 @@ export class Building {
   }
 
   update() {
+    // ÖNEMLİ BİNALAR: Minimal update - sadece gerekli animasyonlar
+    // Render loop'tan çıkarılmış gibi davran, sadece kritik animasyonlar
+    if (this.isImportant) {
+      // Sadece billboard scrolling (domain için) - diğer animasyonlar atlanır
+      if (this.mesh.userData.billboardTexture && this.mesh.userData.billboardCanvas) {
+        const canvas = this.mesh.userData.billboardCanvas;
+        const ctx = canvas.getContext('2d', { alpha: true });
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.shadowColor = '#aa00ff';
+        ctx.shadowBlur = 25;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 100px Arial';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        
+        const text = 'SOMNIA DOMAIN SERVICE';
+        const textMetrics = ctx.measureText(text);
+        const actualTextWidth = textMetrics.width;
+        const spacing = actualTextWidth + 300;
+        const scrollSpeed = 0.5;
+        const time = Date.now();
+        const scrollOffset = (time * scrollSpeed) % spacing;
+        
+        const startX = -scrollOffset;
+        const endX = canvas.width + spacing;
+        
+        for (let x = startX; x < endX; x += spacing) {
+          ctx.fillText(text, x, canvas.height / 2);
+        }
+        
+        this.mesh.userData.billboardTexture.needsUpdate = true;
+      }
+      // Önemli binalar için diğer animasyonlar atlanır (performans için)
+      return;
+    }
+    
+    // Normal binalar için tüm animasyonlar
     if (this.animItem) {
       if (this.animType === 'float') {
         this.animItem.position.y = 25 + Math.sin(Date.now() * 0.003) * 2;
       } else if (this.animType === 'rotate') {
-        // Rotate coin continuously - faster rotation for better visibility
         this.animItem.rotation.y += 0.03;
       } else {
-        // Default rotation
         this.animItem.rotation.y += 0.02;
       }
     }
@@ -169,34 +249,25 @@ export class Building {
     // Animate billboard scrolling text (for domain building)
     if (this.mesh.userData.billboardTexture && this.mesh.userData.billboardCanvas) {
       const canvas = this.mesh.userData.billboardCanvas;
-      const ctx = canvas.getContext('2d', { alpha: true }); // Alpha channel for transparent background
+      const ctx = canvas.getContext('2d', { alpha: true });
       
-      // Clear entire canvas - transparent background (frame provides the purple border)
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
-      // Text styling - white text with purple glow (set font first to measure text)
       ctx.shadowColor = '#aa00ff';
       ctx.shadowBlur = 25;
-      ctx.fillStyle = '#ffffff'; // White text
+      ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 100px Arial';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       
-      // Draw text multiple times for seamless continuous scrolling
       const text = 'SOMNIA DOMAIN SERVICE';
-      
-      // Measure actual text width
       const textMetrics = ctx.measureText(text);
       const actualTextWidth = textMetrics.width;
-      const spacing = actualTextWidth + 300; // Space between text instances (300px gap)
-      
-      // Calculate scroll offset for continuous seamless scrolling
-      const scrollSpeed = 0.5; // pixels per frame
+      const spacing = actualTextWidth + 300;
+      const scrollSpeed = 0.5;
       const time = Date.now();
       const scrollOffset = (time * scrollSpeed) % spacing;
       
-      // Draw text instances to cover entire canvas width with seamless loop
-      // Start from left edge and draw enough instances to cover entire width
       const startX = -scrollOffset;
       const endX = canvas.width + spacing;
       

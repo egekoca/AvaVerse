@@ -186,12 +186,17 @@ export class WorldManager {
       this.hugeBillboards.update(deltaTime, playerPosition);
     }
 
-    // Update building animations (only if visible/close to player)
-    // Throttle building updates - not all need to update every frame
+    // Update building animations
+    // ÖNEMLİ BİNALAR (SWAP, BRIDGE, MINT, GAME, DOMAIN) render loop'tan çıkarıldı
+    // Sadece normal binalar ve önemli binaların kritik animasyonları (billboard scrolling) güncellenir
     if (!this.lastBuildingUpdate) this.lastBuildingUpdate = 0;
     const now = Date.now();
     if (now - this.lastBuildingUpdate >= 33) { // ~30fps for building animations
-      this.buildings.forEach(building => building.update());
+      this.buildings.forEach(building => {
+        // Önemli binalar minimal update alır (sadece billboard scrolling)
+        // Normal binalar tam update alır
+        building.update();
+      });
       this.lastBuildingUpdate = now;
     }
   }
@@ -212,6 +217,9 @@ export class WorldManager {
     if (this.highways) {
       this.highways.dispose();
     }
+    // ÖNEMLİ BİNALAR (SWAP, BRIDGE, MINT, GAME, DOMAIN) ASLA DISPOSE EDİLMEZ
+    // Bu binalar oyun başlangıcında yüklenir ve hiçbir zaman yok edilmez
+    // Normal binalar dispose edilebilir ama önemli binalar kalıcıdır
   }
 }
 
