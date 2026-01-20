@@ -24,7 +24,9 @@ export class ProfileModal {
     this.characterVisorMat = null; // Store reference for visor updates
     this.characterThrusterMat = null; // Store reference for thruster updates
     this.currentLevel = 1; // Track current level
-    this.selectedColor = null; // Selected color (cyan, orange, red)
+    this.selectedColor = null; // Selected color (cyan, orange, red, legendary)
+    this.legendaryCrown = null; // Crown for legendary skin
+    this.legendaryAnimationTime = 0; // Animation time for legendary effects
     this.create();
   }
 
@@ -268,6 +270,7 @@ export class ProfileModal {
     if (color === 'cyan') return true; // Always available
     if (color === 'orange') return level >= 3;
     if (color === 'red') return level >= 7;
+    if (color === 'legendary') return true; // Always available (will be purchasable with SOMI later)
     return false;
   }
 
@@ -279,21 +282,57 @@ export class ProfileModal {
     let neonColor, visorColor, thrusterColor;
     
     switch (colorName) {
+      case 'legendary':
+        // Legendary white-blue crystal color
+        neonColor = 0xe8f4ff;
+        visorColor = 0xd0e8ff;
+        thrusterColor = 0xe8f4ff;
+        // Show crown
+        if (this.legendaryCrown) {
+          this.legendaryCrown.visible = true;
+        }
+        // Apply legendary effects
+        // Note: MeshBasicMaterial doesn't support emissive, so we use bright colors instead
+        if (this.characterNeonMat) {
+          // Use bright color for elite look (emissive not supported)
+        }
+        if (this.characterVisorMat) {
+          // Use bright color for elite look (emissive not supported)
+        }
+        break;
       case 'orange':
         neonColor = 0xffaa00;
         visorColor = 0xffaa00;
         thrusterColor = 0xffaa00;
+        // Hide crown
+        if (this.legendaryCrown) {
+          this.legendaryCrown.visible = false;
+        }
+        // Reset materials (no emissive for MeshBasicMaterial)
+        // Materials will be reset by color change
         break;
       case 'red':
         neonColor = 0xff0022;
         visorColor = 0xff0022;
         thrusterColor = 0xff0022;
+        // Hide crown
+        if (this.legendaryCrown) {
+          this.legendaryCrown.visible = false;
+        }
+        // Reset materials (no emissive for MeshBasicMaterial)
+        // Materials will be reset by color change
         break;
       case 'cyan':
       default:
         neonColor = 0x00ffcc;
         visorColor = 0x00ffff;
         thrusterColor = 0x00ffcc;
+        // Hide crown
+        if (this.legendaryCrown) {
+          this.legendaryCrown.visible = false;
+        }
+        // Reset materials (no emissive for MeshBasicMaterial)
+        // Materials will be reset by color change
         break;
     }
     
@@ -334,7 +373,8 @@ export class ProfileModal {
     const colors = [
       { name: 'cyan', label: 'CYAN', hex: 0x00ffff, available: true },
       { name: 'orange', label: 'GOLD', hex: 0xffaa00, available: lvl >= 3 },
-      { name: 'red', label: 'RED', hex: 0xff0022, available: lvl >= 7 }
+      { name: 'red', label: 'RED', hex: 0xff0022, available: lvl >= 7 },
+      { name: 'legendary', label: 'LEGENDARY', hex: 0xe8f4ff, available: true } // Always available (will be purchasable with SOMI)
     ];
     
     colors.forEach(color => {
@@ -664,6 +704,9 @@ export class ProfileModal {
     rightThruster.position.set(0.15, 1.05, -0.35);
     this.character.add(rightThruster);
 
+    // Create legendary crown (initially hidden)
+    this.createLegendaryCrown();
+
     this.scene.add(this.character);
     
     // Apply selected color after character is created
@@ -675,10 +718,110 @@ export class ProfileModal {
     }
   }
 
+  createLegendaryCrown() {
+    // Create crown group
+    const crownGroup = new THREE.Group();
+    crownGroup.position.set(0, 2.75, 0); // Higher above head
+    crownGroup.visible = false; // Hidden by default
+    this.legendaryCrown = crownGroup;
+
+    // Scale factor for larger crown
+    const crownScale = 1.5; // 50% larger
+
+    // Base crown ring - crystal white-blue, larger and brighter
+    const crownBase = new THREE.Mesh(
+      new THREE.TorusGeometry(0.25 * crownScale, 0.03 * crownScale, 16, 32),
+      new THREE.MeshBasicMaterial({ 
+        color: 0xe8f4ff, 
+        transparent: true, 
+        opacity: 1.0 // Fully opaque for brightness
+      })
+    );
+    crownBase.rotation.x = Math.PI / 2;
+    crownGroup.add(crownBase);
+
+    // Crown spikes (5 spikes for royal look) - diamond-like, larger
+    const spikeCount = 5;
+    for (let i = 0; i < spikeCount; i++) {
+      const angle = (i / spikeCount) * Math.PI * 2;
+      const spike = new THREE.Mesh(
+        new THREE.ConeGeometry(0.05 * crownScale, 0.15 * crownScale, 8),
+        new THREE.MeshBasicMaterial({ 
+          color: 0xd0e8ff, 
+          transparent: true, 
+          opacity: 1.0 // Fully opaque for brightness
+        })
+      );
+      spike.position.set(
+        Math.cos(angle) * 0.25 * crownScale,
+        0.08 * crownScale,
+        Math.sin(angle) * 0.25 * crownScale
+      );
+      spike.rotation.z = Math.cos(angle) * 0.2;
+      spike.rotation.x = Math.sin(angle) * 0.2;
+      crownGroup.add(spike);
+    }
+
+    // Center gem (diamond-like) - brightest crystal, larger
+    const centerGem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.08 * crownScale, 0),
+      new THREE.MeshBasicMaterial({ 
+        color: 0xb8e0ff, 
+        transparent: true, 
+        opacity: 1.0, // Fully opaque for brightness
+        side: THREE.DoubleSide
+      })
+    );
+    centerGem.position.y = 0.12 * crownScale;
+    crownGroup.add(centerGem);
+
+    // Remove glow effect - crown itself should be bright and shiny
+    // No crownGlow mesh added
+
+    this.character.add(crownGroup);
+  }
+
   animate() {
     if (!this.isOpen || !this.renderer) return;
 
     this.animationId = requestAnimationFrame(() => this.animate());
+    
+    // Update legendary animation
+    if (this.selectedColor === 'legendary' && this.legendaryCrown) {
+      this.legendaryAnimationTime += 0.016; // ~60fps
+      this.legendaryCrown.rotation.y = this.legendaryAnimationTime * 0.3; // Slow rotation
+      const pulse = Math.sin(this.legendaryAnimationTime * 1.5) * 0.03 + 1;
+      this.legendaryCrown.scale.set(pulse, pulse, pulse);
+      
+      // Make crown materials shimmer with brightness variation
+      this.legendaryCrown.traverse((child) => {
+        if (child.isMesh && child.material) {
+          const baseColor = new THREE.Color(0xe8f4ff);
+          // Brightness variation for diamond-like shimmer (more pronounced)
+          const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.5) * 0.15;
+          baseColor.multiplyScalar(brightness);
+          child.material.color.copy(baseColor);
+          // Keep opacity at 1.0 for maximum brightness
+          child.material.opacity = 1.0;
+        }
+      });
+      
+      // Animate materials for shimmer effect
+      if (this.characterNeonMat) {
+        const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2) * 0.05;
+        const baseColor = new THREE.Color(0xe8f4ff);
+        baseColor.multiplyScalar(brightness);
+        this.characterNeonMat.color.copy(baseColor);
+        // Note: MeshBasicMaterial doesn't support emissiveIntensity
+      }
+      if (this.characterVisorMat) {
+        const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.2) * 0.05;
+        const baseColor = new THREE.Color(0xd0e8ff);
+        baseColor.multiplyScalar(brightness);
+        this.characterVisorMat.color.copy(baseColor);
+        // Note: MeshBasicMaterial doesn't support emissiveIntensity
+      }
+    }
     
     // Subtle idle animation
     if (this.character && !this.isDragging) {

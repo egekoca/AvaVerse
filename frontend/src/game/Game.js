@@ -327,6 +327,11 @@ export class Game {
     
     const deltaTime = this.clock.getDelta();
     
+    // Update legendary animation if active
+    if (this.player && this.player.isLegendary) {
+      this.player.updateLegendaryAnimation(deltaTime);
+    }
+    
     // Throttle heavy updates to improve performance
     const now = Date.now();
     if (this.lastWorldUpdate === undefined) this.lastWorldUpdate = 0;
@@ -355,10 +360,26 @@ export class Game {
     }
 
     // Render (always - must be smooth)
-    this.rendererManager.render(
-      this.sceneManager.getScene(),
-      this.cameraManager.getCamera()
-    );
+    // Safety check: ensure managers are initialized
+    if (!this.rendererManager || !this.sceneManager || !this.cameraManager) {
+      return; // Skip render if managers are not initialized
+    }
+    
+    const scene = this.sceneManager.getScene();
+    const camera = this.cameraManager.getCamera();
+    
+    // Additional safety checks
+    if (!scene || !camera) {
+      return; // Skip render if scene or camera is missing
+    }
+    
+    // Check if they are valid Three.js objects
+    if (typeof scene !== 'object' || typeof camera !== 'object') {
+      return; // Skip render if not objects
+    }
+    
+    // Render only if everything is valid
+    this.rendererManager.render(scene, camera);
   }
 
 

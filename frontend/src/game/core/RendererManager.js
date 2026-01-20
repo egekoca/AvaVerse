@@ -43,7 +43,43 @@ export class RendererManager {
   }
 
   render(scene, camera) {
-    this.renderer.render(scene, camera);
+    // Safety check: ensure renderer, scene, and camera are valid
+    if (!this.renderer) {
+      return; // Skip render if renderer is not initialized
+    }
+    if (!scene || !camera) {
+      return; // Skip render silently if scene or camera is missing (they might not be ready yet)
+    }
+    // Additional check: ensure scene and camera are valid Three.js objects
+    // Check for Three.js object types more safely
+    if (typeof scene !== 'object' || typeof camera !== 'object') {
+      return; // Skip render if not objects
+    }
+    // Check if they have required Three.js properties
+    if (!scene.type || !camera.type) {
+      return; // Skip render if missing type property (not valid Three.js objects)
+    }
+    try {
+      this.renderer.render(scene, camera);
+    } catch (error) {
+      // Only log error once to prevent spam, then skip subsequent renders
+      if (!this._renderErrorLogged) {
+        // Log error details directly to bypass logger sanitization
+        const originalError = window.console.error || console.error;
+        originalError.call(console, 'Renderer error details:', {
+          message: error?.message || 'Unknown error',
+          name: error?.name || 'Error',
+          stack: error?.stack || 'No stack trace',
+          scene: scene ? (scene.type || 'unknown type') : 'undefined',
+          camera: camera ? (camera.type || 'unknown type') : 'undefined',
+          renderer: this.renderer ? 'exists' : 'undefined',
+          sceneIsScene: scene?.isScene,
+          cameraIsCamera: camera?.isCamera
+        });
+        this._renderErrorLogged = true;
+      }
+      return;
+    }
   }
 
   onResize() {

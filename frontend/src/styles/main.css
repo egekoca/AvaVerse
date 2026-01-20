@@ -515,6 +515,35 @@ body {
   text-shadow: 0 0 10px rgba(0, 255, 204, 0.6);
 }
 
+/* Legendary color specific styles */
+.color-option.legendary { 
+  --color-hex-main: #e8f4ff; 
+  --color-hex-shadow: rgba(232, 244, 255, 0.8); 
+  --color-hex-inset: rgba(232, 244, 255, 0.3); 
+}
+.color-option.legendary.selected { 
+  border-color: #e8f4ff; 
+  box-shadow: 0 0 20px rgba(232, 244, 255, 0.8), inset 0 0 15px rgba(232, 244, 255, 0.3);
+  animation: legendary-pulse 2s ease-in-out infinite;
+}
+.color-option.legendary .color-preview {
+  background: linear-gradient(135deg, #e8f4ff 0%, #d0e8ff 50%, #b8e0ff 100%) !important;
+  box-shadow: 0 0 10px rgba(232, 244, 255, 0.6);
+}
+.color-option.legendary.selected .color-label {
+  color: #e8f4ff;
+  text-shadow: 0 0 10px rgba(232, 244, 255, 0.8);
+}
+
+@keyframes legendary-pulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(232, 244, 255, 0.8), inset 0 0 15px rgba(232, 244, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(232, 244, 255, 1), inset 0 0 20px rgba(232, 244, 255, 0.5);
+  }
+}
+
 .profile-right {
   flex: 1;
   display: flex;

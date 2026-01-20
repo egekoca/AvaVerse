@@ -26,7 +26,7 @@ export class PlayerManager {
   update(inputSystem, collisionSystem) {
     if (this.modal.isOpen) return;
 
-    const { dx, dz, isMoving } = inputSystem.getMovement();
+    const { dx, dz, isMoving } = inputSystem.getMovement(this.player);
     
     if (isMoving) {
       const currentPos = this.player.getPosition();
@@ -124,8 +124,9 @@ export class PlayerManager {
     let colorName = savedColor;
     
     // Validate saved color is available for current level
+    // Legendary is always available (will be purchasable with SOMI later)
     if (!colorName || (colorName === 'orange' && level < 3) || (colorName === 'red' && level < 7)) {
-      // Auto-select based on level
+      // Auto-select based on level (legendary not auto-selected)
       if (level >= 7) colorName = 'red';
       else if (level >= 3) colorName = 'orange';
       else colorName = 'cyan';
@@ -134,18 +135,26 @@ export class PlayerManager {
     // Map color name to hex values
     let labelColor, neonColor;
     switch (colorName) {
+      case 'legendary':
+        labelColor = '#e8f4ff'; // Legendary white-blue crystal
+        neonColor = 0xe8f4ff;
+        this.player.setLegendaryMode(true);
+        break;
       case 'orange':
         labelColor = '#ffaa00';
         neonColor = 0xffaa00;
+        this.player.setLegendaryMode(false);
         break;
       case 'red':
         labelColor = '#ff0000'; // Pure red for text visibility
         neonColor = 0xff0022; // Bridge red for character
+        this.player.setLegendaryMode(false);
         break;
       case 'cyan':
       default:
         labelColor = '#00ffff';
         neonColor = 0x00ffff;
+        this.player.setLegendaryMode(false);
         break;
     }
     

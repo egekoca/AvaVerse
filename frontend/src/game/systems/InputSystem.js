@@ -60,10 +60,14 @@ export class InputSystem {
     }
   }
 
-  getMovement() {
+  getMovement(player = null) {
     if (!this.enabled) return { dx: 0, dz: 0, isMoving: false };
     
-    const baseSpeed = CONFIG.player.speed;
+    let baseSpeed = CONFIG.player.speed;
+    // Legendary mode: 10% speed boost
+    if (player && player.isLegendary) {
+      baseSpeed *= 1.1; // 10% faster
+    }
     // Isometric camera correction:
     // Our camera view is ~45° isometric, so raw world-axis movement looks diagonally shifted.
     // Rotate input vector by +45° so movement feels visually "straight" in isometric view.

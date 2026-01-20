@@ -28,6 +28,15 @@ export class Player {
     this.nameLabel = null;
     this.currentLabelText = null; // Store label text for color updates
     this.currentLabelColor = '#00ffff'; // Store label color
+    
+    // Legendary white/crystal materials and crown
+    this.legendaryCrown = null; // Crown mesh for legendary skin
+    this.legendaryGlowMat = null; // Animated glow material
+    this.isLegendary = false; // Track if legendary skin is active
+    this.legendaryAnimationTime = 0; // Animation time for legendary effects
+    this.swordHandle = null; // Sword handle reference
+    this.swordBlade = null; // Sword blade reference
+    this.swordGroup = null; // Sword group for easy repositioning
 
     this.createModel();
     this.mesh.scale.set(CONFIG.player.scale, CONFIG.player.scale, CONFIG.player.scale);
@@ -306,6 +315,9 @@ export class Player {
     headLight2.position.set(0.28, 2.0, 0.1);
     this.mesh.add(headLight2);
 
+    // Create legendary crown (initially hidden)
+    this.createLegendaryCrown();
+
     // === ARMS ===
     this.createArms(bodyMat, accentMat, neonCyan);
 
@@ -336,23 +348,31 @@ export class Player {
     this.mesh.add(thruster2);
 
     // === SWORD ===
+    // Create sword group for easy repositioning
+    this.swordGroup = new THREE.Group();
+    
     // Handle
-    const swordHandle = new THREE.Mesh(
+    this.swordHandle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8),
       accentMat
     );
-    swordHandle.position.set(0.4, 1.6, -0.35);
-    swordHandle.rotation.z = -0.5;
-    this.mesh.add(swordHandle);
+    this.swordHandle.position.set(0.4, 1.6, -0.35);
+    this.swordHandle.rotation.z = -0.5;
+    this.swordGroup.add(this.swordHandle);
     
-    // Blade - glowing
-    const swordBlade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.9, 0.02),
+    // Blade - glowing, bright for legendary (shortened to prevent ground clipping)
+    this.swordBlade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 1.0, 0.03), // Blade length shortened to prevent ground clipping
       this.neonGreenMaterial
     );
-    swordBlade.position.set(0.55, 2.0, -0.35);
-    swordBlade.rotation.z = -0.5;
-    this.mesh.add(swordBlade);
+    this.swordBlade.position.set(0.55, 2.0, -0.35);
+    this.swordBlade.rotation.z = -0.5;
+    this.swordBlade.renderOrder = 100; // Render on top
+    this.swordGroup.add(this.swordBlade);
+    
+    // Ensure sword is visible by default
+    this.swordGroup.visible = true;
+    this.mesh.add(this.swordGroup);
 
     // === POINT LIGHT - makes character glow ===
     this.playerLight = new THREE.PointLight(0x00ffff, 0.8, 15);
@@ -509,6 +529,13 @@ export class Player {
       this.userData.rightArm.rotation.x = -sin * 0.5;
       this.userData.leftLeg.rotation.x = -sin * 0.6;
       this.userData.rightLeg.rotation.x = sin * 0.6;
+      
+      // Sword stays fixed in hand (no animation to prevent hand switching)
+      // Keep sword rotation fixed to prevent it from switching hands or moving
+      if (this.isLegendary && this.swordGroup && this.userData.rightArm && this.swordGroup.parent === this.userData.rightArm) {
+        // Keep sword rotation fixed - don't animate it
+        // Rotation is set in setLegendaryMode and stays constant
+      }
     } else {
       // Faster decay for smoother stop
       const decay = 0.85;
@@ -516,6 +543,9 @@ export class Player {
       this.userData.rightArm.rotation.x *= decay;
       this.userData.leftLeg.rotation.x *= decay;
       this.userData.rightLeg.rotation.x *= decay;
+      
+      // Sword rotation stays fixed (set in setLegendaryMode)
+      // No need to reset as it never changes
     }
   }
 
@@ -528,6 +558,252 @@ export class Player {
     this.mesh.rotation.set(0, 0, 0);
     this.userData.walkTime = 0;
     this.animateWalk(false);
+  }
+
+  createLegendaryCrown() {
+    // Create crown group
+    const crownGroup = new THREE.Group();
+    crownGroup.position.set(0, 2.5, 0); // Higher above head
+    crownGroup.visible = false; // Hidden by default
+    this.legendaryCrown = crownGroup;
+
+    // Scale factor for larger crown
+    const crownScale = 1.5; // 50% larger
+
+    // Base crown ring - crystal white-blue, larger and brighter
+    const crownBase = new THREE.Mesh(
+      new THREE.TorusGeometry(0.3 * crownScale, 0.04 * crownScale, 16, 32),
+      new THREE.MeshBasicMaterial({ 
+        color: 0xe8f4ff, 
+        transparent: true, 
+        opacity: 1.0 // Fully opaque for brightness
+      })
+    );
+    crownBase.rotation.x = Math.PI / 2;
+    crownGroup.add(crownBase);
+
+    // Crown spikes (5 spikes for royal look) - diamond-like, larger
+    const spikeCount = 5;
+    for (let i = 0; i < spikeCount; i++) {
+      const angle = (i / spikeCount) * Math.PI * 2;
+      const spike = new THREE.Mesh(
+        new THREE.ConeGeometry(0.06 * crownScale, 0.2 * crownScale, 8),
+        new THREE.MeshBasicMaterial({ 
+          color: 0xd0e8ff, 
+          transparent: true, 
+          opacity: 1.0 // Fully opaque for brightness
+        })
+      );
+      spike.position.set(
+        Math.cos(angle) * 0.3 * crownScale,
+        0.1 * crownScale,
+        Math.sin(angle) * 0.3 * crownScale
+      );
+      spike.rotation.z = Math.cos(angle) * 0.2;
+      spike.rotation.x = Math.sin(angle) * 0.2;
+      crownGroup.add(spike);
+    }
+
+    // Center gem (diamond-like) - brightest crystal, larger
+    const centerGem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.1 * crownScale, 0),
+      new THREE.MeshBasicMaterial({ 
+        color: 0xb8e0ff, 
+        transparent: true, 
+        opacity: 1.0, // Fully opaque for brightness
+        side: THREE.DoubleSide
+      })
+    );
+    centerGem.position.y = 0.15 * crownScale;
+    crownGroup.add(centerGem);
+
+    // Remove glow effect - crown itself should be bright and shiny
+    // No crownGlow mesh added
+
+    // Create animated glow material for legendary effects (for shimmer animation)
+    this.legendaryGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xe8f4ff,
+      transparent: true,
+      opacity: 1.0
+    });
+
+    this.mesh.add(crownGroup);
+  }
+
+  updateLegendaryAnimation(deltaTime) {
+    if (!this.isLegendary || !this.legendaryCrown) return;
+
+    this.legendaryAnimationTime += deltaTime * 0.001; // Convert to seconds
+
+    // Animate crown rotation (slow, elegant)
+    if (this.legendaryCrown) {
+      this.legendaryCrown.rotation.y = this.legendaryAnimationTime * 0.3; // Slow rotation
+      
+      // Subtle pulse effect
+      const pulse = Math.sin(this.legendaryAnimationTime * 1.5) * 0.03 + 1;
+      this.legendaryCrown.scale.set(pulse, pulse, pulse);
+    }
+
+    // Animate crown materials for shimmer effect (bright and shiny)
+    if (this.legendaryCrown) {
+      // Make crown materials shimmer with brightness variation
+      this.legendaryCrown.traverse((child) => {
+        if (child.isMesh && child.material) {
+          const baseColor = new THREE.Color(0xe8f4ff);
+          // Brightness variation for diamond-like shimmer (more pronounced)
+          const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.5) * 0.15;
+          baseColor.multiplyScalar(brightness);
+          child.material.color.copy(baseColor);
+          // Keep opacity at 1.0 for maximum brightness
+          child.material.opacity = 1.0;
+        }
+      });
+    }
+
+    // Animate neon materials for legendary shimmer
+    // Note: MeshBasicMaterial doesn't support emissive, so we use brightness variation instead
+    if (this.neonMaterial && this.isLegendary) {
+      const baseColor = new THREE.Color(0xe8f4ff);
+      const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2) * 0.05;
+      baseColor.multiplyScalar(brightness);
+      this.neonMaterial.color.copy(baseColor);
+    }
+
+    if (this.visorMaterial && this.isLegendary) {
+      const baseColor = new THREE.Color(0xd0e8ff);
+      const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.2) * 0.05;
+      baseColor.multiplyScalar(brightness);
+      this.visorMaterial.color.copy(baseColor);
+    }
+  }
+
+  setLegendaryMode(enabled) {
+    this.isLegendary = enabled;
+    
+    if (this.legendaryCrown) {
+      this.legendaryCrown.visible = enabled;
+    }
+
+    if (enabled) {
+      // Apply legendary white/crystal color
+      const legendaryColor = 0xe8f4ff; // Light blue-white crystal color
+      this.setNeonColor(legendaryColor);
+      
+      // Enhance materials for legendary look
+      // Note: MeshBasicMaterial doesn't support emissive, so we use bright colors instead
+      if (this.neonMaterial) {
+        this.neonMaterial.color.setHex(legendaryColor);
+        // Remove emissive for MeshBasicMaterial - it's not supported
+        // Use bright color values instead for elite look
+      }
+      
+      if (this.visorMaterial) {
+        this.visorMaterial.color.setHex(0xd0e8ff); // Slightly darker blue-white
+        // Remove emissive for MeshBasicMaterial
+      }
+      
+      // Update only neon materials (not accentMat - shoulders, chest stay black)
+      if (this.coreRingMat) {
+        this.coreRingMat.color.setHex(legendaryColor);
+        this.coreRingMat.opacity = 0.7;
+      }
+      
+      if (this.legStripeMat) {
+        this.legStripeMat.color.setHex(legendaryColor);
+      }
+      
+      if (this.neonGreenMaterial) {
+        this.neonGreenMaterial.color.setHex(legendaryColor);
+      }
+      
+      if (this.playerLight) {
+        this.playerLight.color.setHex(legendaryColor);
+        this.playerLight.intensity = 1.3; // Brighter light for elite feel
+      }
+      
+      // Note: accentMat (shoulders, chest, etc.) stays black - don't change it
+      
+      // Move sword to hand (right hand position)
+      if (this.swordGroup && this.userData.rightArm) {
+        // Remove sword from root and attach to right arm
+        if (this.swordGroup.parent) {
+          this.swordGroup.parent.remove(this.swordGroup);
+        }
+        this.userData.rightArm.add(this.swordGroup);
+        
+        // Reset handle and blade positions relative to group (for hand position)
+        if (this.swordHandle) {
+          this.swordHandle.position.set(0, 0, 0); // Handle at group origin
+          this.swordHandle.rotation.set(0, 0, 0); // Reset rotation
+        }
+        if (this.swordBlade) {
+          // Blade extends upward from handle
+          // Handle is at group origin (0,0,0), blade extends upward
+          this.swordBlade.position.set(0, 0.5, 0); // Blade extends upward (half of 1.0 length)
+          this.swordBlade.rotation.set(0, 0, 0); // Blade is straight up
+          this.swordBlade.renderOrder = 100; // Render on top
+        }
+        
+        // Position and rotate the entire sword group at the end of the arm (hand position)
+        // Right arm extends from y=1.5 to y=0.75 (arm length ~0.75)
+        // Hand is at y=0.75, sword should point upward from there
+        // Natural sword grip: slightly forward and angled upward, pointing outward
+        this.swordGroup.position.set(0, -0.75, 0.1); // At the end of the arm (hand)
+        this.swordGroup.rotation.set(Math.PI, -Math.PI / 6, Math.PI / 8); // X-axis flipped (Math.PI) so sword points outward
+        
+        // Make sword blade bright legendary color and ensure it's visible
+        if (this.swordBlade && this.swordBlade.material) {
+          this.swordBlade.material.color.setHex(legendaryColor);
+          this.swordBlade.material.opacity = 1.0; // Fully opaque for brightness
+          this.swordBlade.material.transparent = true; // Keep transparent for glow effect
+        }
+        if (this.swordHandle && this.swordHandle.material) {
+          // Handle stays dark (accentMat color) - don't change it
+        }
+        
+        // Ensure sword group and all children are visible
+        this.swordGroup.visible = true;
+        this.swordGroup.traverse((child) => {
+          if (child.isMesh) {
+            child.visible = true;
+            child.matrixAutoUpdate = true;
+          }
+        });
+      }
+    } else {
+      // Reset sword to back position
+      if (this.swordGroup) {
+        // Remove sword from current parent (arm or root)
+        if (this.swordGroup.parent) {
+          this.swordGroup.parent.remove(this.swordGroup);
+        }
+        // Attach back to root
+        this.mesh.add(this.swordGroup);
+        
+        // Reset sword group position and rotation (back position)
+        this.swordGroup.position.set(0, 0, 0);
+        this.swordGroup.rotation.set(0, 0, 0);
+        
+        // Reset sword handle and blade positions (back position, relative to group)
+        if (this.swordHandle) {
+          this.swordHandle.position.set(0.4, 1.6, -0.35);
+          this.swordHandle.rotation.set(0, 0, -0.5);
+        }
+        if (this.swordBlade) {
+          this.swordBlade.position.set(0.55, 2.0, -0.35);
+          this.swordBlade.rotation.set(0, 0, -0.5);
+          // Reset sword color to default
+          if (this.swordBlade.material) {
+            this.swordBlade.material.color.setHex(0x00ffff); // Default cyan
+          }
+        }
+      }
+      // Reset to normal materials
+      // No need to reset emissive for MeshBasicMaterial (it doesn't support it)
+      if (this.playerLight) {
+        this.playerLight.intensity = 0.8;
+      }
+    }
   }
 
   getMesh() {
