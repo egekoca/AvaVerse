@@ -2039,6 +2039,17 @@ button#header-connect.hidden {
   pointer-events: none; /* panel controls will enable */
 }
 
+/* When profile modal is open, keep quests UI in the background */
+body.profile-open .daily-quest {
+  z-index: 50;
+}
+
+body.profile-open .daily-quest__button,
+body.profile-open .daily-quest__panel {
+  pointer-events: none !important;
+  opacity: 0.35;
+}
+
 /* When panel is open, hide the parchment button (user request) */
 .daily-quest.is-open .daily-quest__button {
   opacity: 0;

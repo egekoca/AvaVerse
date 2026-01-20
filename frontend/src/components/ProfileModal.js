@@ -146,6 +146,16 @@ export class ProfileModal {
         this.loadProfile(this.currentAddress);
       }
     }); 
+
+    // Listen for stats updates (games played, swaps, lending, etc.)
+    window.addEventListener('statsUpdated', (e) => {
+      const walletAddress = e?.detail?.walletAddress;
+      if (this.isOpen && this.currentAddress && walletAddress) {
+        if (walletAddress.toLowerCase() === this.currentAddress.toLowerCase()) {
+          this.refreshProfile();
+        }
+      }
+    });
   }
 
   async open(walletAddress) {
@@ -153,6 +163,8 @@ export class ProfileModal {
     this.currentSomName = null;
     this.element.classList.add('active');
     this.isOpen = true;
+    // Keep floating UI (e.g., quests button) behind the profile modal
+    document.body.classList.add('profile-open');
 
     // Initialize 3D viewer immediately
     setTimeout(() => this.init3DViewer(), 100);
@@ -223,6 +235,7 @@ export class ProfileModal {
     this.element.classList.remove('active');
     this.isOpen = false;
     this.currentAddress = null;
+    document.body.classList.remove('profile-open');
     this.dispose3DViewer();
   }
 

@@ -100,11 +100,8 @@ export class InputSystem {
       }
     }
 
-    // W/S movement should be 25% faster than A/D (user request).
-    // Applies when moving up OR down (including diagonals), but not when both are pressed.
-    const isVertical = (up && !down) || (down && !up);
-    const speedMultiplier = isVertical ? 1.25 : 1.0;
-    const speed = baseSpeed * speedMultiplier;
+    // Keep constant speed in all directions (including diagonals).
+    const speed = baseSpeed;
 
     return {
       dx: dx * speed,

@@ -11,7 +11,6 @@ export class User {
     this.xp = data.xp || 0;
     this.level = data.level || 1;
     this.avatar = data.avatar || 'titan-mech';
-    this.position = data.position || { x: 0, y: 0, z: 0 }; // Position support
     this.nfts = data.nfts || [];
     this.stats = data.stats || {
       swapsCompleted: 0,
@@ -76,7 +75,6 @@ export class User {
       wallet_address: normalizedAddress,
       xp: 0,
       level: 1,
-      position: { x: 0, y: 0, z: 0 }, // Default spawn point
       stats: {
         swapsCompleted: 0,
         lendingActions: 0,
@@ -226,9 +224,9 @@ export class User {
    * DISABLED: Position saving is disabled for performance
    */
   async updatePosition(pos) {
-    // Position saving is disabled - always return default position
-    this.position = { x: 0, y: 0, z: 0 };
-    return this.position;
+    // Position saving is disabled (and DB column can be removed)
+    // Keep API backward-compatible: just return a default position.
+    return { x: 0, y: 0, z: 0 };
   }
 
   /**
@@ -292,16 +290,22 @@ export class User {
    * Update Stats
    */
   async updateStat(statKey, increment = 1) {
-    if (this.stats[statKey] !== undefined) {
-      this.stats[statKey] += increment;
-      
-      const { error } = await supabase
-        .from('users')
-        .update({ stats: this.stats })
-        .eq('id', this.id);
-        
-      if (error) throw error;
+    // Backward-compatible: if the key doesn't exist on older rows, initialize it.
+    if (this.stats[statKey] === undefined || this.stats[statKey] === null) {
+      this.stats[statKey] = 0;
     }
+
+    // Only increment numeric stats
+    const current = Number(this.stats[statKey]);
+    const inc = Number(increment);
+    this.stats[statKey] = Number.isFinite(current) ? current + (Number.isFinite(inc) ? inc : 1) : (Number.isFinite(inc) ? inc : 1);
+
+    const { error } = await supabase
+      .from('users')
+      .update({ stats: this.stats })
+      .eq('id', this.id);
+
+    if (error) throw error;
     return this.stats;
   }
 }
