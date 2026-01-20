@@ -34,6 +34,9 @@ export class Player {
     this.legendaryGlowMat = null; // Animated glow material
     this.isLegendary = false; // Track if legendary skin is active
     this.legendaryAnimationTime = 0; // Animation time for legendary effects
+    this.legendaryParticles = null; // Particle system for legendary effects
+    this.legendaryAura = null; // Aura ring around character
+    this.legendaryTrail = null; // Trail particles when moving
     this.swordHandle = null; // Sword handle reference
     this.swordBlade = null; // Sword blade reference
     this.swordGroup = null; // Sword group for easy repositioning
@@ -315,8 +318,9 @@ export class Player {
     headLight2.position.set(0.28, 2.0, 0.1);
     this.mesh.add(headLight2);
 
-    // Create legendary crown (initially hidden)
+    // Create legendary crown and effects (initially hidden)
     this.createLegendaryCrown();
+    this.createLegendaryEffects();
 
     // === ARMS ===
     this.createArms(bodyMat, accentMat, neonCyan);
@@ -529,6 +533,28 @@ export class Player {
       this.userData.rightArm.rotation.x = -sin * 0.5;
       this.userData.leftLeg.rotation.x = -sin * 0.6;
       this.userData.rightLeg.rotation.x = sin * 0.6;
+
+      // Update legendary trail when moving
+      if (this.isLegendary && this.legendaryTrail) {
+        const positions = this.legendaryTrail.geometry.attributes.position;
+        const currentPos = this.getPosition();
+        
+        // Shift trail positions backward
+        for (let i = positions.count - 1; i > 0; i--) {
+          const i3 = i * 3;
+          const prevI3 = (i - 1) * 3;
+          positions.array[i3] = positions.array[prevI3];
+          positions.array[i3 + 1] = positions.array[prevI3 + 1];
+          positions.array[i3 + 2] = positions.array[prevI3 + 2];
+        }
+        
+        // Add new position at front
+        positions.array[0] = currentPos.x;
+        positions.array[1] = currentPos.y + 0.3;
+        positions.array[2] = currentPos.z;
+        
+        positions.needsUpdate = true;
+      }
       
       // Sword stays fixed in hand (no animation to prevent hand switching)
       // Keep sword rotation fixed to prevent it from switching hands or moving
@@ -630,6 +656,108 @@ export class Player {
     this.mesh.add(crownGroup);
   }
 
+  createLegendaryEffects() {
+    // Create particle system for legendary aura
+    const particleCount = 60; // Increased from 30 to 60
+    const particles = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+    const sizes = new Float32Array(particleCount);
+
+    const legendaryColor = new THREE.Color(0xe8f4ff);
+    
+    for (let i = 0; i < particleCount; i++) {
+      const i3 = i * 3;
+      // Position particles in a sphere around character
+      const radius = 1.2 + Math.random() * 0.5;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(Math.random() * 2 - 1);
+      
+      positions[i3] = radius * Math.sin(phi) * Math.cos(theta);
+      positions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      positions[i3 + 2] = radius * Math.cos(phi);
+      
+      // Colors
+      colors[i3] = legendaryColor.r;
+      colors[i3 + 1] = legendaryColor.g;
+      colors[i3 + 2] = legendaryColor.b;
+      
+      // Sizes - increased for better visibility
+      sizes[i] = 0.12 + Math.random() * 0.08; // Increased from 0.05-0.1 to 0.12-0.2
+    }
+
+    particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    particles.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    particles.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+    const particleMaterial = new THREE.PointsMaterial({
+      size: 0.25, // Increased from 0.1 to 0.25 for larger particles
+      transparent: true,
+      opacity: 1.0, // Increased from 0.8 to 1.0 for maximum brightness
+      vertexColors: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    this.legendaryParticles = new THREE.Points(particles, particleMaterial);
+    this.legendaryParticles.visible = false;
+    this.mesh.add(this.legendaryParticles);
+
+    // Create aura ring around character
+    const auraGeometry = new THREE.RingGeometry(0.8, 1.2, 32);
+    const auraMaterial = new THREE.MeshBasicMaterial({
+      color: 0xe8f4ff,
+      transparent: true,
+      opacity: 0.7, // Increased opacity for more visibility
+      side: THREE.DoubleSide
+    });
+    this.legendaryAura = new THREE.Mesh(auraGeometry, auraMaterial);
+    this.legendaryAura.rotation.x = -Math.PI / 2;
+    this.legendaryAura.position.y = 0.1;
+    this.legendaryAura.visible = false;
+    // Make aura ring independent of character rotation
+    this.legendaryAura.matrixAutoUpdate = true;
+    this.mesh.add(this.legendaryAura);
+
+    // Create trail particles (will be updated when moving)
+    const trailCount = 20;
+    const trailGeometry = new THREE.BufferGeometry();
+    const trailPositions = new Float32Array(trailCount * 3);
+    const trailColors = new Float32Array(trailCount * 3);
+    const trailSizes = new Float32Array(trailCount);
+
+    for (let i = 0; i < trailCount; i++) {
+      const i3 = i * 3;
+      trailPositions[i3] = 0;
+      trailPositions[i3 + 1] = 0;
+      trailPositions[i3 + 2] = 0;
+      
+      trailColors[i3] = legendaryColor.r;
+      trailColors[i3 + 1] = legendaryColor.g;
+      trailColors[i3 + 2] = legendaryColor.b;
+      
+      trailSizes[i] = 0.08;
+    }
+
+    trailGeometry.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+    trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
+    trailGeometry.setAttribute('size', new THREE.BufferAttribute(trailSizes, 1));
+
+    const trailMaterial = new THREE.PointsMaterial({
+      size: 0.15,
+      transparent: true,
+      opacity: 0.6,
+      vertexColors: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    this.legendaryTrail = new THREE.Points(trailGeometry, trailMaterial);
+    this.legendaryTrail.visible = false;
+    this.mesh.add(this.legendaryTrail);
+  }
+
+
   updateLegendaryAnimation(deltaTime) {
     if (!this.isLegendary || !this.legendaryCrown) return;
 
@@ -642,6 +770,49 @@ export class Player {
       // Subtle pulse effect
       const pulse = Math.sin(this.legendaryAnimationTime * 1.5) * 0.03 + 1;
       this.legendaryCrown.scale.set(pulse, pulse, pulse);
+    }
+
+    // Animate legendary particles (orbiting around character)
+    if (this.legendaryParticles) {
+      const positions = this.legendaryParticles.geometry.attributes.position;
+      const time = this.legendaryAnimationTime;
+      
+      for (let i = 0; i < positions.count; i++) {
+        const i3 = i * 3;
+        const radius = 1.2 + Math.sin(time * 0.5 + i) * 0.2;
+        const theta = time * 0.3 + i * 0.2;
+        const phi = Math.PI / 2 + Math.sin(time * 0.4 + i) * 0.3;
+        
+        positions.array[i3] = radius * Math.sin(phi) * Math.cos(theta);
+        positions.array[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+        positions.array[i3 + 2] = radius * Math.cos(phi);
+      }
+      positions.needsUpdate = true;
+    }
+
+    // Animate aura ring (pulsing effect)
+    if (this.legendaryAura) {
+      const pulse = Math.sin(this.legendaryAnimationTime * 2) * 0.1 + 1;
+      this.legendaryAura.scale.set(pulse, pulse, 1);
+      // Keep aura ring opacity brighter and pulsing
+      this.legendaryAura.material.opacity = 0.6 + Math.sin(this.legendaryAnimationTime * 3) * 0.2;
+      
+      // Reset rotation to keep aura ring flat on ground regardless of character rotation
+      // This ensures the ring doesn't rotate with the character
+      this.legendaryAura.rotation.x = -Math.PI / 2;
+      this.legendaryAura.rotation.y = 0;
+      this.legendaryAura.rotation.z = 0;
+    }
+
+    // Animate trail particles (fade out when not moving)
+    if (this.legendaryTrail && !this.userData.isMoving) {
+      const positions = this.legendaryTrail.geometry.attributes.position;
+      // Gradually fade trail positions
+      for (let i = 0; i < positions.count; i++) {
+        const i3 = i * 3;
+        positions.array[i3 + 1] *= 0.95; // Fade upward
+      }
+      positions.needsUpdate = true;
     }
 
     // Animate crown materials for shimmer effect (bright and shiny)
@@ -682,6 +853,18 @@ export class Player {
     
     if (this.legendaryCrown) {
       this.legendaryCrown.visible = enabled;
+    }
+    
+    if (this.legendaryParticles) {
+      this.legendaryParticles.visible = enabled;
+    }
+    
+    if (this.legendaryAura) {
+      this.legendaryAura.visible = enabled;
+    }
+    
+    if (this.legendaryTrail) {
+      this.legendaryTrail.visible = enabled;
     }
 
     if (enabled) {
