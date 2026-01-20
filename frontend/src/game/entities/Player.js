@@ -126,10 +126,15 @@ export class Player {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     
-    // Glow effect
-    context.shadowColor = color;
-    context.shadowBlur = 20;
-    context.fillStyle = color;
+    // Glow effect - enhance red color for better visibility
+    // For red colors, use pure red for shadow to avoid pink tint
+    const shadowColor = color.toLowerCase() === '#ff0022' || color.toLowerCase() === '#ff0000' 
+      ? '#ff0000' // Pure red shadow for red text
+      : color;
+    
+    context.shadowColor = shadowColor;
+    context.shadowBlur = 25; // Slightly increased blur for stronger glow
+    context.fillStyle = color; // Use original color for fill
     
     // Draw text centered in canvas
     context.fillText(text, canvasWidth / 2, canvasHeight / 2);

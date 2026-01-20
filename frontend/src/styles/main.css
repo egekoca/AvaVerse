@@ -2574,9 +2574,9 @@ body.profile-open .daily-quest__panel {
   text-shadow: 0 0 15px rgba(255, 153, 0, 0.8);
 }
 
-.levelup-content.levelup-pink .levelup-special-text {
-  color: #ff0088;
-  text-shadow: 0 0 15px rgba(255, 0, 136, 0.8);
+.levelup-content.levelup-red .levelup-special-text {
+  color: #ff0022;
+  text-shadow: 0 0 15px rgba(255, 0, 34, 0.8);
 }
 
 .levelup-content.levelup-red .levelup-special-text {
@@ -2692,31 +2692,31 @@ body.profile-open .daily-quest__panel {
   box-shadow: 0 0 25px rgba(255, 0, 136, 0.6);
 }
 
-/* Level 10+: Neon Red */
+/* Level 7+: Neon Red (same as Bridge building: 0xff0022) */
 .levelup-content.levelup-red {
-  border-color: #ff0044;
-  box-shadow: 0 0 40px rgba(255, 0, 68, 0.5), inset 0 0 20px rgba(255, 0, 68, 0.15);
+  border-color: #ff0022;
+  box-shadow: 0 0 40px rgba(255, 0, 34, 0.5), inset 0 0 20px rgba(255, 0, 34, 0.15);
 }
 
 .levelup-content.levelup-red .levelup-title {
-  color: #ff0044;
-  text-shadow: 0 0 20px rgba(255, 0, 68, 0.8), 0 0 40px rgba(255, 0, 68, 0.4);
+  color: #ff0022;
+  text-shadow: 0 0 20px rgba(255, 0, 34, 0.8), 0 0 40px rgba(255, 0, 34, 0.4);
 }
 
 .levelup-content.levelup-red .levelup-level {
-  color: #ff0044;
-  text-shadow: 0 0 25px rgba(255, 0, 68, 0.9), 0 0 50px rgba(255, 0, 68, 0.5);
+  color: #ff0022;
+  text-shadow: 0 0 25px rgba(255, 0, 34, 0.9), 0 0 50px rgba(255, 0, 34, 0.5);
 }
 
 .levelup-content.levelup-red .levelup-close {
-  background: linear-gradient(135deg, #ff0044, #cc0033);
-  border-color: #ff0044;
-  box-shadow: 0 0 15px rgba(255, 0, 68, 0.4);
+  background: linear-gradient(135deg, #ff0022, #cc0011);
+  border-color: #ff0022;
+  box-shadow: 0 0 15px rgba(255, 0, 34, 0.4);
 }
 
 .levelup-content.levelup-red .levelup-close:hover {
-  background: linear-gradient(135deg, #cc0033, #ff0044);
-  box-shadow: 0 0 25px rgba(255, 0, 68, 0.6);
+  background: linear-gradient(135deg, #cc0011, #ff0022);
+  box-shadow: 0 0 25px rgba(255, 0, 34, 0.6);
 }
 
 

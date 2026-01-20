@@ -223,16 +223,11 @@ export class ProfileModal {
     let thrusterColor = 0x00ffcc; // Default Cyan
     
     // Level-based color system
-    if (lvl >= 10) {
-      // Level 10+: Neon Red
-      neonColor = 0xff0044;
-      visorColor = 0xff0044;
-      thrusterColor = 0xff0044;
-    } else if (lvl >= 7) {
-      // Level 7-9: Neon Pink (same as Lending building: 0xff0088)
-      neonColor = 0xff0088;
-      visorColor = 0xff0088;
-      thrusterColor = 0xff0088;
+    if (lvl >= 7) {
+      // Level 7+: Neon Red (same as Bridge building: 0xff0022)
+      neonColor = 0xff0022;
+      visorColor = 0xff0022;
+      thrusterColor = 0xff0022;
     } else if (lvl >= 3) {
       // Level 3-6: Neon Orange
       neonColor = 0xffaa00;

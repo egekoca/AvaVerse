@@ -108,14 +108,11 @@ export class PlayerManager {
     let neonColor = 0x00ffff; // Default Cyan
     
     // Level-based color system
-    if (level >= 10) {
-      // Level 10+: Neon Red
-      labelColor = '#ff0044';
-      neonColor = 0xff0044;
-    } else if (level >= 7) {
-      // Level 7-9: Neon Pink (same as Lending building: 0xff0088)
-      labelColor = '#ff0088';
-      neonColor = 0xff0088;
+    if (level >= 7) {
+      // Level 7+: Neon Red (same as Bridge building: 0xff0022)
+      // Use pure red (#ff0000) for text to make it more vibrant and clearly red
+      labelColor = '#ff0000'; // Pure red for text visibility
+      neonColor = 0xff0022; // Bridge red for character
     } else if (level >= 3) {
       // Level 3-6: Neon Orange
       labelColor = '#ffaa00';

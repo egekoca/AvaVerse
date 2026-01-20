@@ -239,8 +239,8 @@ export class User {
       this.visual_config.lightColor = '#ff0044'; // Neon Red
       this.visual_config.aura = 'strong_pulse';
     } else if (this.level >= 7) {
-      // Level 7-9: Neon Pink (same as Lending building: 0xff0088)
-      this.visual_config.lightColor = '#ff0088'; // Neon Pink
+      // Level 7-9: Neon Red (same as Bridge building: 0xff0022)
+      this.visual_config.lightColor = '#ff0022'; // Neon Red
       this.visual_config.aura = 'medium_pulse';
     } else if (this.level >= 3) {
       // Level 3-6: Neon Orange

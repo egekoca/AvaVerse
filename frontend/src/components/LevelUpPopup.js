@@ -25,10 +25,8 @@ export class LevelUpPopup {
     const isLevel10 = newLevel === 10;
     
     let colorClass = 'levelup-blue'; // Default
-    if (newLevel >= 10) {
-      colorClass = 'levelup-red'; // Level 10+: Red
-    } else if (newLevel >= 7) {
-      colorClass = 'levelup-pink'; // Level 7-9: Pink (0xff0088 - Lending building color)
+    if (newLevel >= 7) {
+      colorClass = 'levelup-red'; // Level 7+: Red (0xff0022 - Bridge building color)
     } else if (newLevel >= 3) {
       colorClass = 'levelup-orange'; // Level 3-6: Orange
     }
@@ -38,9 +36,7 @@ export class LevelUpPopup {
     if (isLevel3) {
       specialMessage = '✨ Neon Orange appearance unlocked! Your character now glows with orange neon lights.';
     } else if (isLevel7) {
-      specialMessage = '✨ Neon Pink appearance unlocked! Your character now glows with pink neon lights (matching the Lending building).';
-    } else if (isLevel10) {
-      specialMessage = '✨ Neon Red appearance unlocked! Your character now glows with powerful red neon lights.';
+      specialMessage = '✨ Neon Red appearance unlocked! Your character now glows with red neon lights (matching the Bridge building).';
     }
 
     // Ensure visible before binding events
