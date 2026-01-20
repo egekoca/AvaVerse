@@ -63,7 +63,11 @@ export class InputSystem {
   getMovement() {
     if (!this.enabled) return { dx: 0, dz: 0, isMoving: false };
     
-    const speed = CONFIG.player.speed;
+    const baseSpeed = CONFIG.player.speed;
+    // Isometric camera correction:
+    // Our camera view is ~45° isometric, so raw world-axis movement looks diagonally shifted.
+    // Rotate input vector by +45° so movement feels visually "straight" in isometric view.
+    const isoAngleRad = -Math.PI / 4; // -45°
     
     // Calculate raw direction (-1, 0, or 1 for each axis)
     const up = this.keys.w || this.keys.up;
@@ -77,12 +81,30 @@ export class InputSystem {
     
     const isMoving = dx !== 0 || dz !== 0;
     
-    // Normalize diagonal movement (prevent faster speed)
-    if (dx !== 0 && dz !== 0) {
-      const normalize = 1 / Math.SQRT2; // ≈ 0.7071
-      dx *= normalize;
-      dz *= normalize;
+    // Apply isometric rotation (dx,dz) -> (dx',dz')
+    if (dx !== 0 || dz !== 0) {
+      const c = Math.cos(isoAngleRad);
+      const s = Math.sin(isoAngleRad);
+      const rx = dx * c - dz * s;
+      const rz = dx * s + dz * c;
+      dx = rx;
+      dz = rz;
     }
+
+    // Normalize AFTER rotation so every direction has identical speed
+    if (dx !== 0 || dz !== 0) {
+      const len = Math.hypot(dx, dz);
+      if (len > 0) {
+        dx /= len;
+        dz /= len;
+      }
+    }
+
+    // W/S movement should be 25% faster than A/D (user request).
+    // Applies when moving up OR down (including diagonals), but not when both are pressed.
+    const isVertical = (up && !down) || (down && !up);
+    const speedMultiplier = isVertical ? 1.25 : 1.0;
+    const speed = baseSpeed * speedMultiplier;
 
     return {
       dx: dx * speed,
