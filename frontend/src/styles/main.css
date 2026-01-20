@@ -444,9 +444,21 @@ body {
 
 .color-options {
   display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: center;
+}
+
+.color-row {
+  display: flex;
   gap: 10px;
   justify-content: center;
-  flex-wrap: wrap;
+  width: 100%;
+}
+
+.color-row-legendary {
+  /* Bottom row for legendary color */
+  justify-content: center;
 }
 
 .color-option {
@@ -461,6 +473,7 @@ body {
   cursor: pointer;
   transition: all 0.3s ease;
   min-width: 80px;
+  position: relative; /* For lock-icon positioning */
 }
 
 .color-option:hover:not(.locked):not(.selected) {
@@ -481,12 +494,19 @@ body {
   position: relative;
 }
 
-.color-option.locked::after {
-  content: '🔒';
+.lock-icon {
   position: absolute;
   top: 5px;
   right: 5px;
-  font-size: 0.8rem;
+  font-size: 1.2em;
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 0 5px black;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.color-option.locked::after {
+  display: none; /* Use lock-icon instead */
 }
 
 .color-preview {

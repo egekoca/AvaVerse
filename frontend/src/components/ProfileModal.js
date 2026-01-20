@@ -370,33 +370,39 @@ export class ProfileModal {
     
     colorOptions.innerHTML = '';
     
-    const colors = [
-      { name: 'cyan', label: 'CYAN', hex: 0x00ffff, available: true },
-      { name: 'orange', label: 'GOLD', hex: 0xffaa00, available: lvl >= 3 },
-      { name: 'red', label: 'RED', hex: 0xff0022, available: lvl >= 7 },
-      { name: 'legendary', label: 'LEGENDARY', hex: 0xe8f4ff, available: true } // Always available (will be purchasable with SOMI)
+    // Level-based colors (top row)
+    const levelColors = [
+      { name: 'cyan', label: 'LVL 1', hex: 0x00ffff, available: true, unlockLevel: 1 },
+      { name: 'orange', label: 'LVL 3', hex: 0xffaa00, available: lvl >= 3, unlockLevel: 3 },
+      { name: 'red', label: 'LVL 7', hex: 0xff0022, available: lvl >= 7, unlockLevel: 7 }
     ];
     
-    colors.forEach(color => {
+    // Create top row for level-based colors
+    const topRow = document.createElement('div');
+    topRow.className = 'color-row color-row-level';
+    
+    levelColors.forEach(color => {
       const colorBtn = document.createElement('button');
       colorBtn.className = `color-option ${color.name}`;
       colorBtn.dataset.color = color.name;
       
-      // Check availability again to ensure button is enabled
       const isAvailable = color.available;
       
       if (!isAvailable) {
         colorBtn.classList.add('locked');
         colorBtn.disabled = true;
       } else {
-        colorBtn.disabled = false; // Explicitly enable if available
+        colorBtn.disabled = false;
       }
       
       if (this.selectedColor === color.name) {
         colorBtn.classList.add('selected');
       }
       
+      const lockIcon = !isAvailable ? '<span class="lock-icon">🔒</span>' : '';
+      
       colorBtn.innerHTML = `
+        ${lockIcon}
         <div class="color-preview" style="background-color: #${color.hex.toString(16).padStart(6, '0')}"></div>
         <span class="color-label">${color.label}</span>
       `;
@@ -407,8 +413,36 @@ export class ProfileModal {
         });
       }
       
-      colorOptions.appendChild(colorBtn);
+      topRow.appendChild(colorBtn);
     });
+    
+    colorOptions.appendChild(topRow);
+    
+    // Legendary color (bottom row, centered)
+    const legendaryColor = { name: 'legendary', label: 'SomiKing', hex: 0xe8f4ff, available: true };
+    const bottomRow = document.createElement('div');
+    bottomRow.className = 'color-row color-row-legendary';
+    
+    const legendaryBtn = document.createElement('button');
+    legendaryBtn.className = `color-option ${legendaryColor.name}`;
+    legendaryBtn.dataset.color = legendaryColor.name;
+    legendaryBtn.disabled = false;
+    
+    if (this.selectedColor === legendaryColor.name) {
+      legendaryBtn.classList.add('selected');
+    }
+    
+    legendaryBtn.innerHTML = `
+      <div class="color-preview" style="background-color: #${legendaryColor.hex.toString(16).padStart(6, '0')}"></div>
+      <span class="color-label">${legendaryColor.label}</span>
+    `;
+    
+    legendaryBtn.addEventListener('click', () => {
+      this.selectColor(legendaryColor.name);
+    });
+    
+    bottomRow.appendChild(legendaryBtn);
+    colorOptions.appendChild(bottomRow);
   }
 
   selectColor(colorName) {
