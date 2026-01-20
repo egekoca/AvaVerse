@@ -32,7 +32,7 @@ jobs:
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.SSH_KEY }}
           source: "package.json,package-lock.json,backend/src,backend/package.json"
-          target: "${{ vars.FOLDER }}"
+          target: "${{ vars.APIFOLDER }}"
 
       - name: Install on Server and Restart PM2
         uses: appleboy/ssh-action@v1.0.3
@@ -42,7 +42,7 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           script: |
             set -e
-            cd ${{ vars.FOLDER }}
+            cd ${{ vars.APIFOLDER }}
 
             # Install prod dependencies on server
             npm ci --omit=dev --workspace backend
