@@ -31,7 +31,7 @@ jobs:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.SSH_KEY }}
-          source: "frontend/dist,frontend/package.json"
+          source: "package.json,package-lock.json,frontend/dist,frontend/package.json"
           target: "${{ vars.APPFOLDER }}"
 
       - name: Install and Restart PM2 (frontend)
@@ -45,3 +45,4 @@ jobs:
             cd ${{ vars.APPFOLDER }}
             npm ci --omit=dev --workspace frontend
             pm2 restart ecosystem.config.js || pm2 start ecosystem.config.js
+
