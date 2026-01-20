@@ -218,17 +218,36 @@ export class ProfileModal {
     if (!this.characterNeonMat) return;
     
     const lvl = parseInt(level || 1);
-    if (lvl >= 5) {
-      // Level 5+: Neon Orange
-      this.characterNeonMat.color.setHex(0xffaa00);
-      if (this.characterVisorMat) this.characterVisorMat.color.setHex(0xffaa00);
-      if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(0xffaa00);
+    let neonColor = 0x00ffff; // Default Cyan
+    let visorColor = 0x00ffff; // Default Cyan
+    let thrusterColor = 0x00ffcc; // Default Cyan
+    
+    // Level-based color system
+    if (lvl >= 10) {
+      // Level 10+: Neon Red
+      neonColor = 0xff0044;
+      visorColor = 0xff0044;
+      thrusterColor = 0xff0044;
+    } else if (lvl >= 7) {
+      // Level 7-9: Neon Pink (same as Lending building: 0xff0088)
+      neonColor = 0xff0088;
+      visorColor = 0xff0088;
+      thrusterColor = 0xff0088;
+    } else if (lvl >= 3) {
+      // Level 3-6: Neon Orange
+      neonColor = 0xffaa00;
+      visorColor = 0xffaa00;
+      thrusterColor = 0xffaa00;
     } else {
-      // Default: Neon Cyan
-      this.characterNeonMat.color.setHex(0x00ffcc);
-      if (this.characterVisorMat) this.characterVisorMat.color.setHex(0x00ffff);
-      if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(0x00ffcc);
+      // Level 1-2: Default Cyan
+      neonColor = 0x00ffcc;
+      visorColor = 0x00ffff;
+      thrusterColor = 0x00ffcc;
     }
+    
+    this.characterNeonMat.color.setHex(neonColor);
+    if (this.characterVisorMat) this.characterVisorMat.color.setHex(visorColor);
+    if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(thrusterColor);
   }
 
   close() {

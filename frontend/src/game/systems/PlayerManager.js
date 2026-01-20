@@ -105,14 +105,28 @@ export class PlayerManager {
 
     const level = parseInt(profile.level || 1);
     let labelColor = '#00ffff'; // Default Cyan
+    let neonColor = 0x00ffff; // Default Cyan
     
-    // Level 5+ Logic: Change character visuals to Orange
-    if (level >= 5) {
-      labelColor = '#ffaa00'; // Neon Orange
-      this.player.setNeonColor(0xffaa00);
+    // Level-based color system
+    if (level >= 10) {
+      // Level 10+: Neon Red
+      labelColor = '#ff0044';
+      neonColor = 0xff0044;
+    } else if (level >= 7) {
+      // Level 7-9: Neon Pink (same as Lending building: 0xff0088)
+      labelColor = '#ff0088';
+      neonColor = 0xff0088;
+    } else if (level >= 3) {
+      // Level 3-6: Neon Orange
+      labelColor = '#ffaa00';
+      neonColor = 0xffaa00;
     } else {
-      this.player.setNeonColor(0x00ffff);
+      // Level 1-2: Default Cyan
+      labelColor = '#00ffff';
+      neonColor = 0x00ffff;
     }
+    
+    this.player.setNeonColor(neonColor);
     
     // Show label for all levels
     const addr = profile.wallet_address;

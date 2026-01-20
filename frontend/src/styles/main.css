@@ -2555,11 +2555,33 @@ body.profile-open .daily-quest__panel {
 
 .levelup-special-text {
   font-family: 'Orbitron', sans-serif;
-  font-size: 1.2rem;
-  color: #ff9900;
-  text-shadow: 0 0 15px rgba(255, 153, 0, 0.8);
+  font-size: 1.1rem;
   font-weight: bold;
   letter-spacing: 1px;
+  line-height: 1.4;
+  text-align: center;
+  padding: 0 10px;
+}
+
+/* Special text color for each level variant */
+.levelup-content.levelup-blue .levelup-special-text {
+  color: #00ffcc;
+  text-shadow: 0 0 15px rgba(0, 255, 204, 0.8);
+}
+
+.levelup-content.levelup-orange .levelup-special-text {
+  color: #ff9900;
+  text-shadow: 0 0 15px rgba(255, 153, 0, 0.8);
+}
+
+.levelup-content.levelup-pink .levelup-special-text {
+  color: #ff0088;
+  text-shadow: 0 0 15px rgba(255, 0, 136, 0.8);
+}
+
+.levelup-content.levelup-red .levelup-special-text {
+  color: #ff0044;
+  text-shadow: 0 0 15px rgba(255, 0, 68, 0.8);
 }
 
 .levelup-close {
@@ -2641,6 +2663,60 @@ body.profile-open .daily-quest__panel {
 .levelup-content.levelup-orange .levelup-close:hover {
   background: linear-gradient(135deg, #ff6600, #ff9900);
   box-shadow: 0 0 25px rgba(255, 153, 0, 0.6);
+}
+
+/* Level 7-9: Neon Pink (same as Lending building: 0xff0088) */
+.levelup-content.levelup-pink {
+  border-color: #ff0088;
+  box-shadow: 0 0 40px rgba(255, 0, 136, 0.5), inset 0 0 20px rgba(255, 0, 136, 0.15);
+}
+
+.levelup-content.levelup-pink .levelup-title {
+  color: #ff0088;
+  text-shadow: 0 0 20px rgba(255, 0, 136, 0.8), 0 0 40px rgba(255, 0, 136, 0.4);
+}
+
+.levelup-content.levelup-pink .levelup-level {
+  color: #ff0088;
+  text-shadow: 0 0 25px rgba(255, 0, 136, 0.9), 0 0 50px rgba(255, 0, 136, 0.5);
+}
+
+.levelup-content.levelup-pink .levelup-close {
+  background: linear-gradient(135deg, #ff0088, #cc0066);
+  border-color: #ff0088;
+  box-shadow: 0 0 15px rgba(255, 0, 136, 0.4);
+}
+
+.levelup-content.levelup-pink .levelup-close:hover {
+  background: linear-gradient(135deg, #cc0066, #ff0088);
+  box-shadow: 0 0 25px rgba(255, 0, 136, 0.6);
+}
+
+/* Level 10+: Neon Red */
+.levelup-content.levelup-red {
+  border-color: #ff0044;
+  box-shadow: 0 0 40px rgba(255, 0, 68, 0.5), inset 0 0 20px rgba(255, 0, 68, 0.15);
+}
+
+.levelup-content.levelup-red .levelup-title {
+  color: #ff0044;
+  text-shadow: 0 0 20px rgba(255, 0, 68, 0.8), 0 0 40px rgba(255, 0, 68, 0.4);
+}
+
+.levelup-content.levelup-red .levelup-level {
+  color: #ff0044;
+  text-shadow: 0 0 25px rgba(255, 0, 68, 0.9), 0 0 50px rgba(255, 0, 68, 0.5);
+}
+
+.levelup-content.levelup-red .levelup-close {
+  background: linear-gradient(135deg, #ff0044, #cc0033);
+  border-color: #ff0044;
+  box-shadow: 0 0 15px rgba(255, 0, 68, 0.4);
+}
+
+.levelup-content.levelup-red .levelup-close:hover {
+  background: linear-gradient(135deg, #cc0033, #ff0044);
+  box-shadow: 0 0 25px rgba(255, 0, 68, 0.6);
 }
 
 

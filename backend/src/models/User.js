@@ -233,16 +233,23 @@ export class User {
    * Logic to determine character appearance based on stats
    */
   updateVisuals() {
-    // Level 5+ gets Neon Orange lights
-    if (this.level >= 5) {
+    // Level-based color system
+    if (this.level >= 10) {
+      // Level 10+: Neon Red
+      this.visual_config.lightColor = '#ff0044'; // Neon Red
+      this.visual_config.aura = 'strong_pulse';
+    } else if (this.level >= 7) {
+      // Level 7-9: Neon Pink (same as Lending building: 0xff0088)
+      this.visual_config.lightColor = '#ff0088'; // Neon Pink
+      this.visual_config.aura = 'medium_pulse';
+    } else if (this.level >= 3) {
+      // Level 3-6: Neon Orange
       this.visual_config.lightColor = '#ffaa00'; // Neon Orange
       this.visual_config.aura = 'weak_pulse';
-    }
-    
-    // Level 10+ gets Gold lights and strong aura
-    if (this.level >= 10) {
-      this.visual_config.lightColor = '#ffd700'; // Gold
-      this.visual_config.aura = 'strong_pulse';
+    } else {
+      // Level 1-2: Default Cyan
+      this.visual_config.lightColor = '#00ffff'; // Neon Cyan
+      this.visual_config.aura = 'none';
     }
 
     // Level 20+ changes model type (Example)

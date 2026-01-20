@@ -23,8 +23,11 @@ export class Player {
     this.visorGlowMat = null;
     this.groundRingMat = null;
     this.neonGreenMaterial = null;
+    this.legStripeMat = null; // Special material for leg neon stripes
     this.playerLight = null;
     this.nameLabel = null;
+    this.currentLabelText = null; // Store label text for color updates
+    this.currentLabelColor = '#00ffff'; // Store label color
 
     this.createModel();
     this.mesh.scale.set(CONFIG.player.scale, CONFIG.player.scale, CONFIG.player.scale);
@@ -65,14 +68,20 @@ export class Player {
       this.neonGreenMaterial.color.set(color);
     }
 
+    // Update leg stripe material
+    if (this.legStripeMat) {
+      this.legStripeMat.color.set(color);
+    }
+
     // Update point light
     if (this.playerLight) {
       this.playerLight.color.set(color);
     }
     
-    // Update label color if it exists
-    if (this.nameLabel) {
-      this.nameLabel.material.color.set(color);
+    // Update label color if it exists - recreate label with new color
+    if (this.nameLabel && this.currentLabelText) {
+      const colorHex = '#' + hexColor.toString(16).padStart(6, '0');
+      this.createNameLabel(this.currentLabelText, colorHex);
     }
   }
 
@@ -83,7 +92,14 @@ export class Player {
       this.nameLabel = null;
     }
 
-    if (!text) return;
+    if (!text) {
+      this.currentLabelText = null;
+      return;
+    }
+
+    // Store label text and color for future color updates
+    this.currentLabelText = text;
+    this.currentLabelColor = color;
 
     // Create temporary context to measure text width
     const tempCanvas = document.createElement('canvas');
@@ -145,6 +161,8 @@ export class Player {
       this.mesh.remove(this.nameLabel);
       this.nameLabel = null;
     }
+    this.currentLabelText = null;
+    this.currentLabelColor = '#00ffff';
   }
 
   createModel() {
@@ -399,6 +417,16 @@ export class Player {
   createLegs(bodyMat, accentMat, neonMat) {
     const legGeo = new THREE.BoxGeometry(0.32, 0.85, 0.38);
 
+    // Create special material for leg neon stripe to prevent flickering
+    // Store as class property so it can be updated in setNeonColor()
+    this.legStripeMat = neonMat.clone();
+    this.legStripeMat.depthWrite = false; // Prevent depth buffer conflicts
+    this.legStripeMat.depthTest = true; // Still test against depth
+    this.legStripeMat.polygonOffset = true;
+    this.legStripeMat.polygonOffsetFactor = -1;
+    this.legStripeMat.polygonOffsetUnits = -1;
+    this.legStripeMat.toneMapped = false; // Prevent aliasing/flickering
+
     // Left Leg
     const leftLegGroup = new THREE.Group();
     leftLegGroup.position.set(-0.25, 0.8, 0);
@@ -407,12 +435,13 @@ export class Player {
     lLeg.position.y = -0.4;
     leftLegGroup.add(lLeg);
     
-    // Leg neon stripe
+    // Leg neon stripe - with anti-flicker settings
     const lLegStripe = new THREE.Mesh(
       new THREE.BoxGeometry(0.05, 0.85, 0.4),
-      neonMat
+      this.legStripeMat
     );
     lLegStripe.position.set(-0.14, -0.4, 0);
+    lLegStripe.renderOrder = 5; // Render after leg body
     leftLegGroup.add(lLegStripe);
     
     // Knee light
@@ -436,9 +465,10 @@ export class Player {
     
     const rLegStripe = new THREE.Mesh(
       new THREE.BoxGeometry(0.05, 0.85, 0.4),
-      neonMat
+      this.legStripeMat
     );
     rLegStripe.position.set(0.14, -0.4, 0);
+    rLegStripe.renderOrder = 5; // Render after leg body
     rightLegGroup.add(rLegStripe);
     
     const rKnee = new THREE.Mesh(
