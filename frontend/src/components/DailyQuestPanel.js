@@ -15,7 +15,6 @@ export class DailyQuestPanel {
     this.panelEl = null;
     this.listEl = null;
     this.statusEl = null;
-    this.refreshBtn = null;
 
     this.lastAddress = null;
     this.isLoading = false;
@@ -34,6 +33,7 @@ export class DailyQuestPanel {
 
     this.activeTab = 'daily'; // 'daily' | 'oneTime'
     this.resetTimerId = null;
+    this.autoRefreshId = null;
     this.lastSummary = null;
 
     this.mount();
@@ -78,23 +78,16 @@ export class DailyQuestPanel {
     this.listEl = document.createElement('div');
     this.listEl.className = 'daily-quest__list';
 
-    this.refreshBtn = document.createElement('button');
-    this.refreshBtn.className = 'daily-quest__refresh';
-    this.refreshBtn.type = 'button';
-    this.refreshBtn.textContent = 'Refresh';
-
     this.panelEl.appendChild(header);
     this.panelEl.appendChild(tabs);
     this.panelEl.appendChild(this.statusEl);
     this.panelEl.appendChild(this.listEl);
-    this.panelEl.appendChild(this.refreshBtn);
 
     this.rootEl.appendChild(this.buttonEl);
     this.rootEl.appendChild(this.panelEl);
     document.body.appendChild(this.rootEl);
 
     header.querySelector('.daily-quest__close')?.addEventListener('click', () => this.close());
-    this.refreshBtn.addEventListener('click', () => this.load());
 
     tabs.addEventListener('click', (e) => {
       const btn = e.target?.closest?.('.daily-quest__tab');
@@ -127,6 +120,7 @@ export class DailyQuestPanel {
     this.panelEl.classList.add('is-open');
     this.panelEl.setAttribute('aria-hidden', 'false');
     this.load();
+    this.startAutoRefresh();
   }
 
   close() {
@@ -135,6 +129,7 @@ export class DailyQuestPanel {
     this.panelEl.classList.remove('is-open');
     this.panelEl.setAttribute('aria-hidden', 'true');
     this.stopResetTimer();
+    this.stopAutoRefresh();
   }
 
   getWalletAddress() {
@@ -206,6 +201,17 @@ export class DailyQuestPanel {
       const wallet = this.lastSummary?.wallet;
       const countdown = this.formatResetCountdown(this.lastSummary.daily.resetAtUtc);
       this.setStatus(`Wallet: ${wallet?.slice?.(0, 6)}…${wallet?.slice?.(-4)} • Resets in ${countdown} (UTC)`);
+
+      // Auto refresh shortly after reset hits zero
+      if (countdown === '00:00:00') {
+        // Avoid hammering: only refresh once per reset moment
+        if (!this._didRefreshOnReset) {
+          this._didRefreshOnReset = true;
+          this.load();
+          // Clear flag after a short delay
+          setTimeout(() => { this._didRefreshOnReset = false; }, 30_000);
+        }
+      }
     }, 1000);
   }
 
@@ -213,6 +219,26 @@ export class DailyQuestPanel {
     if (this.resetTimerId) {
       clearInterval(this.resetTimerId);
       this.resetTimerId = null;
+    }
+  }
+
+  /**
+   * Auto refresh quests in the background while panel is open.
+   * Daily quests change per-day; one-time can also change after actions.
+   */
+  startAutoRefresh() {
+    this.stopAutoRefresh();
+    // Refresh every 60s while open (lightweight: single summary request)
+    this.autoRefreshId = window.setInterval(() => {
+      if (!this.isOpen) return;
+      this.load();
+    }, 60_000);
+  }
+
+  stopAutoRefresh() {
+    if (this.autoRefreshId) {
+      clearInterval(this.autoRefreshId);
+      this.autoRefreshId = null;
     }
   }
 
