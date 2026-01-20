@@ -31,11 +31,10 @@ jobs:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.SSH_KEY }}
-          source: "frontend/dist"
+          source: "package.json,package-lock.json,frontend/dist,frontend/package.json"
           target: "${{ vars.APPFOLDER }}"
-          strip_components: 1
 
-      - name: Restart PM2 (frontend)
+      - name: Install and Restart PM2 (frontend)
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.HOST }}
@@ -44,5 +43,6 @@ jobs:
           script: |
             set -e
             cd ${{ vars.APPFOLDER }}
+            npm ci --omit=dev --workspace frontend
             pm2 restart ecosystem.config.js || pm2 start ecosystem.config.js
 
