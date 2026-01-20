@@ -44,6 +44,5 @@ jobs:
             # Install prod dependencies on server
             npm ci --omit=dev --workspace backend
 
-            # PM2 Restart / Start
-            PORT=3031 NODE_ENV=production pm2 restart somiverse-api-test || PORT=3031 NODE_ENV=production pm2 start backend/src/app.js --name somiverse-api-test
-
+            # PM2 Reload / Start (ecosystem file is managed on the server)
+            pm2 restart ecosystem.config.js || pm2 start ecosystem.config.js
