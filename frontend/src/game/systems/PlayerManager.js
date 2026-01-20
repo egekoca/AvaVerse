@@ -10,6 +10,17 @@ export class PlayerManager {
     this.cameraManager = cameraManager;
     this.modal = modal;
     this.currentSomName = null;
+    this.currentProfile = null; // Store current profile for color updates
+    
+    // Listen for color changes from profile modal
+    window.addEventListener('characterColorChanged', (e) => {
+      if (this.player && this.currentProfile) {
+        const { colorHex } = e.detail;
+        this.player.setNeonColor(colorHex);
+        // Update label color too
+        this.updatePlayerLabel(this.currentProfile, this.currentSomName);
+      }
+    });
   }
 
   update(inputSystem, collisionSystem) {
@@ -62,6 +73,8 @@ export class PlayerManager {
     const { profile, somName } = detail;
     
     if (this.player && profile) {
+      this.currentProfile = profile; // Store profile for color updates
+      
       // Always start at spawn point (0, 0, 0)
       this.resetPlayerState(profile);
 
@@ -104,29 +117,41 @@ export class PlayerManager {
     const displaySomName = somName || this.currentSomName;
 
     const level = parseInt(profile.level || 1);
-    let labelColor = '#00ffff'; // Default Cyan
-    let neonColor = 0x00ffff; // Default Cyan
+    const addr = profile.wallet_address;
     
-    // Level-based color system
-    if (level >= 7) {
-      // Level 7+: Neon Red (same as Bridge building: 0xff0022)
-      // Use pure red (#ff0000) for text to make it more vibrant and clearly red
-      labelColor = '#ff0000'; // Pure red for text visibility
-      neonColor = 0xff0022; // Bridge red for character
-    } else if (level >= 3) {
-      // Level 3-6: Neon Orange
-      labelColor = '#ffaa00';
-      neonColor = 0xffaa00;
-    } else {
-      // Level 1-2: Default Cyan
-      labelColor = '#00ffff';
-      neonColor = 0x00ffff;
+    // Get selected color from localStorage or use level-based default
+    const savedColor = addr ? localStorage.getItem(`characterColor_${addr}`) : null;
+    let colorName = savedColor;
+    
+    // Validate saved color is available for current level
+    if (!colorName || (colorName === 'orange' && level < 3) || (colorName === 'red' && level < 7)) {
+      // Auto-select based on level
+      if (level >= 7) colorName = 'red';
+      else if (level >= 3) colorName = 'orange';
+      else colorName = 'cyan';
+    }
+    
+    // Map color name to hex values
+    let labelColor, neonColor;
+    switch (colorName) {
+      case 'orange':
+        labelColor = '#ffaa00';
+        neonColor = 0xffaa00;
+        break;
+      case 'red':
+        labelColor = '#ff0000'; // Pure red for text visibility
+        neonColor = 0xff0022; // Bridge red for character
+        break;
+      case 'cyan':
+      default:
+        labelColor = '#00ffff';
+        neonColor = 0x00ffff;
+        break;
     }
     
     this.player.setNeonColor(neonColor);
     
     // Show label for all levels
-    const addr = profile.wallet_address;
     if (addr) {
       // Use Somnia domain name if available, otherwise shortened address
       const displayName = displaySomName || `${addr.slice(0, 6)}...${addr.slice(-4)}`;

@@ -23,6 +23,8 @@ export class ProfileModal {
     this.characterNeonMat = null; // Store reference for updates
     this.characterVisorMat = null; // Store reference for visor updates
     this.characterThrusterMat = null; // Store reference for thruster updates
+    this.currentLevel = 1; // Track current level
+    this.selectedColor = null; // Selected color (cyan, orange, red)
     this.create();
   }
 
@@ -46,6 +48,10 @@ export class ProfileModal {
               <div class="character-hint">DRAG TO ROTATE</div>
             </div>
             <div class="character-name">TITAN MECH</div>
+            <div class="character-color-selector">
+              <div class="color-selector-title">CHARACTER COLOR</div>
+              <div class="color-options"></div>
+            </div>
           </div>
           
           <div class="profile-right">
@@ -210,39 +216,175 @@ export class ProfileModal {
     const profile = await ProfileService.getProfile(this.currentAddress);
     if (profile) {
       this.updateUI(profile);
-      this.updateCharacterVisuals(profile.level);
+      const previousLevel = this.currentLevel || 1;
+      const newLevel = parseInt(profile.level || 1);
+      
+      // Always update level and color selector
+      this.currentLevel = newLevel;
+      this.updateColorSelector(newLevel);
+      
+      // Update character visuals if materials exist
+      this.updateCharacterVisuals(newLevel);
+      
+      // Auto-select new color if level increased
+      if (newLevel > previousLevel) {
+        const newColor = this.getSelectedColor(newLevel);
+        if (newColor !== this.selectedColor) {
+          this.applyColor(newColor);
+          this.updateColorSelector(newLevel);
+        }
+      }
     }
   }
 
   updateCharacterVisuals(level) {
+    const lvl = parseInt(level || 1);
+    this.currentLevel = lvl; // Update currentLevel
+    
+    // Update color selector first (doesn't need characterNeonMat)
+    this.updateColorSelector(lvl);
+    
+    // Apply color to character if materials exist
+    if (this.characterNeonMat) {
+      const selectedColor = this.getSelectedColor(lvl);
+      this.applyColor(selectedColor);
+    }
+  }
+
+  getSelectedColor(level) {
+    // Check localStorage for saved color preference
+    const savedColor = localStorage.getItem(`characterColor_${this.currentAddress}`);
+    if (savedColor && this.isColorAvailable(savedColor, level)) {
+      return savedColor;
+    }
+    
+    // Auto-select based on level
+    if (level >= 7) return 'red';
+    if (level >= 3) return 'orange';
+    return 'cyan';
+  }
+
+  isColorAvailable(color, level) {
+    if (color === 'cyan') return true; // Always available
+    if (color === 'orange') return level >= 3;
+    if (color === 'red') return level >= 7;
+    return false;
+  }
+
+  applyColor(colorName) {
     if (!this.characterNeonMat) return;
     
-    const lvl = parseInt(level || 1);
-    let neonColor = 0x00ffff; // Default Cyan
-    let visorColor = 0x00ffff; // Default Cyan
-    let thrusterColor = 0x00ffcc; // Default Cyan
+    this.selectedColor = colorName;
     
-    // Level-based color system
-    if (lvl >= 7) {
-      // Level 7+: Neon Red (same as Bridge building: 0xff0022)
-      neonColor = 0xff0022;
-      visorColor = 0xff0022;
-      thrusterColor = 0xff0022;
-    } else if (lvl >= 3) {
-      // Level 3-6: Neon Orange
-      neonColor = 0xffaa00;
-      visorColor = 0xffaa00;
-      thrusterColor = 0xffaa00;
-    } else {
-      // Level 1-2: Default Cyan
-      neonColor = 0x00ffcc;
-      visorColor = 0x00ffff;
-      thrusterColor = 0x00ffcc;
+    let neonColor, visorColor, thrusterColor;
+    
+    switch (colorName) {
+      case 'orange':
+        neonColor = 0xffaa00;
+        visorColor = 0xffaa00;
+        thrusterColor = 0xffaa00;
+        break;
+      case 'red':
+        neonColor = 0xff0022;
+        visorColor = 0xff0022;
+        thrusterColor = 0xff0022;
+        break;
+      case 'cyan':
+      default:
+        neonColor = 0x00ffcc;
+        visorColor = 0x00ffff;
+        thrusterColor = 0x00ffcc;
+        break;
     }
     
     this.characterNeonMat.color.setHex(neonColor);
     if (this.characterVisorMat) this.characterVisorMat.color.setHex(visorColor);
     if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(thrusterColor);
+    
+    // Save to localStorage
+    if (this.currentAddress) {
+      localStorage.setItem(`characterColor_${this.currentAddress}`, colorName);
+    }
+    
+    // Dispatch event to update game character
+    window.dispatchEvent(new CustomEvent('characterColorChanged', {
+      detail: { color: colorName, colorHex: neonColor }
+    }));
+  }
+
+  updateColorSelector(level) {
+    const colorOptions = this.element.querySelector('.color-options');
+    if (!colorOptions) return;
+    
+    // Ensure level is a number - prioritize parameter, then currentLevel, then default to 1
+    let lvl = 1;
+    if (level !== undefined && level !== null) {
+      lvl = parseInt(level);
+    } else if (this.currentLevel) {
+      lvl = parseInt(this.currentLevel);
+    }
+    
+    // Ensure lvl is valid
+    if (isNaN(lvl) || lvl < 1) {
+      lvl = 1;
+    }
+    
+    colorOptions.innerHTML = '';
+    
+    const colors = [
+      { name: 'cyan', label: 'CYAN', hex: 0x00ffff, available: true },
+      { name: 'orange', label: 'GOLD', hex: 0xffaa00, available: lvl >= 3 },
+      { name: 'red', label: 'RED', hex: 0xff0022, available: lvl >= 7 }
+    ];
+    
+    colors.forEach(color => {
+      const colorBtn = document.createElement('button');
+      colorBtn.className = `color-option ${color.name}`;
+      colorBtn.dataset.color = color.name;
+      
+      // Check availability again to ensure button is enabled
+      const isAvailable = color.available;
+      
+      if (!isAvailable) {
+        colorBtn.classList.add('locked');
+        colorBtn.disabled = true;
+      } else {
+        colorBtn.disabled = false; // Explicitly enable if available
+      }
+      
+      if (this.selectedColor === color.name) {
+        colorBtn.classList.add('selected');
+      }
+      
+      colorBtn.innerHTML = `
+        <div class="color-preview" style="background-color: #${color.hex.toString(16).padStart(6, '0')}"></div>
+        <span class="color-label">${color.label}</span>
+      `;
+      
+      if (isAvailable) {
+        colorBtn.addEventListener('click', () => {
+          this.selectColor(color.name);
+        });
+      }
+      
+      colorOptions.appendChild(colorBtn);
+    });
+  }
+
+  selectColor(colorName) {
+    const lvl = parseInt(this.currentLevel || 1);
+    
+    // Double-check availability
+    if (!this.isColorAvailable(colorName, lvl)) {
+      console.warn(`Color ${colorName} not available for level ${lvl}`);
+      return;
+    }
+    
+    // Apply color
+    this.applyColor(colorName);
+    
+    // Update selector UI
+    this.updateColorSelector(lvl);
   }
 
   close() {
@@ -258,8 +400,11 @@ export class ProfileModal {
     this.element.querySelector('.wallet-full-address').textContent = profile.wallet_address || profile.displayAddress;
     
     // Level & XP
-    const level = parseInt(profile.level);
-    const xp = parseInt(profile.xp);
+    const level = parseInt(profile.level || 1);
+    const xp = parseInt(profile.xp || 0);
+    
+    // Update currentLevel
+    this.currentLevel = level;
     
     this.element.querySelector('.level-number').textContent = level;
     // this.element.querySelector('.current-xp').textContent = xp; // Removed old elem
@@ -291,12 +436,15 @@ export class ProfileModal {
     }
     
     // NFTs - Load from blockchain (async, don't block)
-    this.loadUserNFTs(address, profile).catch(error => {
-      console.error('Error loading NFTs:', error);
-      // Fallback to profile NFTs if blockchain load fails
-      const nfts = profile.nfts || [];
-      this.displayNFTs(nfts);
-    });
+    const walletAddress = profile.wallet_address || this.currentAddress;
+    if (walletAddress) {
+      this.loadUserNFTs(walletAddress, profile).catch(error => {
+        console.error('Error loading NFTs:', error);
+        // Fallback to profile NFTs if blockchain load fails
+        const nfts = profile.nfts || [];
+        this.displayNFTs(nfts);
+      });
+    }
   }
 
   copyAddress() {
@@ -517,6 +665,14 @@ export class ProfileModal {
     this.character.add(rightThruster);
 
     this.scene.add(this.character);
+    
+    // Apply selected color after character is created
+    if (this.currentLevel) {
+      const selectedColor = this.getSelectedColor(this.currentLevel);
+      this.applyColor(selectedColor);
+      // Update color selector to reflect current selection
+      this.updateColorSelector(this.currentLevel);
+    }
   }
 
   animate() {
@@ -663,10 +819,34 @@ export class ProfileModal {
               ]);
               
               if (metadata) {
+                // Validate and sanitize image URL
+                let imageUrl = '/Somi.png'; // Default fallback
+                if (metadata.image) {
+                  try {
+                    // Check if it's a valid absolute URL
+                    if (metadata.image.startsWith('http://') || metadata.image.startsWith('https://')) {
+                      const url = new URL(metadata.image);
+                      // Only allow http/https URLs
+                      if (url.protocol === 'http:' || url.protocol === 'https:') {
+                        imageUrl = metadata.image;
+                      }
+                    } else if (metadata.image.startsWith('ipfs://')) {
+                      // Handle IPFS URLs (convert to gateway if needed)
+                      imageUrl = metadata.image.replace('ipfs://', 'https://ipfs.io/ipfs/');
+                    } else if (metadata.image.startsWith('/')) {
+                      // Relative URL, use as is
+                      imageUrl = metadata.image;
+                    }
+                  } catch (e) {
+                    // Invalid URL, use fallback
+                    imageUrl = '/Somi.png';
+                  }
+                }
+                
                 return {
                   id: tokenId,
                   name: metadata.name,
-                  image: metadata.image,
+                  image: imageUrl,
                   description: metadata.description,
                   attributes: metadata.attributes
                 };
@@ -718,12 +898,27 @@ export class ProfileModal {
     if (nfts.length > 0) {
       noNfts.style.display = 'none';
       nftGrid.innerHTML = nfts.map(nft => {
-        const imageUrl = nft.image || '/Somi.png';
+        // Validate and sanitize image URL
+        let imageUrl = '/Somi.png'; // Default fallback
+        if (nft.image) {
+          try {
+            // Check if it's a valid URL
+            const url = new URL(nft.image, window.location.origin);
+            // Only allow http/https URLs, reject data URLs and invalid formats
+            if (url.protocol === 'http:' || url.protocol === 'https:') {
+              imageUrl = nft.image;
+            }
+          } catch (e) {
+            // Invalid URL, use fallback
+            imageUrl = '/Somi.png';
+          }
+        }
+        
         const name = nft.name || `NFT #${nft.id || 'Unknown'}`;
         return `
           <div class="nft-item" title="${name}">
             <div class="nft-icon" style="background-image: url('${imageUrl}'); background-size: cover; background-position: center;">
-              ${!nft.image ? '◆' : ''}
+              ${imageUrl === '/Somi.png' ? '◆' : ''}
             </div>
             <div class="nft-name">${name}</div>
           </div>
