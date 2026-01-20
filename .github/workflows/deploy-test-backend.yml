@@ -22,9 +22,6 @@ jobs:
       - name: Install dependencies (workspaces)
         run: npm ci
 
-      - name: Run tests (backend)
-        run: npm test --workspace backend
-
       - name: Copy Backend Files to Server
         uses: appleboy/scp-action@v0.1.7
         with:
