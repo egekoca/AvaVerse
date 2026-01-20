@@ -10,8 +10,12 @@ import jwt from 'jsonwebtoken';
 import { ethers } from 'ethers';
 import { AuthNonce } from '../models/AuthNonce.js';
 import { User } from '../models/User.js';
+import { formatErrorResponse, logError } from '../utils/errorMessages.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is required. Please set it in your .env file.');
+}
 const JWT_ACCESS_EXPIRES_IN = process.env.JWT_ACCESS_EXPIRES_IN || '15m';
 const JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
 const NONCE_EXPIRY_MINUTES = parseInt(process.env.NONCE_EXPIRY_MINUTES || '5', 10);
@@ -63,20 +67,14 @@ Timestamp: ${timestamp}`;
         nonce: authNonce.nonce
       });
     } catch (error) {
-      console.error('Error generating nonce:', error);
+      logError(error, 'AuthController.getNonce');
       
       // Provide helpful error message for RLS issues
       if (error.message?.includes('RLS') || error.message?.includes('SERVICE_ROLE_KEY')) {
-        return res.status(500).json({ 
-          error: 'Configuration error',
-          message: error.message || 'Backend must use SUPABASE_SERVICE_ROLE_KEY. Check your .env file.'
-        });
+        return res.status(500).json(formatErrorResponse('Configuration error', error.message));
       }
       
-      res.status(500).json({ 
-        error: 'Internal server error',
-        message: error.message || 'Failed to generate nonce'
-      });
+      res.status(500).json(formatErrorResponse('Failed to generate nonce', error.message));
     }
   }
 
@@ -114,11 +112,8 @@ Timestamp: ${timestamp}`;
       try {
         recoveredAddress = ethers.verifyMessage(message, signature);
       } catch (verifyError) {
-        console.error('Signature verification error:', verifyError);
-        return res.status(401).json({ 
-          error: 'Invalid signature',
-          message: 'Signature verification failed'
-        });
+        logError(verifyError, 'AuthController.verifySignature (signature verification)');
+        return res.status(401).json(formatErrorResponse('Signature verification failed', verifyError.message, 401));
       }
 
       // Use recovered address as source of truth (prevent address spoofing)
@@ -138,10 +133,7 @@ Timestamp: ${timestamp}`;
       // Validate nonce using RECOVERED address (not body address)
       const authNonce = await AuthNonce.findAndValidate(verifiedAddress, nonce);
       if (!authNonce) {
-        return res.status(401).json({ 
-          error: 'Invalid or expired nonce',
-          message: 'Nonce is invalid, expired, or already used'
-        });
+        return res.status(401).json(formatErrorResponse('Invalid or expired nonce', 'Nonce is invalid, expired, or already used', 401));
       }
 
       // Mark nonce as used
@@ -193,11 +185,8 @@ Timestamp: ${timestamp}`;
         }
       });
     } catch (error) {
-      console.error('Signature verification error:', error);
-      res.status(500).json({ 
-        error: 'Internal server error',
-        message: 'Failed to verify signature'
-      });
+      logError(error, 'AuthController.verifySignature');
+      res.status(500).json(formatErrorResponse('Failed to verify signature', error.message));
     }
   }
 
@@ -280,11 +269,8 @@ Timestamp: ${timestamp}`;
         });
       }
 
-      console.error('Token refresh error:', error);
-      res.status(403).json({ 
-        error: 'Forbidden',
-        message: 'Invalid refresh token'
-      });
+      logError(error, 'AuthController.refreshToken');
+      res.status(403).json(formatErrorResponse('Invalid refresh token', error.message, 403));
     }
   }
 

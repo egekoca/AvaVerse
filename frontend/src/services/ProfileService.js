@@ -75,20 +75,20 @@ class ProfileServiceClass {
           } else {
             // Refresh failed
             await authService.logout();
-            throw new Error('Session expired. Please reconnect your wallet.');
+            throw new Error('Your session has expired. Please reconnect your wallet.');
           }
         } catch (refreshError) {
           // Refresh failed, logout and throw error
           await authService.logout();
-          throw new Error('Session expired. Please reconnect your wallet.');
+          throw new Error('Your session has expired. Please reconnect your wallet.');
         }
       }
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({ 
-          message: response.statusText 
+          message: 'Unable to process your request. Please try again.' 
         }));
-        throw new Error(errorData.message || `API Error: ${response.statusText}`);
+        throw new Error(errorData.message || 'Unable to process your request. Please try again.');
       }
 
       return await response.json();

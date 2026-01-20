@@ -7,6 +7,7 @@
  * All methods are static and handle HTTP requests/responses for quest endpoints.
  */
 import { QuestActivity } from '../models/QuestActivity.js';
+import { formatErrorResponse, logError } from '../utils/errorMessages.js';
 
 export class QuestController {
   /**
@@ -35,8 +36,8 @@ export class QuestController {
       const completed = await QuestActivity.checkQuestStatus(address, 'swap_somi_wsomi');
       res.json({ completed });
     } catch (error) {
-      console.error('Check Swap Quest Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'QuestController.checkSwapQuest');
+      res.status(500).json(formatErrorResponse('Unable to check quest status', error.message));
     }
   }
 
@@ -66,8 +67,8 @@ export class QuestController {
       const completed = await QuestActivity.checkQuestStatus(address, 'domain_purchase');
       res.json({ completed });
     } catch (error) {
-      console.error('Check Domain Quest Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'QuestController.checkDomainQuest');
+      res.status(500).json(formatErrorResponse('Unable to check quest status', error.message));
     }
   }
 
@@ -97,8 +98,8 @@ export class QuestController {
       const completed = await QuestActivity.checkQuestStatus(address, 'nft_mint');
       res.json({ completed });
     } catch (error) {
-      console.error('Check NFT Quest Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'QuestController.checkNFTQuest');
+      res.status(500).json(formatErrorResponse('Unable to check quest status', error.message));
     }
   }
 
@@ -128,8 +129,8 @@ export class QuestController {
       const completed = await QuestActivity.checkQuestStatus(address, 'game_play');
       res.json({ completed });
     } catch (error) {
-      console.error('Check Game Quest Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'QuestController.checkGameQuest');
+      res.status(500).json(formatErrorResponse('Unable to check quest status', error.message));
     }
   }
 
@@ -168,8 +169,8 @@ export class QuestController {
       const activity = await QuestActivity.logActivity(walletAddress, activityType, metadata || {});
       res.json(activity);
     } catch (error) {
-      console.error('Log Activity Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'QuestController.logActivity');
+      res.status(500).json(formatErrorResponse('Unable to log quest activity', error.message));
     }
   }
 }

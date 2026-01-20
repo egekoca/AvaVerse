@@ -112,8 +112,8 @@ class AuthServiceClass {
       });
 
       if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: 'Failed to get nonce' }));
-        throw new Error(error.message || 'Failed to get nonce');
+        const error = await response.json().catch(() => ({ message: 'Unable to start authentication. Please try again.' }));
+        throw new Error(error.message || 'Unable to start authentication. Please try again.');
       }
 
       return await response.json();
@@ -205,8 +205,8 @@ class AuthServiceClass {
       });
 
       if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: 'Authentication failed' }));
-        throw new Error(error.message || 'Authentication failed');
+        const error = await response.json().catch(() => ({ message: 'Unable to sign in. Please check your wallet connection and try again.' }));
+        throw new Error(error.message || 'Unable to sign in. Please check your wallet connection and try again.');
       }
 
       const data = await response.json();

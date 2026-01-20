@@ -1,0 +1,456 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { User } from '../User.js';
+import { supabase } from '../../config/supabase.js';
+
+// Mock Supabase
+vi.mock('../../config/supabase.js', () => ({
+  supabase: {
+    from: vi.fn(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn(),
+        })),
+      })),
+      insert: vi.fn(() => ({
+        select: vi.fn(() => ({
+          single: vi.fn(),
+        })),
+      })),
+      update: vi.fn(() => ({
+        eq: vi.fn(),
+      })),
+      order: vi.fn(() => ({
+        limit: vi.fn(),
+      })),
+    })),
+  },
+}));
+
+describe('User', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('findOrCreate', () => {
+    it('should return existing user when found', async () => {
+      const mockAddress = '0x1234567890123456789012345678901234567890';
+      const mockUserData = {
+        id: '1',
+        wallet_address: mockAddress.toLowerCase(),
+        xp: 100,
+        level: 2,
+        avatar: 'titan-mech',
+        position: { x: 0, y: 0, z: 0 },
+        stats: { swapsCompleted: 0 },
+        visual_config: { lightColor: '#00ffff' },
+        created_at: '2024-01-01T00:00:00.000Z',
+        last_login: '2024-01-01T00:00:00.000Z',
+      };
+
+      const selectMock = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: mockUserData,
+            error: null,
+          }),
+        })),
+      }));
+
+      const updateMock = vi.fn(() => ({
+        eq: vi.fn().mockResolvedValue({ error: null }),
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        select: selectMock,
+        update: updateMock,
+      });
+
+      const user = await User.findOrCreate(mockAddress);
+
+      expect(user).toBeInstanceOf(User);
+      expect(user.wallet_address).toBe(mockAddress.toLowerCase());
+      expect(user.xp).toBe(100);
+      expect(user.level).toBe(2);
+    });
+
+    it('should create new user when not found', async () => {
+      const mockAddress = '0x1234567890123456789012345678901234567890';
+      const mockNewUserData = {
+        id: '2',
+        wallet_address: mockAddress.toLowerCase(),
+        xp: 0,
+        level: 1,
+        avatar: 'titan-mech',
+        position: { x: 0, y: 0, z: 0 },
+        stats: {
+          swapsCompleted: 0,
+          lendingActions: 0,
+          nftsMinted: 0,
+          gamesPlayed: 0,
+        },
+        visual_config: {
+          lightColor: '#00ffff',
+          modelType: 'standard',
+          aura: 'none',
+        },
+        created_at: '2024-01-01T00:00:00.000Z',
+      };
+
+      // First call: find (returns PGRST116 - not found)
+      const findSelectMock = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: null,
+            error: { code: 'PGRST116', message: 'Row not found' },
+          }),
+        })),
+      }));
+
+      // Second call: insert
+      const insertMock = vi.fn(() => ({
+        select: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: mockNewUserData,
+            error: null,
+          }),
+        })),
+      }));
+
+      supabase.from
+        .mockReturnValueOnce({
+          select: findSelectMock,
+        })
+        .mockReturnValueOnce({
+          insert: insertMock,
+        });
+
+      const user = await User.findOrCreate(mockAddress);
+
+      expect(user).toBeInstanceOf(User);
+      expect(user.wallet_address).toBe(mockAddress.toLowerCase());
+      expect(user.xp).toBe(0);
+      expect(user.level).toBe(1);
+    });
+
+    it('should handle network errors gracefully', async () => {
+      const mockAddress = '0x1234567890123456789012345678901234567890';
+
+      const findSelectMock = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: null,
+            error: { code: 'ENOTFOUND', message: 'Network error' },
+          }),
+        })),
+      }));
+
+      const insertMock = vi.fn(() => ({
+        select: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: {
+              id: '3',
+              wallet_address: mockAddress.toLowerCase(),
+              xp: 0,
+              level: 1,
+            },
+            error: null,
+          }),
+        })),
+      }));
+
+      supabase.from
+        .mockReturnValueOnce({
+          select: findSelectMock,
+        })
+        .mockReturnValueOnce({
+          insert: insertMock,
+        });
+
+      const user = await User.findOrCreate(mockAddress);
+
+      expect(user).toBeInstanceOf(User);
+    });
+
+    it('should throw error when creation fails', async () => {
+      const mockAddress = '0x1234567890123456789012345678901234567890';
+
+      const findSelectMock = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: null,
+            error: { code: 'PGRST116' },
+          }),
+        })),
+      }));
+
+      const insertMock = vi.fn(() => ({
+        select: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: null,
+            error: { code: '23505', message: 'Duplicate key' },
+          }),
+        })),
+      }));
+
+      supabase.from
+        .mockReturnValueOnce({
+          select: findSelectMock,
+        })
+        .mockReturnValueOnce({
+          insert: insertMock,
+        });
+
+      await expect(User.findOrCreate(mockAddress)).rejects.toMatchObject({
+        code: '23505',
+      });
+    });
+  });
+
+  describe('findByAddress', () => {
+    it('should return user when found', async () => {
+      const mockAddress = '0x1234567890123456789012345678901234567890';
+      const mockUserData = {
+        id: '1',
+        wallet_address: mockAddress.toLowerCase(),
+        xp: 100,
+        level: 2,
+      };
+
+      const selectMock = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: mockUserData,
+            error: null,
+          }),
+        })),
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        select: selectMock,
+      });
+
+      const user = await User.findByAddress(mockAddress);
+
+      expect(user).toBeInstanceOf(User);
+      expect(user.wallet_address).toBe(mockAddress.toLowerCase());
+    });
+
+    it('should return null when user not found', async () => {
+      const mockAddress = '0x1234567890123456789012345678901234567890';
+
+      const selectMock = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: null,
+            error: { code: 'PGRST116', message: 'Row not found' },
+          }),
+        })),
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        select: selectMock,
+      });
+
+      const user = await User.findByAddress(mockAddress);
+
+      expect(user).toBeNull();
+    });
+
+    it('should return null on network errors', async () => {
+      const mockAddress = '0x1234567890123456789012345678901234567890';
+
+      const selectMock = vi.fn(() => ({
+        eq: vi.fn(() => ({
+          single: vi.fn().mockResolvedValue({
+            data: null,
+            error: { code: 'ENOTFOUND', message: 'Network error' },
+          }),
+        })),
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        select: selectMock,
+      });
+
+      const user = await User.findByAddress(mockAddress);
+
+      expect(user).toBeNull();
+    });
+  });
+
+  describe('getLeaderboard', () => {
+    it('should return leaderboard with default limit', async () => {
+      const mockLeaderboard = [
+        { wallet_address: '0x111', xp: 1000, level: 10 },
+        { wallet_address: '0x222', xp: 500, level: 5 },
+      ];
+
+      const orderMock = vi.fn(() => ({
+        limit: vi.fn().mockResolvedValue({
+          data: mockLeaderboard,
+          error: null,
+        }),
+      }));
+
+      const selectMock = vi.fn(() => ({
+        order: orderMock,
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        select: selectMock,
+      });
+
+      const leaderboard = await User.getLeaderboard();
+
+      expect(leaderboard).toHaveLength(2);
+      expect(leaderboard[0]).toMatchObject({
+        rank: 1,
+        address: '0x1111...1111',
+        level: 10,
+        xp: 1000,
+      });
+    });
+
+    it('should return leaderboard with custom limit', async () => {
+      const mockLeaderboard = [
+        { wallet_address: '0x111', xp: 1000, level: 10 },
+      ];
+
+      const orderMock = vi.fn(() => ({
+        limit: vi.fn().mockResolvedValue({
+          data: mockLeaderboard,
+          error: null,
+        }),
+      }));
+
+      const selectMock = vi.fn(() => ({
+        order: orderMock,
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        select: selectMock,
+      });
+
+      const leaderboard = await User.getLeaderboard(5);
+
+      expect(orderMock().limit).toHaveBeenCalledWith(5);
+      expect(leaderboard).toHaveLength(1);
+    });
+
+    it('should return empty array on error', async () => {
+      const orderMock = vi.fn(() => ({
+        limit: vi.fn().mockResolvedValue({
+          data: null,
+          error: { message: 'Database error' },
+        }),
+      }));
+
+      const selectMock = vi.fn(() => ({
+        order: orderMock,
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        select: selectMock,
+      });
+
+      const leaderboard = await User.getLeaderboard();
+
+      expect(leaderboard).toEqual([]);
+    });
+  });
+
+  describe('addXP', () => {
+    it('should add XP and update level', async () => {
+      const mockUserData = {
+        id: '1',
+        wallet_address: '0x1234567890123456789012345678901234567890',
+        xp: 100,
+        level: 2,
+        visual_config: { lightColor: '#00ffff' },
+      };
+
+      const user = new User(mockUserData);
+      const initialXP = user.xp;
+      const initialLevel = user.level;
+
+      const updateMock = vi.fn(() => ({
+        eq: vi.fn().mockResolvedValue({ error: null }),
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        update: updateMock,
+      });
+
+      await user.addXP(50);
+
+      expect(user.xp).toBe(initialXP + 50);
+      expect(user.level).toBeGreaterThanOrEqual(initialLevel);
+    });
+
+    it('should update visual config for level 5+', async () => {
+      const mockUserData = {
+        id: '1',
+        wallet_address: '0x1234567890123456789012345678901234567890',
+        xp: 0,
+        level: 1,
+        visual_config: { lightColor: '#00ffff' },
+      };
+
+      const user = new User(mockUserData);
+
+      const updateMock = vi.fn(() => ({
+        eq: vi.fn().mockResolvedValue({ error: null }),
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        update: updateMock,
+      });
+
+      // Add enough XP to reach level 5
+      await user.addXP(10000);
+
+      expect(user.level).toBeGreaterThanOrEqual(5);
+      expect(user.visual_config.lightColor).toBe('#ffaa00'); // Neon Orange
+    });
+
+    it('should throw error when update fails', async () => {
+      const mockUserData = {
+        id: '1',
+        wallet_address: '0x1234567890123456789012345678901234567890',
+        xp: 100,
+        level: 2,
+      };
+
+      const user = new User(mockUserData);
+
+      const updateMock = vi.fn(() => ({
+        eq: vi.fn().mockResolvedValue({
+          error: { message: 'Update failed' },
+        }),
+      }));
+
+      supabase.from.mockReturnValueOnce({
+        update: updateMock,
+      });
+
+      await expect(user.addXP(50)).rejects.toMatchObject({
+        message: 'Update failed',
+      });
+    });
+  });
+
+  describe('calculateLevel', () => {
+    it('should calculate level correctly', () => {
+      const user = new User({
+        id: '1',
+        wallet_address: '0x1234567890123456789012345678901234567890',
+        xp: 0,
+        level: 1,
+      });
+
+      expect(user.calculateLevel(0)).toBe(1);
+      expect(user.calculateLevel(100)).toBeGreaterThan(1);
+      expect(user.calculateLevel(1000)).toBeGreaterThan(5);
+    });
+  });
+});

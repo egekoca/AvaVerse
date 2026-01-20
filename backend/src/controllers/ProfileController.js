@@ -13,6 +13,7 @@
  * ```
  */
 import { User } from '../models/User.js';
+import { formatErrorResponse, logError } from '../utils/errorMessages.js';
 
 export class ProfileController {
   /**
@@ -41,13 +42,13 @@ export class ProfileController {
       const user = await User.findByAddress(address);
 
       if (!user) {
-        return res.status(404).json({ error: 'Profile not found' });
+        return res.status(404).json(formatErrorResponse('Profile not found', null, 404));
       }
 
       res.json(user);
     } catch (error) {
-      console.error('Get Profile Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'ProfileController.getProfile');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 
@@ -88,10 +89,7 @@ export class ProfileController {
       
       // Check if it's a network/connection error
       if (error.message && error.message.includes('fetch failed')) {
-        return res.status(503).json({ 
-          error: 'Database connection failed',
-          message: 'Unable to connect to database. Please check your connection and try again.'
-        });
+        return res.status(503).json(formatErrorResponse('Database connection failed', error.message, 503));
       }
       
       // Check if it's a duplicate key error (user already exists)
@@ -103,14 +101,11 @@ export class ProfileController {
             return res.json(existingUser);
           }
         } catch (fetchError) {
-          console.error('Error fetching existing user after duplicate error:', fetchError);
+          logError(fetchError, 'ProfileController.createOrUpdateProfile (fetch existing user)');
         }
       }
       
-      res.status(500).json({ 
-        error: 'Internal server error',
-        message: error.message || 'Failed to create or update profile'
-      });
+      res.status(500).json(formatErrorResponse('Failed to create or update profile', error.message));
     }
   }
 
@@ -157,8 +152,8 @@ export class ProfileController {
         visual_config: user.visual_config // Return visual updates
       });
     } catch (error) {
-      console.error('Add XP Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'ProfileController.addXP');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 
@@ -191,14 +186,14 @@ export class ProfileController {
       let user = await User.findByAddress(address);
 
       if (!user) {
-        return res.status(404).json({ error: 'Profile not found' });
+        return res.status(404).json(formatErrorResponse('Profile not found', null, 404));
       }
 
       const newNFT = await user.addNFT(nft);
       res.json(newNFT);
     } catch (error) {
-      console.error('Add NFT Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'ProfileController.addNFT');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 
@@ -233,14 +228,14 @@ export class ProfileController {
       let user = await User.findByAddress(address);
 
       if (!user) {
-        return res.status(404).json({ error: 'Profile not found' });
+        return res.status(404).json(formatErrorResponse('Profile not found', null, 404));
       }
 
       const stats = await user.updateStat(stat, increment);
       res.json(stats);
     } catch (error) {
-      console.error('Update Stats Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'ProfileController.updateStats');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 
@@ -276,14 +271,14 @@ export class ProfileController {
       let user = await User.findByAddress(address);
 
       if (!user) {
-        return res.status(404).json({ error: 'Profile not found' });
+        return res.status(404).json(formatErrorResponse('Profile not found', null, 404));
       }
 
       const newPos = await user.updatePosition({ x, y: y || 0, z });
       res.json(newPos);
     } catch (error) {
-      console.error('Update Position Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'ProfileController.updatePosition');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 
@@ -308,8 +303,8 @@ export class ProfileController {
       const leaderboard = await User.getLeaderboard(parseInt(limit));
       res.json(leaderboard);
     } catch (error) {
-      console.error('Leaderboard Error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      logError(error, 'ProfileController.getLeaderboard');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 
@@ -367,7 +362,7 @@ export class ProfileController {
         hasPrimary: data.hasPrimary || false
       });
     } catch (error) {
-      console.error('Somnia Domain Lookup Error:', error);
+      logError(error, 'ProfileController.getSomniaDomain');
       // Return empty result on error (don't fail the whole request)
       res.json({
         wallet: address,

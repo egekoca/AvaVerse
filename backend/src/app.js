@@ -8,6 +8,7 @@ import { profileRoutes } from './routes/profile.js';
 import { questRoutes } from './routes/quest.js';
 import { authRoutes } from './routes/auth.js';
 import { globalLimiter, xpLimiter, profileLimiter, gameLimiter } from './middleware/rateLimiter.js';
+import { formatErrorResponse, logError } from './utils/errorMessages.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -67,20 +68,33 @@ app.get('/api/health', (req, res) => {
 
 // Error handler
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({
-    error: 'Internal Server Error',
-    message: err.message
-  });
+  logError(err, 'Global Error Handler');
+  
+  // Don't expose stack traces in production
+  const isDevelopment = process.env.NODE_ENV === 'development';
+  
+  res.status(err.status || 500).json(formatErrorResponse(
+    'Internal Server Error',
+    isDevelopment ? err.message : undefined,
+    err.status || 500
+  ));
 });
 
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({
     error: 'Not Found',
-    message: `Route ${req.path} not found`
+    message: 'The requested resource was not found.'
   });
 });
+
+// Validate required environment variables before starting server
+if (!process.env.JWT_SECRET) {
+  console.error('ERROR: JWT_SECRET environment variable is required.');
+  console.error('Please set JWT_SECRET in your .env file.');
+  console.error('Generate a secure key: openssl rand -base64 32');
+  process.exit(1);
+}
 
 app.listen(PORT, () => {
   console.log(`

@@ -20,10 +20,10 @@ export default defineConfig({
         '**/*.spec.js'
       ],
       thresholds: {
-        lines: 30,
-        functions: 30,
-        branches: 30,
-        statements: 30
+        lines: 60,
+        functions: 60,
+        branches: 60,
+        statements: 60
       }
     },
     include: ['**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
