@@ -31,7 +31,7 @@ jobs:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.SSH_KEY }}
-          source: "package.json,package-lock.json,frontend/dist,frontend/package.json"
+          source: "package.json,package-lock.json,frontend/dist,frontend/package.json,frontend/vite.config.js"
           target: "${{ vars.APPFOLDER }}"
 
       - name: Install and Restart PM2 (frontend)
