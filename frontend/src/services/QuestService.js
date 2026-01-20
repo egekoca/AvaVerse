@@ -102,6 +102,22 @@ class QuestServiceClass {
       return false;
     }
   }
+
+  /**
+   * Get quest summary (daily + one-time) in a single request
+   *
+   * @param {string} walletAddress
+   * @returns {Promise<{wallet:string,daily:{swap_somi_wsomi:boolean,game_play:boolean,resetAtUtc:string},oneTime:{reach_level_5:boolean,nft_mint:boolean,domain_purchase:boolean}}|null>}
+   */
+  async getQuestSummary(walletAddress) {
+    if (!walletAddress) return null;
+    try {
+      return await this.request(`/quest/summary/${walletAddress}`, { method: 'GET' });
+    } catch (error) {
+      console.error('Error getting quest summary:', error);
+      return null;
+    }
+  }
 }
 
 // Singleton instance

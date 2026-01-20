@@ -12,6 +12,10 @@ const router = Router();
 // Log activity (POST /api/quest/activity)
 router.post('/activity', questPostLimiter, QuestController.logActivity);
 
+// Quest summary (daily + one-time)
+// GET /api/quest/summary/:address
+router.get('/summary/:address', questGetLimiter, validateWalletAddress, QuestController.getQuestSummary);
+
 // Quest status check endpoints (with higher rate limit for polling)
 // GET /api/quest/swap-somi-wsomi/:address
 router.get('/swap-somi-wsomi/:address', questGetLimiter, validateWalletAddress, QuestController.checkSwapQuest);

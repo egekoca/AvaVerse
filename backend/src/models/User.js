@@ -151,6 +151,32 @@ export class User {
   }
 
   /**
+   * Get user level by wallet address (strict for server-side logic)
+   * - Returns null if user doesn't exist (PGRST116)
+   * - Throws on other errors (so callers don't silently miscompute)
+   *
+   * @param {string} walletAddress
+   * @returns {Promise<number|null>}
+   */
+  static async getLevelByAddress(walletAddress) {
+    const normalizedAddress = walletAddress.toLowerCase();
+    const { data, error } = await supabase
+      .from('users')
+      .select('level')
+      .eq('wallet_address', normalizedAddress)
+      .single();
+
+    if (error && error.code === 'PGRST116') {
+      return null;
+    }
+    if (error) {
+      throw error;
+    }
+    if (!data) return null;
+    return typeof data.level === 'number' ? data.level : Number(data.level);
+  }
+
+  /**
    * Get Leaderboard
    */
   static async getLeaderboard(limit = 10) {

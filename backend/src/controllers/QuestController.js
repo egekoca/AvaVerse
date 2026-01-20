@@ -7,9 +7,91 @@
  * All methods are static and handle HTTP requests/responses for quest endpoints.
  */
 import { QuestActivity } from '../models/QuestActivity.js';
+import { User } from '../models/User.js';
 import { formatErrorResponse, logError } from '../utils/errorMessages.js';
 
 export class QuestController {
+  /**
+   * Get quest summary (daily + one-time) for a wallet address
+   * GET /api/quest/summary/:address
+   *
+   * Daily quests are checked for today's UTC window.
+   * One-time quests are checked as ever-completed.
+   */
+  static async getQuestSummary(req, res) {
+    const { address } = req.params;
+
+    if (!address) {
+      return res.status(400).json({ error: 'Wallet address required' });
+    }
+
+    try {
+      // Daily (UTC day)
+      const [dailySwap, dailyGame] = await Promise.all([
+        QuestActivity.checkQuestStatus(address, 'swap_somi_wsomi'),
+        QuestActivity.checkQuestStatus(address, 'game_play'),
+      ]);
+
+      // One-time (ever)
+      const [everMint, everDomain] = await Promise.all([
+        QuestActivity.checkQuestEverCompleted(address, 'nft_mint'),
+        QuestActivity.checkQuestEverCompleted(address, 'domain_purchase'),
+      ]);
+
+      // One-time domain ownership (source of truth)
+      // If user already owns/has a primary .somi domain, mark as completed even if activity wasn't logged.
+      let hasPrimaryDomain = false;
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        const apiUrl = `https://api.somnia.domains/api/primary-domain/${address}`;
+        const resp = await fetch(apiUrl, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (resp.ok) {
+          const data = await resp.json();
+          hasPrimaryDomain = !!(data?.hasPrimary && data?.primaryDomain);
+        }
+      } catch (e) {
+        // If this fails, we fall back to activity log only
+      }
+
+      // One-time level gate (from user profile)
+      const levelValue = await User.getLevelByAddress(address);
+      const level = Number.isFinite(levelValue) ? levelValue : 1;
+      const reachedLevel5 = level >= 5;
+
+      // Next reset (UTC midnight)
+      const now = new Date();
+      const nextReset = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() + 1,
+        0, 0, 0, 0
+      ));
+
+      return res.json({
+        wallet: address.toLowerCase(),
+        profile: { level },
+        daily: {
+          swap_somi_wsomi: !!dailySwap,
+          game_play: !!dailyGame,
+          resetAtUtc: nextReset.toISOString(),
+        },
+        oneTime: {
+          reach_level_5: !!reachedLevel5,
+          nft_mint: !!everMint,
+          domain_purchase: !!(everDomain || hasPrimaryDomain),
+        },
+      });
+    } catch (error) {
+      logError(error, 'QuestController.getQuestSummary');
+      return res.status(500).json(formatErrorResponse('Unable to check quest status', error.message));
+    }
+  }
   /**
    * Check swap quest status (SOMI → WSOMI)
    * 

@@ -13,6 +13,7 @@ import { Header } from './components/Header.js';
 import { ProfileModal } from './components/ProfileModal.js';
 import { ProfileService } from './services/ProfileService.js';
 import { LevelUpPopup } from './components/LevelUpPopup.js';
+import { DailyQuestPanel } from './components/DailyQuestPanel.js';
 import { initConsoleSecurity } from './utils/logger.js';
 
 async function main() {
@@ -26,6 +27,7 @@ async function main() {
   const profileModal = new ProfileModal();
   const header = new Header(profileModal);
   const levelUpPopup = new LevelUpPopup();
+  const dailyQuestPanel = new DailyQuestPanel();
 
   // Track previous level for level up detection
   let previousLevel = null;
@@ -77,6 +79,7 @@ async function main() {
   window.game = game;
   window.header = header;
   window.profile = ProfileService;
+  window.dailyQuests = dailyQuestPanel;
 }
 
 // Start when page loads

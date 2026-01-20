@@ -107,4 +107,29 @@ export class QuestActivity {
 
     return data || [];
   }
+
+  /**
+   * Check if a quest was ever completed (one-time quests)
+   *
+   * @param {string} walletAddress - User wallet address
+   * @param {string} activityType - Activity type
+   * @returns {Promise<boolean>} True if at least one activity exists
+   */
+  static async checkQuestEverCompleted(walletAddress, activityType) {
+    const normalizedAddress = walletAddress.toLowerCase();
+
+    const { data, error } = await supabase
+      .from('user_quest_activities')
+      .select('id')
+      .eq('wallet_address', normalizedAddress)
+      .eq('activity_type', activityType)
+      .limit(1);
+
+    if (error) {
+      console.error('Error checking quest ever-completed:', error);
+      throw error;
+    }
+
+    return data && data.length > 0;
+  }
 }
