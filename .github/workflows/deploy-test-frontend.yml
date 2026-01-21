@@ -1,0 +1,53 @@
+name: Deploy test (frontend)
+
+on:
+  workflow_dispatch: # Manual trigger
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies (workspaces)
+        run: npm ci
+
+      - name: Build (frontend)
+        run: npm run build --workspace frontend
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_FAUCET_PRIVATE_KEY: ${{ secrets.VITE_FAUCET_PRIVATE_KEY }}
+          VITE_FAUCET_AMOUNT: ${{ vars.VITE_FAUCET_AMOUNT }}
+          VITE_FAUCET_COOLDOWN: ${{ vars.VITE_FAUCET_COOLDOWN }}
+
+      - name: Copy Frontend Files to Server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          source: "package.json,package-lock.json,frontend/dist,frontend/package.json,frontend/vite.config.js"
+          target: "${{ vars.APPFOLDER }}"
+
+      - name: Install and Restart PM2 (frontend)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            cd ${{ vars.APPFOLDER }}
+            npm ci --workspace frontend
+            pm2 restart ecosystem.config.js || pm2 start ecosystem.config.js
+

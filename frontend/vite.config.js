@@ -16,6 +16,11 @@ export default defineConfig({
     outDir: 'dist',
     assetsDir: 'assets'
   },
+  preview: {
+    port: 3021,
+    host: true,
+    allowedHosts: ['test-app.somiverse.xyz']
+  },
   test: {
     globals: true,
     environment: 'jsdom',
