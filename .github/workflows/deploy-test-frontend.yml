@@ -26,9 +26,12 @@ jobs:
         run: npm run build --workspace frontend
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
+<<<<<<< HEAD
           VITE_FAUCET_PRIVATE_KEY: ${{ secrets.VITE_FAUCET_PRIVATE_KEY }}
           VITE_FAUCET_AMOUNT: ${{ vars.VITE_FAUCET_AMOUNT }}
           VITE_FAUCET_COOLDOWN: ${{ vars.VITE_FAUCET_COOLDOWN }}
+=======
+>>>>>>> main
 
       - name: Copy Frontend Files to Server
         uses: appleboy/scp-action@v0.1.7

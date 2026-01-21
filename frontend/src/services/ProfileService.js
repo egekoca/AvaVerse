@@ -205,6 +205,13 @@ class ProfileServiceClass {
         this.currentProfile.stats = stats;
       }
 
+      // Notify UI (e.g., ProfileModal) that stats changed
+      if (stats) {
+        window.dispatchEvent(new CustomEvent('statsUpdated', {
+          detail: { walletAddress, statKey, increment, stats }
+        }));
+      }
+
       return stats;
     } catch (error) {
       console.error('Error updating stats:', error);

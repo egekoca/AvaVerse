@@ -423,6 +423,147 @@ body {
   letter-spacing: 3px;
 }
 
+/* Character Color Selector */
+.character-color-selector {
+  margin-top: 20px;
+  padding: 15px;
+  border: 1px solid rgba(0, 255, 204, 0.3);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.color-selector-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.85rem;
+  color: #00ffcc;
+  text-align: center;
+  margin-bottom: 12px;
+  letter-spacing: 1px;
+  font-weight: bold;
+}
+
+.color-options {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: center;
+}
+
+.color-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+}
+
+.color-row-legendary {
+  /* Bottom row for legendary color */
+  justify-content: center;
+}
+
+.color-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 15px;
+  border: 2px solid rgba(0, 255, 204, 0.3);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-width: 80px;
+  position: relative; /* For lock-icon positioning */
+}
+
+.color-option:hover:not(.locked):not(.selected) {
+  border-color: rgba(0, 255, 204, 0.6);
+  background: rgba(0, 255, 204, 0.1);
+  transform: translateY(-2px);
+}
+
+.color-option.selected {
+  border-color: #00ffcc;
+  background: rgba(0, 255, 204, 0.2);
+  box-shadow: 0 0 15px rgba(0, 255, 204, 0.4);
+}
+
+.color-option.locked {
+  opacity: 0.4;
+  cursor: not-allowed;
+  position: relative;
+}
+
+.lock-icon {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font-size: 1.2em;
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 0 5px black;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.color-option.locked::after {
+  display: none; /* Use lock-icon instead */
+}
+
+.color-preview {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.color-option.selected .color-preview {
+  border-color: #00ffcc;
+  box-shadow: 0 0 15px currentColor;
+}
+
+.color-label {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.7rem;
+  color: #00ffcc;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.color-option.selected .color-label {
+  color: #00ffcc;
+  text-shadow: 0 0 10px rgba(0, 255, 204, 0.6);
+}
+
+/* Legendary color specific styles */
+.color-option.legendary { 
+  --color-hex-main: #e8f4ff; 
+  --color-hex-shadow: rgba(232, 244, 255, 0.8); 
+  --color-hex-inset: rgba(232, 244, 255, 0.3); 
+}
+.color-option.legendary.selected { 
+  border-color: #e8f4ff; 
+  box-shadow: 0 0 20px rgba(232, 244, 255, 0.8), inset 0 0 15px rgba(232, 244, 255, 0.3);
+  animation: legendary-pulse 2s ease-in-out infinite;
+}
+.color-option.legendary .color-preview {
+  background: linear-gradient(135deg, #e8f4ff 0%, #d0e8ff 50%, #b8e0ff 100%) !important;
+  box-shadow: 0 0 10px rgba(232, 244, 255, 0.6);
+}
+.color-option.legendary.selected .color-label {
+  color: #e8f4ff;
+  text-shadow: 0 0 10px rgba(232, 244, 255, 0.8);
+}
+
+@keyframes legendary-pulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(232, 244, 255, 0.8), inset 0 0 15px rgba(232, 244, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(232, 244, 255, 1), inset 0 0 20px rgba(232, 244, 255, 0.5);
+  }
+}
+
 .profile-right {
   flex: 1;
   display: flex;
@@ -2039,6 +2180,17 @@ button#header-connect.hidden {
   pointer-events: none; /* panel controls will enable */
 }
 
+/* When profile modal is open, keep quests UI in the background */
+body.profile-open .daily-quest {
+  z-index: 50;
+}
+
+body.profile-open .daily-quest__button,
+body.profile-open .daily-quest__panel {
+  pointer-events: none !important;
+  opacity: 0.35;
+}
+
 /* When panel is open, hide the parchment button (user request) */
 .daily-quest.is-open .daily-quest__button {
   opacity: 0;
@@ -2544,11 +2696,33 @@ button#header-connect.hidden {
 
 .levelup-special-text {
   font-family: 'Orbitron', sans-serif;
-  font-size: 1.2rem;
-  color: #ff9900;
-  text-shadow: 0 0 15px rgba(255, 153, 0, 0.8);
+  font-size: 1.1rem;
   font-weight: bold;
   letter-spacing: 1px;
+  line-height: 1.4;
+  text-align: center;
+  padding: 0 10px;
+}
+
+/* Special text color for each level variant */
+.levelup-content.levelup-blue .levelup-special-text {
+  color: #00ffcc;
+  text-shadow: 0 0 15px rgba(0, 255, 204, 0.8);
+}
+
+.levelup-content.levelup-orange .levelup-special-text {
+  color: #ff9900;
+  text-shadow: 0 0 15px rgba(255, 153, 0, 0.8);
+}
+
+.levelup-content.levelup-red .levelup-special-text {
+  color: #ff0022;
+  text-shadow: 0 0 15px rgba(255, 0, 34, 0.8);
+}
+
+.levelup-content.levelup-red .levelup-special-text {
+  color: #ff0044;
+  text-shadow: 0 0 15px rgba(255, 0, 68, 0.8);
 }
 
 .levelup-close {
@@ -2630,6 +2804,60 @@ button#header-connect.hidden {
 .levelup-content.levelup-orange .levelup-close:hover {
   background: linear-gradient(135deg, #ff6600, #ff9900);
   box-shadow: 0 0 25px rgba(255, 153, 0, 0.6);
+}
+
+/* Level 7-9: Neon Pink (same as Lending building: 0xff0088) */
+.levelup-content.levelup-pink {
+  border-color: #ff0088;
+  box-shadow: 0 0 40px rgba(255, 0, 136, 0.5), inset 0 0 20px rgba(255, 0, 136, 0.15);
+}
+
+.levelup-content.levelup-pink .levelup-title {
+  color: #ff0088;
+  text-shadow: 0 0 20px rgba(255, 0, 136, 0.8), 0 0 40px rgba(255, 0, 136, 0.4);
+}
+
+.levelup-content.levelup-pink .levelup-level {
+  color: #ff0088;
+  text-shadow: 0 0 25px rgba(255, 0, 136, 0.9), 0 0 50px rgba(255, 0, 136, 0.5);
+}
+
+.levelup-content.levelup-pink .levelup-close {
+  background: linear-gradient(135deg, #ff0088, #cc0066);
+  border-color: #ff0088;
+  box-shadow: 0 0 15px rgba(255, 0, 136, 0.4);
+}
+
+.levelup-content.levelup-pink .levelup-close:hover {
+  background: linear-gradient(135deg, #cc0066, #ff0088);
+  box-shadow: 0 0 25px rgba(255, 0, 136, 0.6);
+}
+
+/* Level 7+: Neon Red (same as Bridge building: 0xff0022) */
+.levelup-content.levelup-red {
+  border-color: #ff0022;
+  box-shadow: 0 0 40px rgba(255, 0, 34, 0.5), inset 0 0 20px rgba(255, 0, 34, 0.15);
+}
+
+.levelup-content.levelup-red .levelup-title {
+  color: #ff0022;
+  text-shadow: 0 0 20px rgba(255, 0, 34, 0.8), 0 0 40px rgba(255, 0, 34, 0.4);
+}
+
+.levelup-content.levelup-red .levelup-level {
+  color: #ff0022;
+  text-shadow: 0 0 25px rgba(255, 0, 34, 0.9), 0 0 50px rgba(255, 0, 34, 0.5);
+}
+
+.levelup-content.levelup-red .levelup-close {
+  background: linear-gradient(135deg, #ff0022, #cc0011);
+  border-color: #ff0022;
+  box-shadow: 0 0 15px rgba(255, 0, 34, 0.4);
+}
+
+.levelup-content.levelup-red .levelup-close:hover {
+  background: linear-gradient(135deg, #cc0011, #ff0022);
+  box-shadow: 0 0 25px rgba(255, 0, 34, 0.6);
 }
 
 

@@ -1,6 +1,9 @@
 /**
  * LevelUpPopup Component
- * Shows level up notification with special message for level 5
+ * Shows level up notification with special messages for appearance changes:
+ * - Level 3: Neon Orange appearance unlocked
+ * - Level 7: Neon Pink appearance unlocked
+ * - Level 10: Neon Red appearance unlocked
  */
 export class LevelUpPopup {
   constructor() {
@@ -16,9 +19,25 @@ export class LevelUpPopup {
   }
 
   show(newLevel, previousLevel) {
-    const isLevel5 = newLevel === 5;
+    // Determine special level messages and color class
+    const isLevel3 = newLevel === 3;
+    const isLevel7 = newLevel === 7;
+    const isLevel10 = newLevel === 10;
     
-    const colorClass = newLevel >= 5 ? 'levelup-orange' : 'levelup-blue';
+    let colorClass = 'levelup-blue'; // Default
+    if (newLevel >= 7) {
+      colorClass = 'levelup-red'; // Level 7+: Red (0xff0022 - Bridge building color)
+    } else if (newLevel >= 3) {
+      colorClass = 'levelup-orange'; // Level 3-6: Orange
+    }
+
+    // Special message for color change levels
+    let specialMessage = '';
+    if (isLevel3) {
+      specialMessage = '✨ Neon Orange appearance unlocked! Your character now glows with orange neon lights.';
+    } else if (isLevel7) {
+      specialMessage = '✨ Neon Red appearance unlocked! Your character now glows with red neon lights (matching the Bridge building).';
+    }
 
     // Ensure visible before binding events
     this.element.style.display = 'flex';
@@ -28,9 +47,9 @@ export class LevelUpPopup {
       <div class="levelup-content ${colorClass}">
         <div class="levelup-title">LEVEL UP!</div>
         <div class="levelup-level">Level ${newLevel}</div>
-        ${isLevel5 ? `
+        ${specialMessage ? `
           <div class="levelup-special">
-            <div class="levelup-special-text">New appearance unlocked!</div>
+            <div class="levelup-special-text">${specialMessage}</div>
           </div>
         ` : ''}
         <button class="levelup-close">OK</button>

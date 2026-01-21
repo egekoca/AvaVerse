@@ -23,6 +23,10 @@ export class ProfileModal {
     this.characterNeonMat = null; // Store reference for updates
     this.characterVisorMat = null; // Store reference for visor updates
     this.characterThrusterMat = null; // Store reference for thruster updates
+    this.currentLevel = 1; // Track current level
+    this.selectedColor = null; // Selected color (cyan, orange, red, legendary)
+    this.legendaryCrown = null; // Crown for legendary skin
+    this.legendaryAnimationTime = 0; // Animation time for legendary effects
     this.create();
   }
 
@@ -46,6 +50,10 @@ export class ProfileModal {
               <div class="character-hint">DRAG TO ROTATE</div>
             </div>
             <div class="character-name">TITAN MECH</div>
+            <div class="character-color-selector">
+              <div class="color-selector-title">CHARACTER COLOR</div>
+              <div class="color-options"></div>
+            </div>
           </div>
           
           <div class="profile-right">
@@ -146,6 +154,16 @@ export class ProfileModal {
         this.loadProfile(this.currentAddress);
       }
     }); 
+
+    // Listen for stats updates (games played, swaps, lending, etc.)
+    window.addEventListener('statsUpdated', (e) => {
+      const walletAddress = e?.detail?.walletAddress;
+      if (this.isOpen && this.currentAddress && walletAddress) {
+        if (walletAddress.toLowerCase() === this.currentAddress.toLowerCase()) {
+          this.refreshProfile();
+        }
+      }
+    });
   }
 
   async open(walletAddress) {
@@ -153,6 +171,8 @@ export class ProfileModal {
     this.currentSomName = null;
     this.element.classList.add('active');
     this.isOpen = true;
+    // Keep floating UI (e.g., quests button) behind the profile modal
+    document.body.classList.add('profile-open');
 
     // Initialize 3D viewer immediately
     setTimeout(() => this.init3DViewer(), 100);
@@ -198,31 +218,254 @@ export class ProfileModal {
     const profile = await ProfileService.getProfile(this.currentAddress);
     if (profile) {
       this.updateUI(profile);
-      this.updateCharacterVisuals(profile.level);
+      const previousLevel = this.currentLevel || 1;
+      const newLevel = parseInt(profile.level || 1);
+      
+      // Always update level and color selector
+      this.currentLevel = newLevel;
+      this.updateColorSelector(newLevel);
+      
+      // Update character visuals if materials exist
+      this.updateCharacterVisuals(newLevel);
+      
+      // Auto-select new color if level increased
+      if (newLevel > previousLevel) {
+        const newColor = this.getSelectedColor(newLevel);
+        if (newColor !== this.selectedColor) {
+          this.applyColor(newColor);
+          this.updateColorSelector(newLevel);
+        }
+      }
     }
   }
 
   updateCharacterVisuals(level) {
+    const lvl = parseInt(level || 1);
+    this.currentLevel = lvl; // Update currentLevel
+    
+    // Update color selector first (doesn't need characterNeonMat)
+    this.updateColorSelector(lvl);
+    
+    // Apply color to character if materials exist
+    if (this.characterNeonMat) {
+      const selectedColor = this.getSelectedColor(lvl);
+      this.applyColor(selectedColor);
+    }
+  }
+
+  getSelectedColor(level) {
+    // Check localStorage for saved color preference
+    const savedColor = localStorage.getItem(`characterColor_${this.currentAddress}`);
+    if (savedColor && this.isColorAvailable(savedColor, level)) {
+      return savedColor;
+    }
+    
+    // Auto-select based on level
+    if (level >= 7) return 'red';
+    if (level >= 3) return 'orange';
+    return 'cyan';
+  }
+
+  isColorAvailable(color, level) {
+    if (color === 'cyan') return true; // Always available
+    if (color === 'orange') return level >= 3;
+    if (color === 'red') return level >= 7;
+    if (color === 'legendary') return true; // Always available (will be purchasable with SOMI later)
+    return false;
+  }
+
+  applyColor(colorName) {
     if (!this.characterNeonMat) return;
     
-    const lvl = parseInt(level || 1);
-    if (lvl >= 5) {
-      // Level 5+: Neon Orange
-      this.characterNeonMat.color.setHex(0xffaa00);
-      if (this.characterVisorMat) this.characterVisorMat.color.setHex(0xffaa00);
-      if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(0xffaa00);
-    } else {
-      // Default: Neon Cyan
-      this.characterNeonMat.color.setHex(0x00ffcc);
-      if (this.characterVisorMat) this.characterVisorMat.color.setHex(0x00ffff);
-      if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(0x00ffcc);
+    this.selectedColor = colorName;
+    
+    let neonColor, visorColor, thrusterColor;
+    
+    switch (colorName) {
+      case 'legendary':
+        // Legendary white-blue crystal color
+        neonColor = 0xe8f4ff;
+        visorColor = 0xd0e8ff;
+        thrusterColor = 0xe8f4ff;
+        // Show crown
+        if (this.legendaryCrown) {
+          this.legendaryCrown.visible = true;
+        }
+        // Apply legendary effects
+        // Note: MeshBasicMaterial doesn't support emissive, so we use bright colors instead
+        if (this.characterNeonMat) {
+          // Use bright color for elite look (emissive not supported)
+        }
+        if (this.characterVisorMat) {
+          // Use bright color for elite look (emissive not supported)
+        }
+        break;
+      case 'orange':
+        neonColor = 0xffaa00;
+        visorColor = 0xffaa00;
+        thrusterColor = 0xffaa00;
+        // Hide crown
+        if (this.legendaryCrown) {
+          this.legendaryCrown.visible = false;
+        }
+        // Reset materials (no emissive for MeshBasicMaterial)
+        // Materials will be reset by color change
+        break;
+      case 'red':
+        neonColor = 0xff0022;
+        visorColor = 0xff0022;
+        thrusterColor = 0xff0022;
+        // Hide crown
+        if (this.legendaryCrown) {
+          this.legendaryCrown.visible = false;
+        }
+        // Reset materials (no emissive for MeshBasicMaterial)
+        // Materials will be reset by color change
+        break;
+      case 'cyan':
+      default:
+        neonColor = 0x00ffcc;
+        visorColor = 0x00ffff;
+        thrusterColor = 0x00ffcc;
+        // Hide crown
+        if (this.legendaryCrown) {
+          this.legendaryCrown.visible = false;
+        }
+        // Reset materials (no emissive for MeshBasicMaterial)
+        // Materials will be reset by color change
+        break;
     }
+    
+    this.characterNeonMat.color.setHex(neonColor);
+    if (this.characterVisorMat) this.characterVisorMat.color.setHex(visorColor);
+    if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(thrusterColor);
+    
+    // Save to localStorage
+    if (this.currentAddress) {
+      localStorage.setItem(`characterColor_${this.currentAddress}`, colorName);
+    }
+    
+    // Dispatch event to update game character
+    window.dispatchEvent(new CustomEvent('characterColorChanged', {
+      detail: { color: colorName, colorHex: neonColor }
+    }));
+  }
+
+  updateColorSelector(level) {
+    const colorOptions = this.element.querySelector('.color-options');
+    if (!colorOptions) return;
+    
+    // Ensure level is a number - prioritize parameter, then currentLevel, then default to 1
+    let lvl = 1;
+    if (level !== undefined && level !== null) {
+      lvl = parseInt(level);
+    } else if (this.currentLevel) {
+      lvl = parseInt(this.currentLevel);
+    }
+    
+    // Ensure lvl is valid
+    if (isNaN(lvl) || lvl < 1) {
+      lvl = 1;
+    }
+    
+    colorOptions.innerHTML = '';
+    
+    // Level-based colors (top row)
+    const levelColors = [
+      { name: 'cyan', label: 'LVL 1', hex: 0x00ffff, available: true, unlockLevel: 1 },
+      { name: 'orange', label: 'LVL 3', hex: 0xffaa00, available: lvl >= 3, unlockLevel: 3 },
+      { name: 'red', label: 'LVL 7', hex: 0xff0022, available: lvl >= 7, unlockLevel: 7 }
+    ];
+    
+    // Create top row for level-based colors
+    const topRow = document.createElement('div');
+    topRow.className = 'color-row color-row-level';
+    
+    levelColors.forEach(color => {
+      const colorBtn = document.createElement('button');
+      colorBtn.className = `color-option ${color.name}`;
+      colorBtn.dataset.color = color.name;
+      
+      const isAvailable = color.available;
+      
+      if (!isAvailable) {
+        colorBtn.classList.add('locked');
+        colorBtn.disabled = true;
+      } else {
+        colorBtn.disabled = false;
+      }
+      
+      if (this.selectedColor === color.name) {
+        colorBtn.classList.add('selected');
+      }
+      
+      const lockIcon = !isAvailable ? '<span class="lock-icon">🔒</span>' : '';
+      
+      colorBtn.innerHTML = `
+        ${lockIcon}
+        <div class="color-preview" style="background-color: #${color.hex.toString(16).padStart(6, '0')}"></div>
+        <span class="color-label">${color.label}</span>
+      `;
+      
+      if (isAvailable) {
+        colorBtn.addEventListener('click', () => {
+          this.selectColor(color.name);
+        });
+      }
+      
+      topRow.appendChild(colorBtn);
+    });
+    
+    colorOptions.appendChild(topRow);
+    
+    // Legendary color (bottom row, centered)
+    const legendaryColor = { name: 'legendary', label: 'SomiKing', hex: 0xe8f4ff, available: true };
+    const bottomRow = document.createElement('div');
+    bottomRow.className = 'color-row color-row-legendary';
+    
+    const legendaryBtn = document.createElement('button');
+    legendaryBtn.className = `color-option ${legendaryColor.name}`;
+    legendaryBtn.dataset.color = legendaryColor.name;
+    legendaryBtn.disabled = false;
+    
+    if (this.selectedColor === legendaryColor.name) {
+      legendaryBtn.classList.add('selected');
+    }
+    
+    legendaryBtn.innerHTML = `
+      <div class="color-preview" style="background-color: #${legendaryColor.hex.toString(16).padStart(6, '0')}"></div>
+      <span class="color-label">${legendaryColor.label}</span>
+    `;
+    
+    legendaryBtn.addEventListener('click', () => {
+      this.selectColor(legendaryColor.name);
+    });
+    
+    bottomRow.appendChild(legendaryBtn);
+    colorOptions.appendChild(bottomRow);
+  }
+
+  selectColor(colorName) {
+    const lvl = parseInt(this.currentLevel || 1);
+    
+    // Double-check availability
+    if (!this.isColorAvailable(colorName, lvl)) {
+      console.warn(`Color ${colorName} not available for level ${lvl}`);
+      return;
+    }
+    
+    // Apply color
+    this.applyColor(colorName);
+    
+    // Update selector UI
+    this.updateColorSelector(lvl);
   }
 
   close() {
     this.element.classList.remove('active');
     this.isOpen = false;
     this.currentAddress = null;
+    document.body.classList.remove('profile-open');
     this.dispose3DViewer();
   }
 
@@ -231,8 +474,11 @@ export class ProfileModal {
     this.element.querySelector('.wallet-full-address').textContent = profile.wallet_address || profile.displayAddress;
     
     // Level & XP
-    const level = parseInt(profile.level);
-    const xp = parseInt(profile.xp);
+    const level = parseInt(profile.level || 1);
+    const xp = parseInt(profile.xp || 0);
+    
+    // Update currentLevel
+    this.currentLevel = level;
     
     this.element.querySelector('.level-number').textContent = level;
     // this.element.querySelector('.current-xp').textContent = xp; // Removed old elem
@@ -264,12 +510,15 @@ export class ProfileModal {
     }
     
     // NFTs - Load from blockchain (async, don't block)
-    this.loadUserNFTs(address, profile).catch(error => {
-      console.error('Error loading NFTs:', error);
-      // Fallback to profile NFTs if blockchain load fails
-      const nfts = profile.nfts || [];
-      this.displayNFTs(nfts);
-    });
+    const walletAddress = profile.wallet_address || this.currentAddress;
+    if (walletAddress) {
+      this.loadUserNFTs(walletAddress, profile).catch(error => {
+        console.error('Error loading NFTs:', error);
+        // Fallback to profile NFTs if blockchain load fails
+        const nfts = profile.nfts || [];
+        this.displayNFTs(nfts);
+      });
+    }
   }
 
   copyAddress() {
@@ -489,13 +738,124 @@ export class ProfileModal {
     rightThruster.position.set(0.15, 1.05, -0.35);
     this.character.add(rightThruster);
 
+    // Create legendary crown (initially hidden)
+    this.createLegendaryCrown();
+
     this.scene.add(this.character);
+    
+    // Apply selected color after character is created
+    if (this.currentLevel) {
+      const selectedColor = this.getSelectedColor(this.currentLevel);
+      this.applyColor(selectedColor);
+      // Update color selector to reflect current selection
+      this.updateColorSelector(this.currentLevel);
+    }
+  }
+
+  createLegendaryCrown() {
+    // Create crown group
+    const crownGroup = new THREE.Group();
+    crownGroup.position.set(0, 2.75, 0); // Higher above head
+    crownGroup.visible = false; // Hidden by default
+    this.legendaryCrown = crownGroup;
+
+    // Scale factor for larger crown
+    const crownScale = 1.5; // 50% larger
+
+    // Base crown ring - crystal white-blue, larger and brighter
+    const crownBase = new THREE.Mesh(
+      new THREE.TorusGeometry(0.25 * crownScale, 0.03 * crownScale, 16, 32),
+      new THREE.MeshBasicMaterial({ 
+        color: 0xe8f4ff, 
+        transparent: true, 
+        opacity: 1.0 // Fully opaque for brightness
+      })
+    );
+    crownBase.rotation.x = Math.PI / 2;
+    crownGroup.add(crownBase);
+
+    // Crown spikes (5 spikes for royal look) - diamond-like, larger
+    const spikeCount = 5;
+    for (let i = 0; i < spikeCount; i++) {
+      const angle = (i / spikeCount) * Math.PI * 2;
+      const spike = new THREE.Mesh(
+        new THREE.ConeGeometry(0.05 * crownScale, 0.15 * crownScale, 8),
+        new THREE.MeshBasicMaterial({ 
+          color: 0xd0e8ff, 
+          transparent: true, 
+          opacity: 1.0 // Fully opaque for brightness
+        })
+      );
+      spike.position.set(
+        Math.cos(angle) * 0.25 * crownScale,
+        0.08 * crownScale,
+        Math.sin(angle) * 0.25 * crownScale
+      );
+      spike.rotation.z = Math.cos(angle) * 0.2;
+      spike.rotation.x = Math.sin(angle) * 0.2;
+      crownGroup.add(spike);
+    }
+
+    // Center gem (diamond-like) - brightest crystal, larger
+    const centerGem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.08 * crownScale, 0),
+      new THREE.MeshBasicMaterial({ 
+        color: 0xb8e0ff, 
+        transparent: true, 
+        opacity: 1.0, // Fully opaque for brightness
+        side: THREE.DoubleSide
+      })
+    );
+    centerGem.position.y = 0.12 * crownScale;
+    crownGroup.add(centerGem);
+
+    // Remove glow effect - crown itself should be bright and shiny
+    // No crownGlow mesh added
+
+    this.character.add(crownGroup);
   }
 
   animate() {
     if (!this.isOpen || !this.renderer) return;
 
     this.animationId = requestAnimationFrame(() => this.animate());
+    
+    // Update legendary animation
+    if (this.selectedColor === 'legendary' && this.legendaryCrown) {
+      this.legendaryAnimationTime += 0.016; // ~60fps
+      this.legendaryCrown.rotation.y = this.legendaryAnimationTime * 0.3; // Slow rotation
+      const pulse = Math.sin(this.legendaryAnimationTime * 1.5) * 0.03 + 1;
+      this.legendaryCrown.scale.set(pulse, pulse, pulse);
+      
+      // Make crown materials shimmer with brightness variation
+      this.legendaryCrown.traverse((child) => {
+        if (child.isMesh && child.material) {
+          const baseColor = new THREE.Color(0xe8f4ff);
+          // Brightness variation for diamond-like shimmer (more pronounced)
+          const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.5) * 0.15;
+          baseColor.multiplyScalar(brightness);
+          child.material.color.copy(baseColor);
+          // Keep opacity at 1.0 for maximum brightness
+          child.material.opacity = 1.0;
+        }
+      });
+      
+      // Animate materials for shimmer effect
+      if (this.characterNeonMat) {
+        const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2) * 0.05;
+        const baseColor = new THREE.Color(0xe8f4ff);
+        baseColor.multiplyScalar(brightness);
+        this.characterNeonMat.color.copy(baseColor);
+        // Note: MeshBasicMaterial doesn't support emissiveIntensity
+      }
+      if (this.characterVisorMat) {
+        const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.2) * 0.05;
+        const baseColor = new THREE.Color(0xd0e8ff);
+        baseColor.multiplyScalar(brightness);
+        this.characterVisorMat.color.copy(baseColor);
+        // Note: MeshBasicMaterial doesn't support emissiveIntensity
+      }
+    }
     
     // Subtle idle animation
     if (this.character && !this.isDragging) {
@@ -636,10 +996,34 @@ export class ProfileModal {
               ]);
               
               if (metadata) {
+                // Validate and sanitize image URL
+                let imageUrl = '/Somi.png'; // Default fallback
+                if (metadata.image) {
+                  try {
+                    // Check if it's a valid absolute URL
+                    if (metadata.image.startsWith('http://') || metadata.image.startsWith('https://')) {
+                      const url = new URL(metadata.image);
+                      // Only allow http/https URLs
+                      if (url.protocol === 'http:' || url.protocol === 'https:') {
+                        imageUrl = metadata.image;
+                      }
+                    } else if (metadata.image.startsWith('ipfs://')) {
+                      // Handle IPFS URLs (convert to gateway if needed)
+                      imageUrl = metadata.image.replace('ipfs://', 'https://ipfs.io/ipfs/');
+                    } else if (metadata.image.startsWith('/')) {
+                      // Relative URL, use as is
+                      imageUrl = metadata.image;
+                    }
+                  } catch (e) {
+                    // Invalid URL, use fallback
+                    imageUrl = '/Somi.png';
+                  }
+                }
+                
                 return {
                   id: tokenId,
                   name: metadata.name,
-                  image: metadata.image,
+                  image: imageUrl,
                   description: metadata.description,
                   attributes: metadata.attributes
                 };
@@ -691,12 +1075,27 @@ export class ProfileModal {
     if (nfts.length > 0) {
       noNfts.style.display = 'none';
       nftGrid.innerHTML = nfts.map(nft => {
-        const imageUrl = nft.image || '/Somi.png';
+        // Validate and sanitize image URL
+        let imageUrl = '/Somi.png'; // Default fallback
+        if (nft.image) {
+          try {
+            // Check if it's a valid URL
+            const url = new URL(nft.image, window.location.origin);
+            // Only allow http/https URLs, reject data URLs and invalid formats
+            if (url.protocol === 'http:' || url.protocol === 'https:') {
+              imageUrl = nft.image;
+            }
+          } catch (e) {
+            // Invalid URL, use fallback
+            imageUrl = '/Somi.png';
+          }
+        }
+        
         const name = nft.name || `NFT #${nft.id || 'Unknown'}`;
         return `
           <div class="nft-item" title="${name}">
             <div class="nft-icon" style="background-image: url('${imageUrl}'); background-size: cover; background-position: center;">
-              ${!nft.image ? '◆' : ''}
+              ${imageUrl === '/Somi.png' ? '◆' : ''}
             </div>
             <div class="nft-name">${name}</div>
           </div>
