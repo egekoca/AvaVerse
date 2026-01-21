@@ -46,7 +46,3 @@ jobs:
 
             # PM2 Reload / Start (ecosystem file is managed on the server)
             pm2 restart ecosystem.config.js || pm2 start ecosystem.config.js
-<<<<<<< HEAD
-
-=======
->>>>>>> main
