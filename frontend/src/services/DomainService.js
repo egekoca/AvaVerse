@@ -200,6 +200,80 @@ export class DomainService {
   }
 
   /**
+   * Get detailed domain info (owner + expiry + availability)
+   *
+   * @param {string} domainName - Domain name with or without .somi suffix
+   * @returns {Promise<{owner: string, expiry: bigint|null, expiryDate: string|null, isAvailable: boolean}>}
+   */
+  async getDomainDetails(domainName) {
+    if (!this.registryContract) {
+      await this.init();
+    }
+
+    // Remove .somi if present and normalize for first attempt
+    const baseName = domainName.replace(/\.somi$/i, '').trim();
+    if (!baseName || !/^[a-z0-9-]+$/i.test(baseName)) {
+      throw new Error('Invalid domain name');
+    }
+
+    const zeroAddress = '0x0000000000000000000000000000000000000000';
+
+    const tryLookup = async (name) => {
+      const info = await this.registryContract.domains(name);
+      const owner = info?.owner ?? (Array.isArray(info) ? info[0] : null) ?? zeroAddress;
+      const expiry = info?.expiry ?? (Array.isArray(info) ? info[1] : null) ?? null;
+      return { owner, expiry };
+    };
+
+    // Try raw (lowercase) and fallback to with suffix, to handle possible storage format differences
+    const attempts = [baseName.toLowerCase(), `${baseName.toLowerCase()}.somi`];
+    let owner = zeroAddress;
+    let expiry = null;
+    let found = false;
+
+    for (const candidate of attempts) {
+      try {
+        const result = await tryLookup(candidate);
+        owner = result.owner;
+        expiry = result.expiry;
+        // Consider found if owner is non-zero or expiry is non-zero
+        if (owner && String(owner).toLowerCase() !== zeroAddress.toLowerCase()) {
+          found = true;
+          break;
+        }
+        if (expiry && BigInt(expiry) > 0n) {
+          found = true;
+          break;
+        }
+      } catch (err) {
+        console.warn('Domain lookup failed for', candidate, err);
+      }
+    }
+
+    const ownerStr = String(owner || '').toLowerCase();
+    const isAvailable = !found && (ownerStr === '' || ownerStr === zeroAddress.toLowerCase() || ownerStr === '0x0');
+
+    let expiryDate = null;
+    if (expiry !== null && expiry !== undefined) {
+      try {
+        const expiryMs = Number(expiry) * 1000;
+        if (!Number.isNaN(expiryMs) && expiryMs > 0) {
+          expiryDate = new Date(expiryMs).toLocaleDateString('en-GB');
+        }
+      } catch (err) {
+        console.warn('Could not parse expiry', err);
+      }
+    }
+
+    return {
+      owner: owner || zeroAddress,
+      expiry,
+      expiryDate,
+      isAvailable
+    };
+  }
+
+  /**
    * Register a new .somi domain
    * 
    * @param {string} domainName - Domain name without .somi extension (e.g., 'mydomain')

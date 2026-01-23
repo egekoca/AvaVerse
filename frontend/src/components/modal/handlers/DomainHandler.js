@@ -155,17 +155,41 @@ export class DomainHandler {
       return;
     }
 
-    if (!this.modal.walletAddress) {
-      statusEl.className = 'domain-status not-connected';
-      statusEl.textContent = 'Please connect your wallet to check availability';
-      statusEl.style.display = 'block';
-      registerBtn.disabled = true;
-      return;
-    }
+    // Show checking state
+    statusEl.className = 'domain-status checking';
+    statusEl.textContent = 'Checking availability...';
+    statusEl.style.display = 'block';
+    registerBtn.disabled = true;
 
-    // Geçici olarak availability mesajını gizle, butonu aç
-    statusEl.style.display = 'none';
-    registerBtn.disabled = false;
+    try {
+      const info = await domainService.getDomainDetails(cleanName);
+
+      if (info.isAvailable) {
+        statusEl.className = 'domain-status available';
+        statusEl.innerHTML = '<span style="color: var(--theme-color, #00ffaa); font-weight: 600;">✓ Available</span>';
+        registerBtn.disabled = !this.modal.walletAddress;
+      } else {
+        const owner = info.owner || '';
+        const shortOwner = owner.length > 10 ? `${owner.slice(0, 4)}...${owner.slice(-4)}` : owner;
+        const expiryDate = info.expiryDate || 'Unknown';
+
+        statusEl.className = 'domain-status unavailable';
+        statusEl.innerHTML = `
+          <div style="color: #ff0055; font-weight: 600;">✗ Not Available</div>
+          <div style="margin-top: 6px; font-size: 12px; opacity: 0.9;">Owned by ${shortOwner}${expiryDate ? ` · Expires ${expiryDate}` : ''}</div>
+          <div style="font-size: 11px; margin-top: 4px; opacity: 0.65; font-family: monospace;">
+            Owner: ${shortOwner}<br/>
+            Expires: ${expiryDate}
+          </div>
+        `;
+        registerBtn.disabled = true;
+      }
+    } catch (error) {
+      console.error('Error checking domain availability:', error);
+      statusEl.className = 'domain-status not-connected';
+      statusEl.innerHTML = '<span style="color:#ff0055;">⚠ Error checking availability</span>';
+      registerBtn.disabled = true;
+    }
   }
 
   /**
