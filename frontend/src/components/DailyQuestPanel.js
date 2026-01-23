@@ -155,6 +155,20 @@ export class DailyQuestPanel {
     this.stopAutoRefresh();
   }
 
+  hide() {
+    // Hide the quest button (when modal is open)
+    if (this.buttonEl) {
+      this.buttonEl.style.display = 'none';
+    }
+  }
+
+  show() {
+    // Show the quest button (when modal closes)
+    if (this.buttonEl) {
+      this.buttonEl.style.display = '';
+    }
+  }
+
   getWalletAddress() {
     const profile = ProfileService.getCurrentProfile();
     return profile?.wallet_address || null;

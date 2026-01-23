@@ -176,6 +176,11 @@ export class Modal {
     this.overlay.classList.add('active');
     this.isOpen = true;
 
+    // Call onOpen callback if set
+    if (this.onOpen) {
+      this.onOpen();
+    }
+
     // Initialize game house UI if needed
     if (type === 'GAME') {
       setTimeout(() => this.gameHandler.initUI(), 100);
@@ -794,6 +799,10 @@ export class Modal {
 
   setOnClose(callback) {
     this.onClose = callback;
+  }
+
+  setOnOpen(callback) {
+    this.onOpen = callback;
   }
 
   setWalletAddress(address) {

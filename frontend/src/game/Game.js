@@ -123,6 +123,17 @@ export class Game {
       this.inputSystem.enable();
       // Clear guidance marker when modal closes (quest likely completed or cancelled)
       this.clearGuidanceMarker();
+      // Show quest button when modal closes
+      if (window.dailyQuests) {
+        window.dailyQuests.show();
+      }
+    });
+
+    // Hide quest button when modal opens
+    this.modal.setOnOpen(() => {
+      if (window.dailyQuests) {
+        window.dailyQuests.hide();
+      }
     });
 
     // Input Action (Enter Key)
