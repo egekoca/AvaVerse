@@ -69,6 +69,10 @@ export class Game {
     // Performance throttling timestamps
     this.lastWorldUpdate = 0;
     this.lastInteractionUpdate = 0;
+
+    // Quest guidance marker
+    this.guidanceMarker = null;
+    this.guidanceTarget = null; // Target building type
   }
 
   async init() {
@@ -117,6 +121,8 @@ export class Game {
     // Re-enable input when modal closes
     this.modal.setOnClose(() => {
       this.inputSystem.enable();
+      // Clear guidance marker when modal closes (quest likely completed or cancelled)
+      this.clearGuidanceMarker();
     });
 
     // Input Action (Enter Key)
@@ -227,6 +233,12 @@ export class Game {
       }
     });
 
+    // Listen for quest guidance requests
+    window.addEventListener('guideToBuilding', (e) => {
+      const { buildingType } = e.detail;
+      this.guideToBuilding(buildingType);
+    });
+
     return this;
   }
 
@@ -302,6 +314,107 @@ export class Game {
     document.body.style.cursor = isHoveringLink ? 'pointer' : 'default';
   }
 
+  guideToBuilding(buildingType) {
+    // Remove existing marker if present
+    if (this.guidanceMarker) {
+      this.sceneManager.getScene().remove(this.guidanceMarker);
+      this.guidanceMarker = null;
+    }
+
+    // Find target building by type
+    const buildings = this.worldManager.getBuildings();
+    const targetBuilding = buildings.find(b => b.type === buildingType);
+    
+    if (!targetBuilding) {
+      console.warn(`No building found for type: ${buildingType}`);
+      return;
+    }
+
+    this.guidanceTarget = buildingType;
+
+    // Get building color (hex format)
+    const buildingColor = new THREE.Color(targetBuilding.color);
+
+    // Create dashed line path from player to building
+    const playerPos = this.player.getPosition();
+    const points = [];
+    points.push(new THREE.Vector3(playerPos.x, 0.1, playerPos.z)); // Start at player (slightly above ground)
+    points.push(new THREE.Vector3(targetBuilding.x, 0.1, targetBuilding.z)); // End at building
+
+    const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
+    
+    // Professional dashed line material with building color
+    const lineMaterial = new THREE.LineDashedMaterial({
+      color: buildingColor,
+      linewidth: 2,
+      scale: 1,
+      dashSize: 2.0,  // Longer dashes for cleaner look
+      gapSize: 1.2,   // Balanced gaps
+      opacity: 0.85,
+      transparent: true,
+      depthWrite: false, // Prevent z-fighting with ground
+      depthTest: true
+    });
+
+    this.guidanceMarker = new THREE.Line(lineGeometry, lineMaterial);
+    this.guidanceMarker.computeLineDistances(); // Required for dashed lines
+    
+    // Add to scene
+    this.sceneManager.getScene().add(this.guidanceMarker);
+
+    console.log(`Guiding to ${buildingType} at (${targetBuilding.x}, ${targetBuilding.z})`);
+  }
+
+  updateGuidanceMarker() {
+    if (!this.guidanceMarker || !this.guidanceTarget) return;
+
+    // Remove guidance if modal is open (building portal/interaction active)
+    if (this.modal.isOpen) {
+      this.clearGuidanceMarker();
+      return;
+    }
+
+    // Find target building
+    const buildings = this.worldManager.getBuildings();
+    const targetBuilding = buildings.find(b => b.type === this.guidanceTarget);
+    
+    if (!targetBuilding) return;
+
+    // Update line from player to building
+    const playerPos = this.player.getPosition();
+    const points = [];
+    points.push(new THREE.Vector3(playerPos.x, 0.1, playerPos.z));
+    points.push(new THREE.Vector3(targetBuilding.x, 0.1, targetBuilding.z));
+    
+    this.guidanceMarker.geometry.setFromPoints(points);
+    this.guidanceMarker.computeLineDistances(); // Recompute for dashed line
+
+    // Subtle pulsing opacity for professional look
+    const time = Date.now() * 0.001;
+    this.guidanceMarker.material.opacity = 0.7 + Math.sin(time * 2) * 0.15;
+
+    // Check if player reached the building
+    const distance = Math.hypot(
+      playerPos.x - targetBuilding.x,
+      playerPos.z - targetBuilding.z
+    );
+
+    // If within interaction range, clear guidance
+    if (distance < 6) {
+      this.clearGuidanceMarker();
+    }
+  }
+
+  clearGuidanceMarker() {
+    if (this.guidanceMarker) {
+      this.sceneManager.getScene().remove(this.guidanceMarker);
+      this.guidanceMarker.geometry.dispose();
+      this.guidanceMarker.material.dispose();
+      this.guidanceMarker = null;
+      this.guidanceTarget = null;
+    }
+  }
+
 
   createPlayer() {
     this.player = new Player();
@@ -369,6 +482,11 @@ export class Game {
     if (this.player && (this.lastInteractionUpdate === 0 || (now - this.lastInteractionUpdate >= interactionUpdateInterval))) {
       this.interactionSystem.update(this.player.getPosition());
       this.lastInteractionUpdate = now;
+    }
+
+    // Update quest guidance marker (always)
+    if (this.guidanceMarker) {
+      this.updateGuidanceMarker();
     }
 
     // Render (always - must be smooth)

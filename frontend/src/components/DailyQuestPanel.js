@@ -22,15 +22,21 @@ export class DailyQuestPanel {
     this.abortController = null;
 
     this.dailyQuests = [
-      { key: 'swap_somi_wsomi', label: 'Make a swap (SOMI → WSOMI)' },
-      { key: 'game_play', label: 'Play a game' },
+      { key: 'swap_somi_wsomi', label: 'Make a swap (SOMI → WSOMI)', buildingType: 'SWAP' },
+      { key: 'game_play', label: 'Play a game', buildingType: 'GAME' },
     ];
 
     this.oneTimeQuests = [
-      { key: 'reach_level_5', label: 'Reach level 5' },
-      { key: 'nft_mint', label: 'Mint from Mint Lab' },
-      { key: 'domain_purchase', label: 'Buy a domain (.somi)' },
+      { key: 'reach_level_5', label: 'Reach level 5', buildingType: null },
+      { key: 'nft_mint', label: 'Mint from Mint Lab', buildingType: 'MINT' },
+      { key: 'domain_purchase', label: 'Buy a domain (.somi)', buildingType: 'DOMAIN' },
     ];
+
+    // Quest key to building type mapping
+    this.questBuildingMap = {};
+    [...this.dailyQuests, ...this.oneTimeQuests].forEach(q => {
+      if (q.buildingType) this.questBuildingMap[q.key] = q.buildingType;
+    });
 
     this.activeTab = 'daily'; // 'daily' | 'oneTime'
     this.resetTimerId = null;
@@ -195,8 +201,28 @@ export class DailyQuestPanel {
           </span>
         </div>
       `;
+
+      // If incomplete and has a building target, make it clickable
+      if (!completed && q.buildingType) {
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', () => this.guideToQuest(q));
+      }
+
       this.listEl.appendChild(row);
     }
+  }
+
+  guideToQuest(quest) {
+    const buildingType = quest.buildingType;
+    if (!buildingType) return;
+
+    // Emit event for Game to guide player to building
+    window.dispatchEvent(new CustomEvent('guideToBuilding', {
+      detail: { buildingType, questKey: quest.key }
+    }));
+
+    // Close quest panel
+    this.close();
   }
 
   formatResetCountdown(resetAtUtc) {
