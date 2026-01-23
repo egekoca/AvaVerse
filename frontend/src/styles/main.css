@@ -2173,11 +2173,11 @@ button#header-connect.hidden {
   left: 14px;
   top: 86px; /* near header, below top UI */
   transform: none;
-  z-index: 1000;
+  z-index: 99990;
   /* Use absolute positioning inside to prevent layout shift when button hides */
   width: 0;
   height: 0;
-  pointer-events: none; /* panel controls will enable */
+  pointer-events: auto;
 }
 
 /* When profile modal is open, keep quests UI in the background */
@@ -2203,6 +2203,7 @@ body.profile-open .daily-quest__panel {
   position: fixed;
   left: 14px;
   top: 86px;
+  z-index: 99992;
   height: 50px; /* ~10% smaller */
   padding: 0 14px 0 12px; /* ~10% smaller */
   border-radius: 0;
@@ -2261,6 +2262,7 @@ body.profile-open .daily-quest__panel {
   opacity: 0;
   visibility: hidden;
   transition: opacity 160ms ease, visibility 160ms ease;
+  z-index: 99993;
 }
 
 .daily-quest__panel::before {
@@ -2310,6 +2312,18 @@ body.profile-open .daily-quest__panel {
 .daily-quest__panel.is-open {
   opacity: 1;
   visibility: visible;
+}
+
+.daily-quest__backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.0);
+  pointer-events: none;
+  z-index: 99991;
+}
+
+.daily-quest__backdrop.is-open {
+  pointer-events: auto;
 }
 
 .daily-quest__header {

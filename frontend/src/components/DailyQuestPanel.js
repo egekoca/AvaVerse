@@ -11,6 +11,7 @@ export class DailyQuestPanel {
   constructor() {
     this.isOpen = false;
     this.rootEl = null;
+    this.backdropEl = null;
     this.buttonEl = null;
     this.panelEl = null;
     this.listEl = null;
@@ -43,6 +44,10 @@ export class DailyQuestPanel {
   mount() {
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'daily-quest';
+
+    // Backdrop to block clicks to world when panel is open
+    this.backdropEl = document.createElement('div');
+    this.backdropEl.className = 'daily-quest__backdrop';
 
     this.buttonEl = document.createElement('button');
     this.buttonEl.className = 'daily-quest__button';
@@ -83,11 +88,15 @@ export class DailyQuestPanel {
     this.panelEl.appendChild(this.statusEl);
     this.panelEl.appendChild(this.listEl);
 
+    this.rootEl.appendChild(this.backdropEl);
     this.rootEl.appendChild(this.buttonEl);
     this.rootEl.appendChild(this.panelEl);
     document.body.appendChild(this.rootEl);
 
     header.querySelector('.daily-quest__close')?.addEventListener('click', () => this.close());
+
+    // Close when backdrop is clicked
+    this.backdropEl.addEventListener('click', () => this.close());
 
     tabs.addEventListener('click', (e) => {
       const btn = e.target?.closest?.('.daily-quest__tab');
@@ -99,9 +108,15 @@ export class DailyQuestPanel {
   }
 
   bindEvents() {
-    this.buttonEl.addEventListener('click', () => {
+    const toggle = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
       this.isOpen ? this.close() : this.open();
-    });
+    };
+
+    this.buttonEl.addEventListener('pointerdown', toggle);
+    this.buttonEl.addEventListener('click', toggle);
 
     // Close on Escape
     window.addEventListener('keydown', (e) => {
@@ -119,6 +134,7 @@ export class DailyQuestPanel {
     this.rootEl.classList.add('is-open');
     this.panelEl.classList.add('is-open');
     this.panelEl.setAttribute('aria-hidden', 'false');
+    this.backdropEl.classList.add('is-open');
     this.load();
     this.startAutoRefresh();
   }
@@ -128,6 +144,7 @@ export class DailyQuestPanel {
     this.rootEl.classList.remove('is-open');
     this.panelEl.classList.remove('is-open');
     this.panelEl.setAttribute('aria-hidden', 'true');
+    this.backdropEl.classList.remove('is-open');
     this.stopResetTimer();
     this.stopAutoRefresh();
   }

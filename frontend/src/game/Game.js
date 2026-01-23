@@ -233,6 +233,18 @@ export class Game {
   onSceneClick(event) {
     if (this.modal.isOpen) return;
 
+    // Check if click is on quest UI - ignore if so
+    const target = event.target;
+    if (target && (
+      target.closest('.daily-quest') ||
+      target.classList.contains('daily-quest') ||
+      target.closest('.daily-quest__button') ||
+      target.closest('.daily-quest__panel') ||
+      target.closest('.daily-quest__backdrop')
+    )) {
+      return; // Quest UI clicked, don't process billboard clicks
+    }
+
     // Calculate mouse position in normalized device coordinates (-1 to +1)
     this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
     this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
