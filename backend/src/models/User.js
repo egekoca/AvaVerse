@@ -315,4 +315,25 @@ export class User {
     if (error) throw error;
     return this.stats;
   }
+
+  /**
+   * Update Visual Config (costume/appearance)
+   */
+  async updateVisualConfig(newVisualConfig) {
+    // Merge with existing visual_config
+    this.visual_config = {
+      ...this.visual_config,
+      ...newVisualConfig
+    };
+
+    const { data, error } = await supabase
+      .from('users')
+      .update({ visual_config: this.visual_config })
+      .eq('id', this.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return new User(data);
+  }
 }

@@ -229,6 +229,34 @@ class ProfileServiceClass {
   }
 
   /**
+   * Update visual config (costume/appearance)
+   */
+  async updateVisualConfig(walletAddress, visualConfig) {
+    try {
+      const response = await this.request(`/profile/${walletAddress}/visual-config`, {
+        method: 'PUT',
+        body: JSON.stringify({ visual_config: visualConfig })
+      });
+
+      if (response && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
+        this.currentProfile.visual_config = response.visual_config;
+      }
+
+      // Notify UI that visual config changed
+      if (response) {
+        window.dispatchEvent(new CustomEvent('visualConfigUpdated', {
+          detail: { walletAddress, visual_config: response.visual_config }
+        }));
+      }
+
+      return response;
+    } catch (error) {
+      console.error('Error updating visual config:', error);
+      return null;
+    }
+  }
+
+  /**
    * Get current profile
    */
   getCurrentProfile() {

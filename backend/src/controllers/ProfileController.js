@@ -158,6 +158,51 @@ export class ProfileController {
   }
 
   /**
+   * Update visual config (costume/appearance)
+   * 
+   * @param {Object} req - Express request object
+   * @param {Object} req.params - Request parameters
+   * @param {string} req.params.address - Wallet address
+   * @param {Object} req.body - Request body
+   * @param {Object} req.body.visual_config - Visual configuration object
+   * @param {Object} res - Express response object
+   * @returns {Promise<void>}
+   * @description Updates user's visual configuration (costume colors, model type, aura).
+   * Returns updated visual_config. Returns 404 if profile not found,
+   * 400 if address or visual_config is missing, or 500 on server error.
+   * 
+   * @example
+   * PUT /api/profile/0x1234.../visual-config
+   * Body: { visual_config: { lightColor: '#ff0022', modelType: 'legendary', aura: 'fire' } }
+   * Response: { visual_config: {...} }
+   */
+  static async updateVisualConfig(req, res) {
+    const { address } = req.params;
+    const { visual_config } = req.body;
+
+    if (!address || !visual_config) {
+      return res.status(400).json({ error: 'Wallet address and visual_config required' });
+    }
+
+    try {
+      let user = await User.findByAddress(address);
+      
+      if (!user) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+
+      user = await user.updateVisualConfig(visual_config);
+
+      res.json({
+        visual_config: user.visual_config
+      });
+    } catch (error) {
+      logError(error, 'ProfileController.updateVisualConfig');
+      res.status(500).json(formatErrorResponse('Failed to update visual config', error.message));
+    }
+  }
+
+  /**
    * Add NFT to profile
    * 
    * @param {Object} req - Express request object

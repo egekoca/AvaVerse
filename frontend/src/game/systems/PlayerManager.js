@@ -78,9 +78,11 @@ export class PlayerManager {
       // Always start at spawn point (0, 0, 0)
       this.resetPlayerState(profile);
 
-      // Apply visuals
-      if (profile.visual_config) {
-        // TODO: Implement visual updates
+      // Apply saved costume from database
+      if (profile.visual_config && profile.visual_config.lightColor) {
+        const hexColor = profile.visual_config.lightColor.replace('#', '');
+        const colorInt = parseInt(hexColor, 16);
+        this.player.setNeonColor(colorInt);
       }
 
       // Only use somName if it's actually a primary domain (set primary)
@@ -181,6 +183,8 @@ export class PlayerManager {
       if (!profileData) {
         // Reset to default level 0 appearance (blue neon, no name)
         // This ensures character returns to default state when disconnected
+        // IMPORTANT: Disable legendary mode first to remove crown, particles, aura, etc.
+        this.player.setLegendaryMode(false);
         this.player.setNeonColor(0x00ffff); // Default Cyan (level 0)
       }
       

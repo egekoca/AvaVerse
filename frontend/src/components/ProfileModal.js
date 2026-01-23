@@ -218,6 +218,20 @@ export class ProfileModal {
     const profile = await ProfileService.getProfile(this.currentAddress);
     if (profile) {
       this.updateUI(profile);
+      
+      // Load and apply saved costume from database
+      if (profile.visual_config && profile.visual_config.lightColor) {
+        const savedColor = this.getColorNameFromHex(profile.visual_config.lightColor);
+        if (savedColor) {
+          this.selectedColor = savedColor;
+          // Apply color will be called after 3D character is created
+          // If character already exists, apply now
+          if (this.character) {
+            this.applyColor(savedColor);
+          }
+        }
+      }
+      
       const previousLevel = this.currentLevel || 1;
       const newLevel = parseInt(profile.level || 1);
       
@@ -264,6 +278,20 @@ export class ProfileModal {
     if (level >= 7) return 'red';
     if (level >= 3) return 'orange';
     return 'cyan';
+  }
+
+  getColorNameFromHex(hexColor) {
+    // Convert hex string to color name
+    const hex = hexColor.toLowerCase().replace('#', '');
+    const colorMap = {
+      '00ffff': 'cyan',
+      '00ffcc': 'cyan',
+      'ffaa00': 'orange',
+      'ff0022': 'red',
+      'e8f4ff': 'legendary',
+      'd0e8ff': 'legendary'
+    };
+    return colorMap[hex] || 'cyan';
   }
 
   isColorAvailable(color, level) {
@@ -340,9 +368,22 @@ export class ProfileModal {
     if (this.characterVisorMat) this.characterVisorMat.color.setHex(visorColor);
     if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(thrusterColor);
     
-    // Save to localStorage
+    // Save to database (visual_config)
     if (this.currentAddress) {
+      // Build visual_config object
+      const visualConfig = {
+        lightColor: '#' + neonColor.toString(16).padStart(6, '0'),
+        modelType: colorName === 'legendary' ? 'legendary' : 'standard',
+        aura: colorName === 'legendary' ? 'rainbow' : 'none'
+      };
+      
+      // Save to localStorage (fallback/cache)
       localStorage.setItem(`characterColor_${this.currentAddress}`, colorName);
+      
+      // Save to database via ProfileService
+      ProfileService.updateVisualConfig(this.currentAddress, visualConfig).catch(err => {
+        console.error('Failed to save visual config to database:', err);
+      });
     }
     
     // Dispatch event to update game character

@@ -82,4 +82,13 @@ router.post(
   ProfileController.updatePosition
 );
 
+// Update visual config (costume/appearance)
+router.put(
+  '/:address/visual-config', 
+  authenticateToken,
+  verifyWalletAddress,
+  validateWalletAddress, 
+  ProfileController.updateVisualConfig
+);
+
 export { router as profileRoutes };
