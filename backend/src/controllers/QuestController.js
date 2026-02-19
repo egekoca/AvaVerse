@@ -242,7 +242,7 @@ export class QuestController {
     }
 
     // Validate activity type
-    const validTypes = ['swap_somi_wsomi', 'domain_purchase', 'nft_mint', 'game_play'];
+    const validTypes = ['swap_somi_wsomi', 'domain_purchase', 'nft_mint', 'nft_deploy', 'game_play'];
     if (!validTypes.includes(activityType)) {
       return res.status(400).json({ error: `Invalid activity type. Must be one of: ${validTypes.join(', ')}` });
     }

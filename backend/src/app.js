@@ -7,6 +7,7 @@ import { defiRoutes } from './routes/defi.js';
 import { profileRoutes } from './routes/profile.js';
 import { questRoutes } from './routes/quest.js';
 import { authRoutes } from './routes/auth.js';
+import { nftDeployRoutes } from './routes/nft-deploy.js';
 import { globalLimiter, xpLimiter, profileLimiter, gameLimiter } from './middleware/rateLimiter.js';
 import { formatErrorResponse, logError } from './utils/errorMessages.js';
 
@@ -56,6 +57,7 @@ app.use('/api/game', gameLimiter, gameRoutes);
 app.use('/api/defi', defiRoutes);
 app.use('/api/profile', profileLimiter, profileRoutes);
 app.use('/api/quest', questRoutes);
+app.use('/api/nft-deploy', nftDeployRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -701,6 +701,9 @@ export class Modal {
       case 'mint':
         await this.nftHandler.handleMint(button);
         break;
+      case 'deploy-nft':
+        await this.nftHandler.handleDeploy(button);
+        break;
       default:
         console.log('Unknown action:', action);
     }
