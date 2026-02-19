@@ -39,7 +39,7 @@ export class GameController {
       },
       {
         id: 'mint_lab',
-        name: 'MINT LAB',
+        name: 'NFT LAB',
         type: 'MINT',
         position: { x: 50, z: 50 },
         color: '#00ffaa',

@@ -127,12 +127,12 @@ export class WorldManager {
     this.scene.add(bridgeBuilding.getMesh());
     this.buildings.push(bridgeBuilding);
 
-    // MINT LAB
+    // NFT LAB
     const mintBuilding = new Building({
       x: dist,
       z: dist,
       color: CONFIG.colors.neonGreen,
-      title: 'MINT LAB',
+      title: 'NFT LAB',
       subtitle: 'NFT CREATOR',
       type: 'MINT',
       builderFn: buildMintLab,
