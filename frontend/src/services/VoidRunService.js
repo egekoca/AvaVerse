@@ -130,3 +130,17 @@ export async function getAllDeathTiles(preliminaryGameId, playerAddress) {
     }),
   });
 }
+
+/**
+ * Get leaderboard. By default top single-game wins; with byPlayer=true, top wallets by total SOMI won.
+ * period: 'daily' | 'all' (default 'all').
+ * @param {{ byPlayer?: boolean, limit?: number, period?: 'daily' | 'all' }} options
+ */
+export async function getLeaderboard(options = {}) {
+  const params = new URLSearchParams();
+  if (options.byPlayer) params.set('by', 'player');
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.period === 'daily') params.set('period', 'daily');
+  const qs = params.toString();
+  return request(`/leaderboard${qs ? `?${qs}` : ''}`);
+}

@@ -13,11 +13,13 @@ import {
   getAllDeathTiles,
   getPotLimits,
   getSignerInfo,
+  getLeaderboard,
 } from '../controllers/VoidRunController.js';
 
 const router = express.Router();
 
 router.get('/signer-info', getSignerInfo);
+router.get('/leaderboard', getLeaderboard);
 router.post('/create', create);
 router.post('/selectTile', selectTile);
 router.post('/cashout', cashout);

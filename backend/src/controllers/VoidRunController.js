@@ -20,6 +20,7 @@ import {
 import { supabase } from '../config/supabase.js';
 
 const VOIDRUN_TABLE = 'voidrun_games';
+const VOIDRUN_RESULTS_TABLE = 'voidrun_results';
 const USE_SUPABASE = !!process.env.SUPABASE_URL;
 
 const MESSAGE_PREFIX = process.env.VOIDRUN_MESSAGE_PREFIX || 'VoidRun';
@@ -121,6 +122,26 @@ async function saveGameToStore(preliminaryGameId, game) {
     } catch (e) {
       console.warn('[VoidRun] Supabase saveGame failed:', e.message);
     }
+  }
+}
+
+/**
+ * Insert a row into voidrun_results for leaderboard (called when game ends: cashout or lose).
+ */
+async function saveResultToStore(payload) {
+  if (!USE_SUPABASE || !supabase) return;
+  try {
+    await supabase.from(VOIDRUN_RESULTS_TABLE).insert({
+      player_address: payload.playerAddress,
+      payout_amount: payload.payoutAmount,
+      bet_amount: payload.betAmount ?? '0',
+      multiplier: payload.multiplier,
+      on_chain_game_id: payload.onChainGameId,
+      preliminary_game_id: payload.preliminaryGameId,
+      status: payload.status,
+    });
+  } catch (e) {
+    console.warn('[VoidRun] Supabase saveResult failed:', e.message);
   }
 }
 
@@ -520,6 +541,16 @@ export async function cashout(req, res) {
     game.isGameOver = true;
     await saveGameToStore(preliminaryGameId, game);
 
+    await saveResultToStore({
+      playerAddress: game.playerAddress,
+      payoutAmount: calculatedPayoutAmount.toString(),
+      betAmount: '0',
+      multiplier: calculatedMultiplier,
+      onChainGameId: String(onChainGameId),
+      preliminaryGameId,
+      status: 'won',
+    });
+
     res.json({
       serverSignature,
       deadline,
@@ -569,6 +600,25 @@ export async function lose(req, res) {
         deadline
       );
     }
+
+    let lostMultiplier = 0;
+    if (game.currentRow > 0) {
+      try {
+        const gameConfigParsed = JSON.parse(game.gameConfig);
+        if (gameConfigParsed.rows && gameConfigParsed.rows[game.currentRow - 1]) {
+          lostMultiplier = gameConfigParsed.rows[game.currentRow - 1].multiplier;
+        }
+      } catch (_) {}
+    }
+    await saveResultToStore({
+      playerAddress: game.playerAddress,
+      payoutAmount: '0',
+      betAmount: String(game.betAmount ?? '0'),
+      multiplier: lostMultiplier,
+      onChainGameId: String(onChainGameId),
+      preliminaryGameId,
+      status: 'lost',
+    });
 
     res.json({
       serverSignature,
@@ -679,6 +729,100 @@ export async function getAllDeathTiles(req, res) {
     res.json({ deathTiles: deathTilesMap });
   } catch (error) {
     console.error('VoidRun getAllDeathTiles error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Leaderboard: top wins by payout amount, or by net profit per player (?by=player).
+ * Net profit = total payout (won) - total bet lost (lost). Only players with net > 0 are listed.
+ * period=daily: only results from current UTC day; period=all or omit: all time.
+ */
+export async function getLeaderboard(req, res) {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 50, 100);
+    const byPlayer = req.query.by === 'player';
+    const period = req.query.period === 'daily' ? 'daily' : 'all';
+    if (!USE_SUPABASE || !supabase) {
+      return res.json({ entries: [], total: 0 });
+    }
+
+    if (byPlayer) {
+      let query = supabase
+        .from(VOIDRUN_RESULTS_TABLE)
+        .select('player_address, status, payout_amount, bet_amount')
+        .order('created_at', { ascending: false })
+        .limit(5000);
+      if (period === 'daily') {
+        const now = new Date();
+        const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        query = query.gte('created_at', startOfDay.toISOString());
+      }
+      const { data: rows, error } = await query;
+      if (error) {
+        console.warn('[VoidRun] Leaderboard query failed:', error.message);
+        return res.json({ entries: [], total: 0, period });
+      }
+      const byAddress = {};
+      for (const row of rows || []) {
+        const addr = (row.player_address || '').toLowerCase();
+        if (!addr) continue;
+        if (!byAddress[addr]) byAddress[addr] = { playerAddress: addr, totalWon: BigInt(0), totalLost: BigInt(0), gamesWon: 0 };
+        if (row.status === 'won') {
+          byAddress[addr].totalWon += BigInt(row.payout_amount || '0');
+          byAddress[addr].gamesWon += 1;
+        } else {
+          byAddress[addr].totalLost += BigInt(row.bet_amount || '0');
+        }
+      }
+      const withNet = Object.values(byAddress)
+        .map((r) => ({ ...r, netWei: r.totalWon - r.totalLost }))
+        .filter((r) => r.netWei > 0n);
+      const sorted = withNet.sort((a, b) => (a.netWei > b.netWei ? -1 : a.netWei < b.netWei ? 1 : 0));
+      const entries = sorted.slice(0, limit).map((row, i) => ({
+        rank: i + 1,
+        playerAddress: row.playerAddress,
+        totalPayoutAmount: row.netWei.toString(),
+        totalPayoutAmountEth: ethers.formatEther(row.netWei),
+        gamesWon: row.gamesWon,
+      }));
+      return res.json({ entries, total: entries.length, period });
+    }
+
+    let query = supabase
+      .from(VOIDRUN_RESULTS_TABLE)
+      .select('player_address, payout_amount, multiplier, on_chain_game_id, preliminary_game_id, created_at')
+      .eq('status', 'won')
+      .order('created_at', { ascending: false })
+      .limit(500);
+    if (period === 'daily') {
+      const now = new Date();
+      const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      query = query.gte('created_at', startOfDay.toISOString());
+    }
+    const { data: rows, error } = await query;
+    if (error) {
+      console.warn('[VoidRun] Leaderboard query failed:', error.message);
+      return res.json({ entries: [], total: 0, period });
+    }
+
+    const sorted = (rows || []).sort((a, b) => {
+      const pa = BigInt(a.payout_amount || '0');
+      const pb = BigInt(b.payout_amount || '0');
+      return pa > pb ? -1 : pa < pb ? 1 : 0;
+    });
+    const entries = sorted.slice(0, limit).map((row, i) => ({
+      rank: i + 1,
+      playerAddress: row.player_address,
+      payoutAmount: row.payout_amount,
+      payoutAmountEth: ethers.formatEther(row.payout_amount || '0'),
+      multiplier: Number(row.multiplier),
+      onChainGameId: row.on_chain_game_id,
+      createdAt: row.created_at,
+    }));
+    res.json({ entries, total: entries.length, period });
+  } catch (error) {
+    console.error('VoidRun getLeaderboard error:', error);
     res.status(500).json({ error: error.message });
   }
 }

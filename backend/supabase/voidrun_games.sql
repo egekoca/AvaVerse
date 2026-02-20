@@ -20,6 +20,4 @@ CREATE TABLE IF NOT EXISTS voidrun_games (
 CREATE INDEX IF NOT EXISTS idx_voidrun_games_player_created
   ON voidrun_games (player_address, created_at DESC);
 
--- Optional: allow backend service role full access (RLS can be enabled later)
--- ALTER TABLE voidrun_games ENABLE ROW LEVEL SECURITY;
--- CREATE POLICY "Service role full access" ON voidrun_games FOR ALL USING (true);
+-- RLS: enable via voidrun_rls_enable.sql (backend uses service_role and bypasses RLS).
