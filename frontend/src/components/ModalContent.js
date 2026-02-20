@@ -680,10 +680,11 @@ export function generateGameHouseContent(walletAddress = null) {
         grid-template-columns: repeat(2, 1fr);
         gap: 15px;
       }
-      @media (min-width: 600px) {
-        .game-selection { grid-template-columns: repeat(3, 1fr); }
-      }
       .game-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 220px;
         background: rgba(0, 0, 0, 0.4);
         border: 2px solid rgba(255, 170, 0, 0.5);
         border-radius: 12px;
@@ -713,9 +714,13 @@ export function generateGameHouseContent(walletAddress = null) {
         margin-bottom: 8px;
       }
       .game-description {
+        flex: 1;
         font-size: 12px;
         color: rgba(255, 255, 255, 0.7);
         margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
       .game-play-btn {
         background: rgba(255, 170, 0, 0.2);
@@ -748,14 +753,6 @@ export function generateGameHouseContent(walletAddress = null) {
         ⚡ WELCOME TO THE GAME HOUSE ⚡
       </div>
       <div class="game-selection">
-        <div class="game-card" data-game="coinflip">
-          <div class="game-icon">🪙</div>
-          <div class="game-title">COIN FLIP</div>
-          <div class="game-description">Heads or Tails?<br/>50/50 chance to win</div>
-          <button class="game-play-btn" data-action="play-coinflip" ${!isConnected ? 'disabled class="disabled"' : ''}>
-            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
-          </button>
-        </div>
         <div class="game-card" data-game="dice">
           <div class="game-icon">🎲</div>
           <div class="game-title">DICE ROLL</div>

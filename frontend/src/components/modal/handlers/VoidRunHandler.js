@@ -78,7 +78,7 @@ export class VoidRunHandler {
           <label style="color: rgba(255,255,255,0.8); font-size: 12px;">Bet (SOMI)</label>
           <div class="voidrun-bet-row" style="margin-top: 6px;">
             <input type="text" id="voidrun-bet-amount" value="0.001" placeholder="0.001" />
-            ${['0.0001', '0.001', '0.01', '0.1'].map(amt => `<button type="button" class="voidrun-bet-btn" data-bet="${amt}">${amt}</button>`).join('')}
+            ${['0.001', '0.01', '0.1'].map(amt => `<button type="button" class="voidrun-bet-btn" data-bet="${amt}">${amt}</button>`).join('')}
           </div>
         </div>
         <div class="voidrun-actions">
@@ -275,6 +275,7 @@ export class VoidRunHandler {
         .voidrun-result h3 { color: #00ff64; margin-bottom: 12px; }
         .voidrun-result.lost h3 { color: #ff6b6b; }
         .voidrun-result button { margin-top: 12px; padding: 10px 20px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .voidrun-result-note { font-size: 11px; color: rgba(255,255,255,0.65); margin-top: 8px; max-width: 280px; margin-left: auto; margin-right: auto; }
         .voidrun-msg { color: #ff6b6b; font-size: 12px; margin-top: 8px; }
       </style>
       <div class="voidrun-board">
@@ -283,13 +284,15 @@ export class VoidRunHandler {
           <div class="voidrun-result">
             <h3>VoidRun Victory!</h3>
             <p>You cashed out at <strong>${cashOutMultiplier.toFixed(2)}x</strong></p>
+            <p class="voidrun-result-note">Winnings have been sent to your wallet.</p>
             <button type="button" data-action="voidrun-new">New VoidRun</button>
           </div>
         ` : isGameOverLost ? `
           <div class="voidrun-result lost">
             <h3>Void Collapse</h3>
             <p>You hit the void tile.</p>
-            <button type="button" data-action="voidrun-new-after-lose">New VoidRun</button>
+            <p class="voidrun-result-note">Click below to finalize this game (no extra bet), then enter a new bet to play again.</p>
+            <button type="button" data-action="voidrun-new-after-lose" id="voidrun-new-after-lose-btn">New VoidRun</button>
           </div>
         ` : `
           <div class="voidrun-board-info">
@@ -310,9 +313,11 @@ export class VoidRunHandler {
       this.showBetPanel();
     });
 
-    const newAfterLoseBtn = this.modal.bodyEl.querySelector('[data-action="voidrun-new-after-lose"]');
+    const newAfterLoseBtn = this.modal.bodyEl.querySelector('#voidrun-new-after-lose-btn');
     if (newAfterLoseBtn) {
       newAfterLoseBtn.addEventListener('click', async () => {
+        newAfterLoseBtn.disabled = true;
+        newAfterLoseBtn.textContent = 'Finalizing…';
         try {
           const loseData = await VoidRunService.lose(
             gameData.onChainGameId,
@@ -332,6 +337,9 @@ export class VoidRunHandler {
           );
         } catch (e) {
           console.error('markGameAsLost error:', e);
+          newAfterLoseBtn.disabled = false;
+          newAfterLoseBtn.textContent = 'New VoidRun';
+          return;
         }
         this.isGameOverLost = false;
         this.revealedRows = new Map();
