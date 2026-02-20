@@ -33,13 +33,25 @@ export async function getPotLimits() {
 }
 
 /**
- * Generate new row configurations (shuffle)
+ * Generate new row configurations (shuffle) - for use before creating a game
  * @param {number} numRows - Number of rows (default 25)
  */
 export async function shuffle(numRows = 25) {
   return request('/shuffle', {
     method: 'POST',
     body: JSON.stringify({ numRows }),
+  });
+}
+
+/**
+ * Reshuffle path for current game (same bet, same on-chain game). Only allowed at row 0 before first tile selection.
+ * @param {string} preliminaryGameId
+ * @param {string} playerAddress
+ */
+export async function reshuffle(preliminaryGameId, playerAddress) {
+  return request('/reshuffle', {
+    method: 'POST',
+    body: JSON.stringify({ preliminaryGameId, playerAddress }),
   });
 }
 

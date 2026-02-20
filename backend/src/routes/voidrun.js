@@ -9,6 +9,7 @@ import {
   cashout,
   lose,
   shuffle,
+  reshuffle,
   getAllDeathTiles,
   getPotLimits,
   getSignerInfo,
@@ -22,6 +23,7 @@ router.post('/selectTile', selectTile);
 router.post('/cashout', cashout);
 router.post('/lose', lose);
 router.post('/shuffle', shuffle);
+router.post('/reshuffle', reshuffle);
 router.post('/getAllDeathTiles', getAllDeathTiles);
 router.get('/pot/limits', getPotLimits);
 

@@ -375,28 +375,18 @@ export class VoidRunHandler {
         boardShuffleBtn.disabled = true;
         boardShuffleBtn.textContent = '…';
         try {
-          const loseData = await VoidRunService.lose(
-            gameData.onChainGameId,
-            JSON.stringify({ currentRow: gameState.currentRow, selectedTiles: gameState.selectedTiles }),
-            gameData.preliminaryGameId,
-            walletAddress
-          );
-          const provider = new ethers.BrowserProvider(window.ethereum);
-          const signer = await provider.getSigner();
-          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
-          await contract.markGameAsLost(
-            BigInt(gameData.onChainGameId),
-            JSON.stringify({ currentRow: gameState.currentRow, selectedTiles: gameState.selectedTiles }),
-            loseData.gameSeed,
-            BigInt(loseData.deadline),
-            loseData.serverSignature
-          );
-          const shuffleRes = await VoidRunService.shuffle(25);
-          this.rowConfigs = JSON.parse(shuffleRes.gameConfig).rows;
-          this.lastBetAmount = gameData.betAmount || '0.001';
-          this.showBetPanel();
+          const res = await VoidRunService.reshuffle(gameData.preliminaryGameId, walletAddress);
+          this.voidrunGameData = { ...gameData, gameConfig: res.gameConfig };
+          this.voidrunGameState = { currentRow: 0, selectedTiles: [] };
+          this.revealedRows = new Map();
+          this.showBoard(this.voidrunGameData, this.voidrunGameState);
         } catch (e) {
           console.error('Shuffle path error:', e);
+          const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
+          if (msgEl) {
+            msgEl.textContent = e?.body?.error || e?.message || 'Shuffle failed';
+            msgEl.style.display = 'block';
+          }
           boardShuffleBtn.disabled = false;
           boardShuffleBtn.textContent = 'Shuffle path';
         }

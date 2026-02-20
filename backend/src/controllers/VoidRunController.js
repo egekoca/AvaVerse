@@ -597,6 +597,60 @@ export function shuffle(req, res) {
 }
 
 /**
+ * Reshuffle path for an existing game (same bet, same on-chain game).
+ * Only allowed at row 0 before any tile is selected. Updates backend store with new row config and death tiles (same seed).
+ */
+export async function reshuffle(req, res) {
+  try {
+    const { preliminaryGameId, playerAddress } = req.body;
+    if (!preliminaryGameId || !playerAddress) {
+      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, playerAddress)' });
+    }
+
+    const game = await getGameFromStore(preliminaryGameId);
+    if (!game) return res.status(404).json({ error: 'Game not found' });
+
+    const authCheck = validatePlayerAddress(game, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    if (game.currentRow !== 0) {
+      return res.status(400).json({ error: 'Reshuffle only allowed before first tile selection' });
+    }
+    const selectedCount = Array.isArray(game.selectedTiles) ? game.selectedTiles.length : 0;
+    if (selectedCount > 0) {
+      return res.status(400).json({ error: 'Reshuffle only allowed before first tile selection' });
+    }
+    if (game.isGameOver) {
+      return res.status(400).json({ error: 'Game is already over' });
+    }
+
+    const numRows = Array.isArray(game.rowConfigs) ? game.rowConfigs.length : 25;
+    const finalRowConfigs = generateRandomRowConfigs(numRows);
+    const deathTiles = generateAllDeathTiles(game.seed, finalRowConfigs);
+    const baseGameConfig = createGameConfig(finalRowConfigs);
+    const gameConfig = {
+      rows: baseGameConfig.rows.map(row => ({
+        tiles: row.tiles,
+        multiplier: row.multiplier,
+      })),
+    };
+
+    game.gameConfig = JSON.stringify(gameConfig);
+    game.rowConfigs = finalRowConfigs;
+    game.deathTiles = deathTiles;
+    await saveGameToStore(preliminaryGameId, game);
+
+    res.json({
+      gameConfig: JSON.stringify(gameConfig),
+      rowConfigs: finalRowConfigs,
+    });
+  } catch (error) {
+    console.error('VoidRun reshuffle error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
  * Returns death tile positions ONLY when the game is already over (lost).
  * Never called at create time; frontend may call this after player hits a death tile to reveal the board.
  */
