@@ -1,0 +1,852 @@
+/**
+ * VoidRun Controller
+ * Game creation, tile selection, cash out, and mark as lost for VoidRun (DeathFun) game.
+ * Persists games to Supabase (voidrun_games) when configured, so state survives restarts.
+ */
+import { ethers } from 'ethers';
+import crypto from 'crypto';
+import {
+  generateGameSeed,
+  generateRandomRowConfigs,
+  createGameConfig,
+  createCommitmentHash,
+  generateAllDeathTiles,
+} from '../utils/voidrun/gameLogic.js';
+import {
+  createGameCreationSignature,
+  createCashOutSignature,
+  createMarkGameAsLostSignature,
+} from '../utils/voidrun/signature.js';
+import { supabase } from '../config/supabase.js';
+
+const VOIDRUN_TABLE = 'voidrun_games';
+const VOIDRUN_RESULTS_TABLE = 'voidrun_results';
+const USE_SUPABASE = !!process.env.SUPABASE_URL;
+
+const MESSAGE_PREFIX = process.env.VOIDRUN_MESSAGE_PREFIX || 'VoidRun';
+const SIGNATURE_DEADLINE_MINUTES = 10;
+// Somnia Mainnet deployment
+const CONTRACT_ADDRESS = process.env.VOIDRUN_CONTRACT_ADDRESS || '0x366Acf19E631b409D830aa6793e3e9f596762f4E';
+const MAX_BET_PERCENTAGE = 1;
+const MAX_PAYOUT_PERCENTAGE = 5;
+
+let signer;
+let provider;
+
+const SOMNIA_MAINNET_RPC = 'https://api.infra.mainnet.somnia.network';
+if (process.env.VOIDRUN_ADMIN_PRIVATE_KEY) {
+  const rpcUrl = process.env.VOIDRUN_RPC_URL || process.env.RPC_URL || SOMNIA_MAINNET_RPC;
+  provider = new ethers.JsonRpcProvider(rpcUrl);
+  signer = new ethers.Wallet(process.env.VOIDRUN_ADMIN_PRIVATE_KEY, provider);
+  console.log('[VoidRun] Signer address (must be contract admin):', signer.address);
+} else {
+  const rpcUrl = process.env.VOIDRUN_RPC_URL || process.env.RPC_URL || SOMNIA_MAINNET_RPC;
+  provider = new ethers.JsonRpcProvider(rpcUrl);
+  console.warn('[VoidRun] VOIDRUN_ADMIN_PRIVATE_KEY not set. Signatures will fail.');
+}
+
+const games = new Map();
+
+function gameToRow(game) {
+  return {
+    preliminary_game_id: game.preliminaryGameId,
+    player_address: game.playerAddress,
+    bet_amount: game.betAmount,
+    game_config: game.gameConfig,
+    seed: game.seed,
+    death_tiles: game.deathTiles,
+    row_configs: game.rowConfigs,
+    current_row: game.currentRow,
+    selected_tiles: game.selectedTiles,
+    is_game_over: !!game.isGameOver,
+    algo_version: game.algoVersion || 'v1',
+  };
+}
+
+function rowToGame(row) {
+  const deathTilesRaw = Array.isArray(row.death_tiles) ? row.death_tiles : [];
+  const deathTiles = deathTilesRaw.map((d, i) => ({
+    row: Number(d?.row) ?? i,
+    position: Number(d?.position) ?? 0,
+    totalTiles: Number(d?.totalTiles) ?? 0,
+  }));
+  const rowConfigsRaw = Array.isArray(row.row_configs) ? row.row_configs : [];
+  const rowConfigs = rowConfigsRaw.map((r) => ({
+    tiles: Number(r?.tiles) || (typeof r === 'number' ? r : 2),
+  }));
+  const selectedTilesRaw = Array.isArray(row.selected_tiles) ? row.selected_tiles : [];
+  const selectedTiles = selectedTilesRaw.map((s) =>
+    typeof s === 'object' && s !== null && 'row' in s && 'tile' in s
+      ? { row: Number(s.row), tile: Number(s.tile) }
+      : { row: 0, tile: 0 }
+  ).filter((s) => s.row >= 0 && s.tile >= 0);
+  return {
+    preliminaryGameId: row.preliminary_game_id,
+    playerAddress: row.player_address,
+    betAmount: row.bet_amount,
+    gameConfig: row.game_config,
+    seed: row.seed,
+    deathTiles,
+    rowConfigs,
+    currentRow: Number(row.current_row) || 0,
+    selectedTiles,
+    isGameOver: !!row.is_game_over,
+    algoVersion: row.algo_version || 'v1',
+  };
+}
+
+async function getGameFromStore(preliminaryGameId) {
+  let game = games.get(preliminaryGameId);
+  if (game) return game;
+  if (USE_SUPABASE && supabase) {
+    try {
+      const { data, error } = await supabase.from(VOIDRUN_TABLE).select('*').eq('preliminary_game_id', preliminaryGameId).single();
+      if (!error && data) {
+        game = rowToGame(data);
+        games.set(preliminaryGameId, game);
+        return game;
+      }
+    } catch (e) {
+      console.warn('[VoidRun] Supabase getGame failed:', e.message);
+    }
+  }
+  return null;
+}
+
+async function saveGameToStore(preliminaryGameId, game) {
+  games.set(preliminaryGameId, game);
+  if (USE_SUPABASE && supabase) {
+    try {
+      const row = gameToRow(game);
+      await supabase.from(VOIDRUN_TABLE).upsert(row, { onConflict: 'preliminary_game_id' });
+    } catch (e) {
+      console.warn('[VoidRun] Supabase saveGame failed:', e.message);
+    }
+  }
+}
+
+/**
+ * Insert a row into voidrun_results for leaderboard (called when game ends: cashout or lose).
+ */
+async function saveResultToStore(payload) {
+  if (!USE_SUPABASE || !supabase) return;
+  try {
+    await supabase.from(VOIDRUN_RESULTS_TABLE).insert({
+      player_address: payload.playerAddress,
+      payout_amount: payload.payoutAmount,
+      bet_amount: payload.betAmount ?? '0',
+      multiplier: payload.multiplier,
+      on_chain_game_id: payload.onChainGameId,
+      preliminary_game_id: payload.preliminaryGameId,
+      status: payload.status,
+    });
+  } catch (e) {
+    console.warn('[VoidRun] Supabase saveResult failed:', e.message);
+  }
+}
+
+function generateUuid() {
+  return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
+}
+
+async function getPotSize() {
+  if (!CONTRACT_ADDRESS) return BigInt(0);
+  try {
+    return await provider.getBalance(CONTRACT_ADDRESS);
+  } catch (err) {
+    console.error('VoidRun getPotSize error:', err);
+    return BigInt(0);
+  }
+}
+
+/**
+ * Returns signer address and messagePrefix for debugging.
+ * Use: 1) Add signerAddress as admin in Remix. 2) Ensure contract messagePrefix matches (call initialize("VoidRun") if needed).
+ */
+export function getSignerInfo(_req, res) {
+  res.json({
+    signerAddress: signer?.address ?? null,
+    messagePrefix: MESSAGE_PREFIX,
+    contractAddress: CONTRACT_ADDRESS,
+  });
+}
+
+// Minimum max bet floor so small pots can still accept first bets (e.g. 0.01 SOMI)
+const MIN_MAX_BET_WEI = BigInt('10000000000000000'); // 0.01 SOMI
+// Minimum max payout floor so small pots can still complete a few rows (e.g. 0.002 SOMI)
+const MIN_MAX_PAYOUT_WEI = BigInt('2000000000000000'); // 0.002 SOMI
+
+async function validateMaxBet(betAmount) {
+  const potSize = await getPotSize();
+  if (potSize === BigInt(0)) {
+    return { valid: true, maxBet: '0', potSize: '0' };
+  }
+  let maxBet = (potSize * BigInt(MAX_BET_PERCENTAGE)) / BigInt(100);
+  if (maxBet < MIN_MAX_BET_WEI) {
+    maxBet = MIN_MAX_BET_WEI;
+  }
+  const betAmountBigInt = BigInt(betAmount);
+  if (betAmountBigInt > maxBet) {
+    return {
+      valid: false,
+      error: `Bet amount exceeds maximum. Max bet is ${ethers.formatEther(maxBet)} SOMI (1% of pot size: ${ethers.formatEther(potSize)} SOMI)`,
+      maxBet: maxBet.toString(),
+      potSize: potSize.toString(),
+    };
+  }
+  return { valid: true, maxBet: maxBet.toString(), potSize: potSize.toString() };
+}
+
+async function validateMaxPayout(payoutAmount) {
+  const potSize = await getPotSize();
+  if (potSize === BigInt(0)) return { valid: true };
+  let maxPayout = (potSize * BigInt(MAX_PAYOUT_PERCENTAGE)) / BigInt(100);
+  if (maxPayout < MIN_MAX_PAYOUT_WEI) maxPayout = MIN_MAX_PAYOUT_WEI;
+  const payoutAmountBigInt = BigInt(payoutAmount);
+  if (payoutAmountBigInt > maxPayout) {
+    return {
+      valid: false,
+      error: `Payout amount exceeds maximum. Max payout is ${ethers.formatEther(maxPayout)} SOMI (5% of pot size: ${ethers.formatEther(potSize)} SOMI). Please cash out before reaching this limit.`,
+      maxPayout: maxPayout.toString(),
+      potSize: potSize.toString(),
+    };
+  }
+  return { valid: true, maxPayout: maxPayout.toString(), potSize: potSize.toString() };
+}
+
+function validateBetAmount(betAmount) {
+  if (!betAmount) return { valid: false, error: 'Bet amount is required' };
+  let betAmountBigInt;
+  try {
+    betAmountBigInt = BigInt(betAmount);
+  } catch (e) {
+    return { valid: false, error: 'Invalid bet amount format' };
+  }
+  const MIN_BET_WEI = BigInt('100000000000000');
+  if (betAmountBigInt < MIN_BET_WEI) {
+    return { valid: false, error: `Bet amount must be at least 0.0001 SOMI (${MIN_BET_WEI.toString()} wei)` };
+  }
+  const MAX_BET_WEI = BigInt('1000000000000000000');
+  if (betAmountBigInt > MAX_BET_WEI) {
+    return { valid: false, error: 'Bet amount exceeds maximum limit of 1 SOMI' };
+  }
+  return { valid: true };
+}
+
+function validatePlayerAddress(game, playerAddress) {
+  if (!playerAddress) return { valid: false, error: 'Player address required' };
+  const gamePlayer = game.playerAddress?.toLowerCase();
+  const requestPlayer = playerAddress.toLowerCase();
+  if (gamePlayer !== requestPlayer) {
+    return { valid: false, error: 'Unauthorized: Game does not belong to this player' };
+  }
+  return { valid: true };
+}
+
+export async function create(req, res) {
+  try {
+    const { playerAddress, betAmount, rowConfigs } = req.body;
+    if (!playerAddress || !betAmount) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const betValidation = validateBetAmount(betAmount);
+    if (!betValidation.valid) {
+      return res.status(400).json({ error: betValidation.error });
+    }
+
+    const maxBetValidation = await validateMaxBet(betAmount);
+    if (!maxBetValidation.valid) {
+      return res.status(400).json({
+        error: maxBetValidation.error,
+        maxBet: maxBetValidation.maxBet,
+        potSize: maxBetValidation.potSize,
+      });
+    }
+
+    const preliminaryGameId = generateUuid();
+    const seed = generateGameSeed();
+    const algoVersion = 'v1';
+    const finalRowConfigs = rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0
+      ? rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
+      : generateRandomRowConfigs(25);
+    const baseGameConfig = createGameConfig(finalRowConfigs);
+    const deathTiles = generateAllDeathTiles(seed, finalRowConfigs);
+
+    const gameConfig = {
+      rows: baseGameConfig.rows.map(row => ({
+        tiles: row.tiles,
+        multiplier: row.multiplier,
+      })),
+    };
+
+    const gameData = {
+      version: algoVersion,
+      rows: finalRowConfigs.map((config, index) => ({
+        tiles: config.tiles,
+        deathTileIndex: deathTiles[index].position,
+        multiplier: gameConfig.rows[index].multiplier,
+      })),
+      seed: seed,
+    };
+
+    const gameSeedHash = ethers.keccak256(
+      ethers.toUtf8Bytes(JSON.stringify(gameData))
+    );
+
+    const deadline = Math.floor(Date.now() / 1000) + (SIGNATURE_DEADLINE_MINUTES * 60);
+    let serverSignature = '0x';
+    if (signer) {
+      serverSignature = await createGameCreationSignature(
+        signer,
+        MESSAGE_PREFIX,
+        preliminaryGameId,
+        gameSeedHash,
+        algoVersion,
+        JSON.stringify(gameConfig),
+        playerAddress,
+        betAmount,
+        deadline
+      );
+    }
+
+    const gameRecord = {
+      preliminaryGameId,
+      seed,
+      algoVersion,
+      gameConfig: JSON.stringify(gameConfig),
+      rowConfigs: finalRowConfigs,
+      deathTiles,
+      playerAddress: playerAddress.toLowerCase(),
+      betAmount,
+      createdAt: Date.now(),
+      currentRow: 0,
+      selectedTiles: [],
+      isGameOver: false,
+    };
+    await saveGameToStore(preliminaryGameId, gameRecord);
+
+    res.json({
+      preliminaryGameId,
+      gameSeedHash,
+      algoVersion,
+      gameConfig: JSON.stringify(gameConfig),
+      serverSignature,
+      deadline,
+      commitmentHash: createCommitmentHash(algoVersion, finalRowConfigs, seed),
+      betAmount: betAmount,
+    });
+  } catch (error) {
+    console.error('VoidRun create error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+export async function selectTile(req, res) {
+  try {
+    const { preliminaryGameId, playerAddress } = req.body;
+    const rowIndex = req.body.rowIndex !== undefined ? Number(req.body.rowIndex) : undefined;
+    const tileIndex = req.body.tileIndex !== undefined ? Number(req.body.tileIndex) : undefined;
+    if (!preliminaryGameId || rowIndex === undefined || tileIndex === undefined || Number.isNaN(rowIndex) || Number.isNaN(tileIndex) || !playerAddress) {
+      console.warn('[VoidRun selectTile] Missing/invalid fields:', { preliminaryGameId: !!preliminaryGameId, rowIndex, tileIndex, playerAddress: !!playerAddress });
+      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, rowIndex, tileIndex, playerAddress)' });
+    }
+
+    const game = await getGameFromStore(preliminaryGameId);
+    if (!game) {
+      console.warn('[VoidRun selectTile] Game not found:', preliminaryGameId);
+      return res.status(404).json({ error: 'Game not found' });
+    }
+
+    const authCheck = validatePlayerAddress(game, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    if (game.isGameOver) {
+      return res.status(400).json({ error: 'Game is already over', reason: 'game_over' });
+    }
+
+    const expectedRow = Number(game.currentRow) || 0;
+    if (rowIndex !== expectedRow) {
+      console.warn('[VoidRun selectTile] Row progression:', { expected: expectedRow, got: rowIndex });
+      return res.status(400).json({
+        error: `Invalid row progression. Expected row ${expectedRow}, got ${rowIndex}`,
+        reason: 'row_progression',
+        expectedRow,
+        gotRowIndex: rowIndex,
+      });
+    }
+
+    const rowConfigs = game.rowConfigs;
+    if (!Array.isArray(rowConfigs) || rowIndex >= rowConfigs.length) {
+      return res.status(400).json({
+        error: 'Invalid row index',
+        reason: 'row_index',
+        rowConfigsLength: rowConfigs?.length ?? 0,
+      });
+    }
+
+    const rowConfig = rowConfigs[rowIndex];
+    const totalTiles = typeof rowConfig?.tiles === 'number' ? rowConfig.tiles : Number(rowConfig?.tiles) || 2;
+    if (tileIndex >= totalTiles || tileIndex < 0) {
+      return res.status(400).json({
+        error: `Invalid tile index (row ${rowIndex}: 0-${totalTiles - 1})`,
+        reason: 'tile_index',
+        totalTiles,
+      });
+    }
+
+    const deathRow = game.deathTiles?.[rowIndex];
+    const deathTileIndex = deathRow && typeof deathRow.position !== 'undefined' ? Number(deathRow.position) : 0;
+    const isDeathTile = tileIndex === deathTileIndex;
+
+    const betAmountWei = BigInt(game.betAmount);
+    const gameConfig = JSON.parse(game.gameConfig);
+
+    let currentRowPayout = BigInt(0);
+    if (!isDeathTile && rowIndex < gameConfig.rows.length) {
+      const currentRowMultiplier = gameConfig.rows[rowIndex].multiplier;
+      const multiplierBigInt = BigInt(Math.floor(currentRowMultiplier * 10000));
+      currentRowPayout = (betAmountWei * multiplierBigInt) / BigInt(10000);
+    }
+
+    const currentRowPayoutValidation = await validateMaxPayout(currentRowPayout.toString());
+    if (!currentRowPayoutValidation.valid && !isDeathTile) {
+      return res.status(400).json({
+        error: `Max payout limit reached! Completing this row would exceed the maximum payout. ${currentRowPayoutValidation.error}`,
+        maxPayout: currentRowPayoutValidation.maxPayout,
+        potSize: currentRowPayoutValidation.potSize,
+        requiresCashOut: true,
+        currentPayout: currentRowPayout.toString(),
+      });
+    }
+
+    let nextRowPayout = BigInt(0);
+    if (!isDeathTile) {
+      const nextRowIndex = rowIndex + 1;
+      if (nextRowIndex < gameConfig.rows.length) {
+        const nextRowMultiplier = gameConfig.rows[nextRowIndex].multiplier;
+        const multiplierBigInt = BigInt(Math.floor(nextRowMultiplier * 10000));
+        nextRowPayout = (betAmountWei * multiplierBigInt) / BigInt(10000);
+      }
+    }
+
+    const nextRowPayoutValidation = await validateMaxPayout(nextRowPayout.toString());
+
+    if (isDeathTile) {
+      game.isGameOver = true;
+    } else {
+      game.currentRow = rowIndex + 1;
+      game.selectedTiles.push({ row: rowIndex, tile: tileIndex });
+    }
+    await saveGameToStore(preliminaryGameId, game);
+
+    res.json({
+      isDeathTile,
+      deathTileIndex,
+      survived: !isDeathTile,
+      maxPayout: currentRowPayoutValidation.maxPayout || null,
+      potSize: currentRowPayoutValidation.potSize || null,
+      currentPayout: currentRowPayout.toString(),
+      nextRowPayout: nextRowPayout.toString(),
+      nextRowExceedsLimit: !nextRowPayoutValidation.valid && nextRowPayout > BigInt(0),
+    });
+  } catch (error) {
+    console.error('VoidRun selectTile error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+export async function cashout(req, res) {
+  try {
+    const { onChainGameId, payoutAmount, gameState, preliminaryGameId, playerAddress } = req.body;
+    if (!onChainGameId || !payoutAmount || !gameState || !preliminaryGameId || !playerAddress) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const game = await getGameFromStore(preliminaryGameId);
+    if (!game) return res.status(404).json({ error: 'Game not found' });
+
+    const authCheck = validatePlayerAddress(game, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    let parsedGameState;
+    try {
+      parsedGameState = JSON.parse(gameState);
+    } catch (e) {
+      return res.status(400).json({ error: 'Invalid gameState JSON' });
+    }
+
+    if (parsedGameState.currentRow !== game.currentRow) {
+      return res.status(400).json({
+        error: `Game state mismatch. Expected row ${game.currentRow}, got ${parsedGameState.currentRow}`,
+      });
+    }
+
+    if (parsedGameState.selectedTiles.length !== game.selectedTiles.length) {
+      return res.status(400).json({ error: 'Selected tiles mismatch' });
+    }
+
+    for (let i = 0; i < game.selectedTiles.length; i++) {
+      if (parsedGameState.selectedTiles[i] !== game.selectedTiles[i].tile) {
+        return res.status(400).json({ error: 'Selected tiles mismatch' });
+      }
+      if (i !== game.selectedTiles[i].row) {
+        return res.status(400).json({ error: 'Selected tiles row mismatch' });
+      }
+    }
+
+    const betAmountWei = BigInt(game.betAmount);
+    let calculatedMultiplier;
+    if (game.currentRow === 0) {
+      calculatedMultiplier = 1.0;
+    } else {
+      const gameConfigParsed = JSON.parse(game.gameConfig);
+      const lastCompletedRowIndex = game.currentRow - 1;
+      calculatedMultiplier = gameConfigParsed.rows[lastCompletedRowIndex].multiplier;
+    }
+
+    const multiplierBigInt = BigInt(Math.floor(calculatedMultiplier * 10000));
+    const calculatedPayoutAmount = (betAmountWei * multiplierBigInt) / BigInt(10000);
+
+    const requestedPayoutAmount = BigInt(payoutAmount);
+    if (calculatedPayoutAmount !== requestedPayoutAmount) {
+      return res.status(400).json({
+        error: `Payout amount mismatch. Expected ${calculatedPayoutAmount.toString()}, got ${requestedPayoutAmount.toString()}`,
+      });
+    }
+
+    const maxPayoutValidation = await validateMaxPayout(calculatedPayoutAmount.toString());
+    if (!maxPayoutValidation.valid) {
+      return res.status(400).json({
+        error: maxPayoutValidation.error,
+        maxPayout: maxPayoutValidation.maxPayout,
+        potSize: maxPayoutValidation.potSize,
+      });
+    }
+
+    const deadline = Math.floor(Date.now() / 1000) + (SIGNATURE_DEADLINE_MINUTES * 60);
+    let serverSignature = '0x';
+    if (signer) {
+      serverSignature = await createCashOutSignature(
+        signer,
+        MESSAGE_PREFIX,
+        onChainGameId,
+        calculatedPayoutAmount.toString(),
+        gameState,
+        game.seed,
+        deadline
+      );
+    }
+
+    game.isGameOver = true;
+    await saveGameToStore(preliminaryGameId, game);
+
+    await saveResultToStore({
+      playerAddress: game.playerAddress,
+      payoutAmount: calculatedPayoutAmount.toString(),
+      betAmount: '0',
+      multiplier: calculatedMultiplier,
+      onChainGameId: String(onChainGameId),
+      preliminaryGameId,
+      status: 'won',
+    });
+
+    res.json({
+      serverSignature,
+      deadline,
+      gameSeed: game.seed,
+      calculatedPayoutAmount: calculatedPayoutAmount.toString(),
+    });
+  } catch (error) {
+    console.error('VoidRun cashout error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+export async function lose(req, res) {
+  try {
+    const { onChainGameId, gameState, preliminaryGameId, playerAddress } = req.body;
+    if (!onChainGameId || !gameState || !preliminaryGameId || !playerAddress) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const game = await getGameFromStore(preliminaryGameId);
+    if (!game) return res.status(404).json({ error: 'Game not found' });
+
+    const authCheck = validatePlayerAddress(game, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    let parsedGameState;
+    try {
+      parsedGameState = JSON.parse(gameState);
+    } catch (e) {
+      return res.status(400).json({ error: 'Invalid gameState JSON' });
+    }
+
+    const isAbandonBeforeFirstMove = game.currentRow === 0 && (!parsedGameState.selectedTiles || parsedGameState.selectedTiles.length === 0);
+    if (!game.isGameOver && !isAbandonBeforeFirstMove) {
+      return res.status(400).json({ error: 'Game is not over yet' });
+    }
+
+    const deadline = Math.floor(Date.now() / 1000) + (SIGNATURE_DEADLINE_MINUTES * 60);
+    let serverSignature = '0x';
+    if (signer) {
+      serverSignature = await createMarkGameAsLostSignature(
+        signer,
+        MESSAGE_PREFIX,
+        onChainGameId,
+        gameState,
+        game.seed,
+        deadline
+      );
+    }
+
+    let lostMultiplier = 0;
+    if (game.currentRow > 0) {
+      try {
+        const gameConfigParsed = JSON.parse(game.gameConfig);
+        if (gameConfigParsed.rows && gameConfigParsed.rows[game.currentRow - 1]) {
+          lostMultiplier = gameConfigParsed.rows[game.currentRow - 1].multiplier;
+        }
+      } catch (_) {}
+    }
+    await saveResultToStore({
+      playerAddress: game.playerAddress,
+      payoutAmount: '0',
+      betAmount: String(game.betAmount ?? '0'),
+      multiplier: lostMultiplier,
+      onChainGameId: String(onChainGameId),
+      preliminaryGameId,
+      status: 'lost',
+    });
+
+    res.json({
+      serverSignature,
+      deadline,
+      gameSeed: game.seed,
+    });
+  } catch (error) {
+    console.error('VoidRun lose error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+export function shuffle(req, res) {
+  try {
+    const { numRows = 25 } = req.body;
+    const rowConfigs = generateRandomRowConfigs(numRows);
+    const gameConfig = createGameConfig(rowConfigs);
+    res.json({
+      rowConfigs,
+      gameConfig: JSON.stringify(gameConfig),
+    });
+  } catch (error) {
+    console.error('VoidRun shuffle error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Reshuffle path for an existing game (same bet, same on-chain game).
+ * Only allowed at row 0 before any tile is selected. Updates backend store with new row config and death tiles (same seed).
+ */
+export async function reshuffle(req, res) {
+  try {
+    const { preliminaryGameId, playerAddress } = req.body;
+    if (!preliminaryGameId || !playerAddress) {
+      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, playerAddress)' });
+    }
+
+    const game = await getGameFromStore(preliminaryGameId);
+    if (!game) return res.status(404).json({ error: 'Game not found' });
+
+    const authCheck = validatePlayerAddress(game, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    if (game.currentRow !== 0) {
+      return res.status(400).json({ error: 'Reshuffle only allowed before first tile selection' });
+    }
+    const selectedCount = Array.isArray(game.selectedTiles) ? game.selectedTiles.length : 0;
+    if (selectedCount > 0) {
+      return res.status(400).json({ error: 'Reshuffle only allowed before first tile selection' });
+    }
+    if (game.isGameOver) {
+      return res.status(400).json({ error: 'Game is already over' });
+    }
+
+    const numRows = Array.isArray(game.rowConfigs) ? game.rowConfigs.length : 25;
+    const finalRowConfigs = generateRandomRowConfigs(numRows);
+    const deathTiles = generateAllDeathTiles(game.seed, finalRowConfigs);
+    const baseGameConfig = createGameConfig(finalRowConfigs);
+    const gameConfig = {
+      rows: baseGameConfig.rows.map(row => ({
+        tiles: row.tiles,
+        multiplier: row.multiplier,
+      })),
+    };
+
+    game.gameConfig = JSON.stringify(gameConfig);
+    game.rowConfigs = finalRowConfigs;
+    game.deathTiles = deathTiles;
+    await saveGameToStore(preliminaryGameId, game);
+
+    res.json({
+      gameConfig: JSON.stringify(gameConfig),
+      rowConfigs: finalRowConfigs,
+    });
+  } catch (error) {
+    console.error('VoidRun reshuffle error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Returns death tile positions ONLY when the game is already over (lost).
+ * Never called at create time; frontend may call this after player hits a death tile to reveal the board.
+ */
+export async function getAllDeathTiles(req, res) {
+  try {
+    const { preliminaryGameId, playerAddress } = req.body;
+    if (!preliminaryGameId || !playerAddress) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const game = await getGameFromStore(preliminaryGameId);
+    if (!game) return res.status(404).json({ error: 'Game not found' });
+
+    const authCheck = validatePlayerAddress(game, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    if (!game.isGameOver) {
+      return res.status(400).json({ error: 'Game is not over yet' });
+    }
+
+    const deathTilesMap = {};
+    game.deathTiles.forEach((deathTile, index) => {
+      deathTilesMap[index] = deathTile.position;
+    });
+
+    res.json({ deathTiles: deathTilesMap });
+  } catch (error) {
+    console.error('VoidRun getAllDeathTiles error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Leaderboard: top wins by payout amount, or by net profit per player (?by=player).
+ * Net profit = total payout (won) - total bet lost (lost). Only players with net > 0 are listed.
+ * period=daily: only results from current UTC day; period=all or omit: all time.
+ */
+export async function getLeaderboard(req, res) {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 50, 100);
+    const byPlayer = req.query.by === 'player';
+    const period = req.query.period === 'daily' ? 'daily' : 'all';
+    if (!USE_SUPABASE || !supabase) {
+      return res.json({ entries: [], total: 0 });
+    }
+
+    if (byPlayer) {
+      let query = supabase
+        .from(VOIDRUN_RESULTS_TABLE)
+        .select('player_address, status, payout_amount, bet_amount')
+        .order('created_at', { ascending: false })
+        .limit(5000);
+      if (period === 'daily') {
+        const now = new Date();
+        const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        query = query.gte('created_at', startOfDay.toISOString());
+      }
+      const { data: rows, error } = await query;
+      if (error) {
+        console.warn('[VoidRun] Leaderboard query failed:', error.message);
+        return res.json({ entries: [], total: 0, period });
+      }
+      const byAddress = {};
+      for (const row of rows || []) {
+        const addr = (row.player_address || '').toLowerCase();
+        if (!addr) continue;
+        if (!byAddress[addr]) byAddress[addr] = { playerAddress: addr, totalWon: BigInt(0), totalLost: BigInt(0), gamesWon: 0 };
+        if (row.status === 'won') {
+          byAddress[addr].totalWon += BigInt(row.payout_amount || '0');
+          byAddress[addr].gamesWon += 1;
+        } else {
+          byAddress[addr].totalLost += BigInt(row.bet_amount || '0');
+        }
+      }
+      const withNet = Object.values(byAddress)
+        .map((r) => ({ ...r, netWei: r.totalWon - r.totalLost }))
+        .filter((r) => r.netWei > 0n);
+      const sorted = withNet.sort((a, b) => (a.netWei > b.netWei ? -1 : a.netWei < b.netWei ? 1 : 0));
+      const entries = sorted.slice(0, limit).map((row, i) => ({
+        rank: i + 1,
+        playerAddress: row.playerAddress,
+        totalPayoutAmount: row.netWei.toString(),
+        totalPayoutAmountEth: ethers.formatEther(row.netWei),
+        gamesWon: row.gamesWon,
+      }));
+      return res.json({ entries, total: entries.length, period });
+    }
+
+    let query = supabase
+      .from(VOIDRUN_RESULTS_TABLE)
+      .select('player_address, payout_amount, multiplier, on_chain_game_id, preliminary_game_id, created_at')
+      .eq('status', 'won')
+      .order('created_at', { ascending: false })
+      .limit(500);
+    if (period === 'daily') {
+      const now = new Date();
+      const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      query = query.gte('created_at', startOfDay.toISOString());
+    }
+    const { data: rows, error } = await query;
+    if (error) {
+      console.warn('[VoidRun] Leaderboard query failed:', error.message);
+      return res.json({ entries: [], total: 0, period });
+    }
+
+    const sorted = (rows || []).sort((a, b) => {
+      const pa = BigInt(a.payout_amount || '0');
+      const pb = BigInt(b.payout_amount || '0');
+      return pa > pb ? -1 : pa < pb ? 1 : 0;
+    });
+    const entries = sorted.slice(0, limit).map((row, i) => ({
+      rank: i + 1,
+      playerAddress: row.player_address,
+      payoutAmount: row.payout_amount,
+      payoutAmountEth: ethers.formatEther(row.payout_amount || '0'),
+      multiplier: Number(row.multiplier),
+      onChainGameId: row.on_chain_game_id,
+      createdAt: row.created_at,
+    }));
+    res.json({ entries, total: entries.length, period });
+  } catch (error) {
+    console.error('VoidRun getLeaderboard error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+export async function getPotLimits(req, res) {
+  try {
+    const potSize = await getPotSize();
+    let maxBet = (potSize * BigInt(MAX_BET_PERCENTAGE)) / BigInt(100);
+    if (maxBet < MIN_MAX_BET_WEI) maxBet = MIN_MAX_BET_WEI;
+    let maxPayout = (potSize * BigInt(MAX_PAYOUT_PERCENTAGE)) / BigInt(100);
+    if (maxPayout < MIN_MAX_PAYOUT_WEI) maxPayout = MIN_MAX_PAYOUT_WEI;
+
+    res.json({
+      potSize: potSize.toString(),
+      potSizeEth: ethers.formatEther(potSize),
+      maxBet: maxBet.toString(),
+      maxBetEth: ethers.formatEther(maxBet),
+      maxPayout: maxPayout.toString(),
+      maxPayoutEth: ethers.formatEther(maxPayout),
+      maxBetPercentage: MAX_BET_PERCENTAGE,
+      maxPayoutPercentage: MAX_PAYOUT_PERCENTAGE,
+    });
+  } catch (error) {
+    console.error('VoidRun getPotLimits error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+}

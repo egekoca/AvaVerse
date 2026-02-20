@@ -1,8 +1,11 @@
+import './loadEnv.js';
+
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { gameRoutes } from './routes/game.js';
+import { voidrunRoutes } from './routes/voidrun.js';
 import { defiRoutes } from './routes/defi.js';
 import { profileRoutes } from './routes/profile.js';
 import { questRoutes } from './routes/quest.js';
@@ -54,6 +57,7 @@ app.use('/api', (req, res, next) => {
 // Routes with endpoint-specific rate limiting
 app.use('/api/auth', authRoutes); // Auth routes have their own rate limiters
 app.use('/api/game', gameLimiter, gameRoutes);
+app.use('/api/game/voidrun', gameLimiter, voidrunRoutes);
 app.use('/api/defi', defiRoutes);
 app.use('/api/profile', profileLimiter, profileRoutes);
 app.use('/api/quest', questRoutes);

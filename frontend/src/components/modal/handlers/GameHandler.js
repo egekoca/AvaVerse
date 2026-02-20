@@ -1,15 +1,17 @@
 /**
  * Game Handler
- * Handles casino game interactions (Coin Flip, Dice Roll)
+ * Handles casino game interactions (Coin Flip, Dice Roll, VoidRun)
  */
 import { ProfileService } from '../../../services/ProfileService.js';
 import { QuestService } from '../../../services/QuestService.js';
 import { SoundManager } from '../utils/SoundManager.js';
+import { VoidRunHandler } from './VoidRunHandler.js';
 
 export class GameHandler {
   constructor(modal) {
     this.modal = modal;
     this.currentGame = null;
+    this.voidrunHandler = null;
   }
 
   /**
@@ -38,6 +40,8 @@ export class GameHandler {
           this.startGame('coinflip');
         } else if (action === 'play-dice') {
           this.startGame('dice');
+        } else if (action === 'play-voidrun') {
+          this.startGame('voidrun');
         }
       });
     });
@@ -48,11 +52,16 @@ export class GameHandler {
    */
   startGame(gameType) {
     this.currentGame = gameType;
-    
+
     if (gameType === 'coinflip') {
       this.showCoinFlipGame();
     } else if (gameType === 'dice') {
       this.showDiceGame();
+    } else if (gameType === 'voidrun') {
+      if (!this.voidrunHandler) {
+        this.voidrunHandler = new VoidRunHandler(this.modal, this);
+      }
+      this.voidrunHandler.showBetPanel();
     }
   }
 

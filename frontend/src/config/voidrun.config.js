@@ -1,0 +1,98 @@
+/**
+ * VoidRun (DeathFun) game configuration
+ * Contract ABI and env-based settings for the multiplier tile game.
+ * Deployed on Somnia Mainnet.
+ */
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+// Somnia Mainnet: 0x366Acf19E631b409D830aa6793e3e9f596762f4E
+const CONTRACT_ADDRESS = import.meta.env.VITE_VOIDRUN_CONTRACT_ADDRESS || '0x366Acf19E631b409D830aa6793e3e9f596762f4E';
+const CHAIN_ID = import.meta.env.VITE_VOIDRUN_CHAIN_ID || '0x13a7'; // Somnia Mainnet 5031
+
+export const VOIDRUN_CONFIG = {
+  API_BASE,
+  CONTRACT_ADDRESS,
+  CHAIN_ID,
+  API_PREFIX: `${API_BASE}/game/voidrun`,
+};
+
+/**
+ * DeathFun contract ABI (createGame, cashOut, markGameAsLost, getOnChainGameId, getGameDetails)
+ */
+export const DEATH_FUN_ABI = [
+  {
+    inputs: [
+      { internalType: 'string', name: 'preliminaryGameId', type: 'string' },
+      { internalType: 'bytes32', name: 'gameSeedHash', type: 'bytes32' },
+      { internalType: 'string', name: 'algoVersion', type: 'string' },
+      { internalType: 'string', name: 'gameConfig', type: 'string' },
+      { internalType: 'uint256', name: 'deadline', type: 'uint256' },
+      { internalType: 'bytes', name: 'serverSignature', type: 'bytes' },
+    ],
+    name: 'createGame',
+    outputs: [],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { internalType: 'uint256', name: 'onChainGameId', type: 'uint256' },
+      { internalType: 'uint256', name: 'payoutAmount', type: 'uint256' },
+      { internalType: 'string', name: 'gameState', type: 'string' },
+      { internalType: 'string', name: 'gameSeed', type: 'string' },
+      { internalType: 'uint256', name: 'deadline', type: 'uint256' },
+      { internalType: 'bytes', name: 'serverSignature', type: 'bytes' },
+    ],
+    name: 'cashOut',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { internalType: 'uint256', name: 'onChainGameId', type: 'uint256' },
+      { internalType: 'string', name: 'gameState', type: 'string' },
+      { internalType: 'string', name: 'gameSeed', type: 'string' },
+      { internalType: 'uint256', name: 'deadline', type: 'uint256' },
+      { internalType: 'bytes', name: 'serverSignature', type: 'bytes' },
+    ],
+    name: 'markGameAsLost',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [{ internalType: 'uint256', name: 'onChainGameId', type: 'uint256' }],
+    name: 'getGameDetails',
+    outputs: [
+      {
+        components: [
+          { internalType: 'uint256', name: 'createdAt', type: 'uint256' },
+          { internalType: 'address', name: 'player', type: 'address' },
+          { internalType: 'uint256', name: 'betAmount', type: 'uint256' },
+          { internalType: 'uint8', name: 'status', type: 'uint8' },
+          { internalType: 'uint256', name: 'payoutAmount', type: 'uint256' },
+          { internalType: 'bytes32', name: 'gameSeedHash', type: 'bytes32' },
+          { internalType: 'string', name: 'gameSeed', type: 'string' },
+          { internalType: 'string', name: 'algoVersion', type: 'string' },
+          { internalType: 'string', name: 'gameConfig', type: 'string' },
+          { internalType: 'string', name: 'gameState', type: 'string' },
+        ],
+        internalType: 'struct DeathFun.Game',
+        name: '',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ internalType: 'string', name: 'preliminaryGameId', type: 'string' }],
+    name: 'getOnChainGameId',
+    outputs: [{ internalType: 'uint256', name: 'onChainGameId', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+];
+
+export default VOIDRUN_CONFIG;

@@ -937,15 +937,27 @@ export function generateGameHouseContent(walletAddress = null) {
       .game-house-container {
         display: flex;
         flex-direction: column;
-        gap: 20px;
-        padding: 10px;
+        gap: 24px;
+        padding: 16px 20px;
+        max-width: 100%;
       }
       .game-selection {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 15px;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+      }
+      @media (min-width: 520px) {
+        .game-house-container { padding: 20px 28px; gap: 28px; }
+        .game-selection { gap: 24px; }
+      }
+      @media (min-width: 768px) {
+        .game-house-container { padding: 24px 36px; }
       }
       .game-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 220px;
         background: rgba(0, 0, 0, 0.4);
         border: 2px solid rgba(255, 170, 0, 0.5);
         border-radius: 12px;
@@ -967,6 +979,13 @@ export function generateGameHouseContent(walletAddress = null) {
         font-size: 48px;
         margin-bottom: 10px;
       }
+      @media (min-width: 520px) {
+        .game-icon { font-size: 56px; }
+        .game-title { font-size: 20px; }
+        .game-description { font-size: 13px; }
+        .game-play-btn { padding: 10px 20px; font-size: 13px; }
+        .casino-welcome { font-size: 16px; }
+      }
       .game-title {
         font-family: 'Courier New', monospace;
         font-size: 18px;
@@ -975,9 +994,13 @@ export function generateGameHouseContent(walletAddress = null) {
         margin-bottom: 8px;
       }
       .game-description {
+        flex: 1;
         font-size: 12px;
         color: rgba(255, 255, 255, 0.7);
         margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
       .game-play-btn {
         background: rgba(255, 170, 0, 0.2);
@@ -1010,19 +1033,19 @@ export function generateGameHouseContent(walletAddress = null) {
         ⚡ WELCOME TO THE GAME HOUSE ⚡
       </div>
       <div class="game-selection">
-        <div class="game-card" data-game="coinflip">
-          <div class="game-icon">🪙</div>
-          <div class="game-title">COIN FLIP</div>
-          <div class="game-description">Heads or Tails?<br/>50/50 chance to win</div>
-          <button class="game-play-btn" data-action="play-coinflip" ${!isConnected ? 'disabled class="disabled"' : ''}>
-            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
-          </button>
-        </div>
         <div class="game-card" data-game="dice">
           <div class="game-icon">🎲</div>
           <div class="game-title">DICE ROLL</div>
           <div class="game-description">Roll the dice!<br/>Predict the number</div>
           <button class="game-play-btn" data-action="play-dice" ${!isConnected ? 'disabled class="disabled"' : ''}>
+            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+          </button>
+        </div>
+        <div class="game-card" data-game="voidrun">
+          <div class="game-icon">⚡</div>
+          <div class="game-title">VOID RUN</div>
+          <div class="game-description">Step through tiles. Multiplier grows — cash out or hit the void.</div>
+          <button class="game-play-btn" data-action="play-voidrun" ${!isConnected ? 'disabled class="disabled"' : ''}>
             ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
           </button>
         </div>

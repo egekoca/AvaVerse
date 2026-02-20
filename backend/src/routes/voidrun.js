@@ -1,0 +1,32 @@
+/**
+ * VoidRun game API routes
+ * Mounted at /api/game/voidrun
+ */
+import express from 'express';
+import {
+  create,
+  selectTile,
+  cashout,
+  lose,
+  shuffle,
+  reshuffle,
+  getAllDeathTiles,
+  getPotLimits,
+  getSignerInfo,
+  getLeaderboard,
+} from '../controllers/VoidRunController.js';
+
+const router = express.Router();
+
+router.get('/signer-info', getSignerInfo);
+router.get('/leaderboard', getLeaderboard);
+router.post('/create', create);
+router.post('/selectTile', selectTile);
+router.post('/cashout', cashout);
+router.post('/lose', lose);
+router.post('/shuffle', shuffle);
+router.post('/reshuffle', reshuffle);
+router.post('/getAllDeathTiles', getAllDeathTiles);
+router.get('/pot/limits', getPotLimits);
+
+export { router as voidrunRoutes };

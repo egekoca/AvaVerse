@@ -1,0 +1,146 @@
+/**
+ * VoidRun (DeathFun) game API service
+ * All requests go to backend /api/game/voidrun/*
+ */
+import { VOIDRUN_CONFIG } from '../config/voidrun.config.js';
+
+const { API_PREFIX } = VOIDRUN_CONFIG;
+
+async function request(path, options = {}) {
+  const url = path.startsWith('http') ? path : `${API_PREFIX}${path}`;
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    const err = new Error(errBody.error || res.statusText);
+    err.status = res.status;
+    err.body = errBody;
+    throw err;
+  }
+  return res.json();
+}
+
+/**
+ * Get pot size and max bet/payout limits
+ */
+export async function getPotLimits() {
+  return request('/pot/limits');
+}
+
+/**
+ * Generate new row configurations (shuffle) - for use before creating a game
+ * @param {number} numRows - Number of rows (default 25)
+ */
+export async function shuffle(numRows = 25) {
+  return request('/shuffle', {
+    method: 'POST',
+    body: JSON.stringify({ numRows }),
+  });
+}
+
+/**
+ * Reshuffle path for current game (same bet, same on-chain game). Only allowed at row 0 before first tile selection.
+ * @param {string} preliminaryGameId
+ * @param {string} playerAddress
+ */
+export async function reshuffle(preliminaryGameId, playerAddress) {
+  return request('/reshuffle', {
+    method: 'POST',
+    body: JSON.stringify({ preliminaryGameId, playerAddress }),
+  });
+}
+
+/**
+ * Create a new game (backend only; frontend then calls contract createGame)
+ * @param {string} playerAddress
+ * @param {string} betAmount - Wei as string
+ * @param {Array<{tiles: number}>} rowConfigs
+ */
+export async function createGame(playerAddress, betAmount, rowConfigs) {
+  return request('/create', {
+    method: 'POST',
+    body: JSON.stringify({
+      playerAddress,
+      betAmount,
+      rowConfigs: rowConfigs || [],
+    }),
+  });
+}
+
+/**
+ * Validate tile selection and get result (death or survived)
+ */
+export async function selectTile(preliminaryGameId, rowIndex, tileIndex, playerAddress) {
+  return request('/selectTile', {
+    method: 'POST',
+    body: JSON.stringify({
+      preliminaryGameId,
+      rowIndex,
+      tileIndex,
+      playerAddress,
+    }),
+  });
+}
+
+/**
+ * Get cash out signature and gameSeed
+ */
+export async function cashout(onChainGameId, payoutAmount, gameState, preliminaryGameId, playerAddress) {
+  return request('/cashout', {
+    method: 'POST',
+    body: JSON.stringify({
+      onChainGameId,
+      payoutAmount,
+      gameState,
+      preliminaryGameId,
+      playerAddress,
+    }),
+  });
+}
+
+/**
+ * Get markGameAsLost signature and gameSeed
+ */
+export async function lose(onChainGameId, gameState, preliminaryGameId, playerAddress) {
+  return request('/lose', {
+    method: 'POST',
+    body: JSON.stringify({
+      onChainGameId,
+      gameState,
+      preliminaryGameId,
+      playerAddress,
+    }),
+  });
+}
+
+/**
+ * Get all death tile positions (only when game is over)
+ */
+export async function getAllDeathTiles(preliminaryGameId, playerAddress) {
+  return request('/getAllDeathTiles', {
+    method: 'POST',
+    body: JSON.stringify({
+      preliminaryGameId,
+      playerAddress,
+    }),
+  });
+}
+
+/**
+ * Get leaderboard. By default top single-game wins; with byPlayer=true, top wallets by total SOMI won.
+ * period: 'daily' | 'all' (default 'all').
+ * @param {{ byPlayer?: boolean, limit?: number, period?: 'daily' | 'all' }} options
+ */
+export async function getLeaderboard(options = {}) {
+  const params = new URLSearchParams();
+  if (options.byPlayer) params.set('by', 'player');
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.period === 'daily') params.set('period', 'daily');
+  const qs = params.toString();
+  return request(`/leaderboard${qs ? `?${qs}` : ''}`);
+}

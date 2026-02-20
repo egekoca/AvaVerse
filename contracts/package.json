@@ -1,0 +1,10 @@
+{
+  "name": "somiverse-contracts",
+  "version": "1.0.0",
+  "description": "VoidRun (DeathFun) smart contracts",
+  "private": true,
+  "dependencies": {
+    "@openzeppelin/contracts": "^4.9.6",
+    "@openzeppelin/contracts-upgradeable": "^4.9.6"
+  }
+}

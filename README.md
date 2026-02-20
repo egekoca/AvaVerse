@@ -500,7 +500,7 @@ Types: feat, fix, docs, style, refactor, perf, chore
 
 <div align="center">
 
-**Built with ❤️ by the SomiVerse Team**
+**Built with ❤️ by the SomiVerse Team **
 
 [Website](https://somiverse.fun) • [Documentation](#) • [Support](#)
 
