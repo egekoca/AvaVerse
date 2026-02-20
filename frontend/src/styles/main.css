@@ -960,6 +960,11 @@ body {
   opacity: 1;
 }
 
+/* Game House modal: wider and more spacious */
+#game-modal.modal--game-house {
+  width: min(920px, 94vw);
+}
+
 /* Scanlines Effect */
 #game-modal::before {
   content: " ";
@@ -1198,6 +1203,9 @@ body {
   #game-modal {
     width: 95%;
     margin: 10px;
+  }
+  #game-modal.modal--game-house {
+    width: 95%;
   }
 
   .modal-header {

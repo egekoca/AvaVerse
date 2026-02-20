@@ -545,14 +545,16 @@ export async function lose(req, res) {
     const authCheck = validatePlayerAddress(game, playerAddress);
     if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
 
-    if (!game.isGameOver) {
-      return res.status(400).json({ error: 'Game is not over yet' });
-    }
-
+    let parsedGameState;
     try {
-      JSON.parse(gameState);
+      parsedGameState = JSON.parse(gameState);
     } catch (e) {
       return res.status(400).json({ error: 'Invalid gameState JSON' });
+    }
+
+    const isAbandonBeforeFirstMove = game.currentRow === 0 && (!parsedGameState.selectedTiles || parsedGameState.selectedTiles.length === 0);
+    if (!game.isGameOver && !isAbandonBeforeFirstMove) {
+      return res.status(400).json({ error: 'Game is not over yet' });
     }
 
     const deadline = Math.floor(Date.now() / 1000) + (SIGNATURE_DEADLINE_MINUTES * 60);

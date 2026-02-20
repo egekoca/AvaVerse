@@ -672,13 +672,21 @@ export function generateGameHouseContent(walletAddress = null) {
       .game-house-container {
         display: flex;
         flex-direction: column;
-        gap: 20px;
-        padding: 10px;
+        gap: 24px;
+        padding: 16px 20px;
+        max-width: 100%;
       }
       .game-selection {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
-        gap: 15px;
+        gap: 20px;
+      }
+      @media (min-width: 520px) {
+        .game-house-container { padding: 20px 28px; gap: 28px; }
+        .game-selection { gap: 24px; }
+      }
+      @media (min-width: 768px) {
+        .game-house-container { padding: 24px 36px; }
       }
       .game-card {
         display: flex;
@@ -705,6 +713,13 @@ export function generateGameHouseContent(walletAddress = null) {
       .game-icon {
         font-size: 48px;
         margin-bottom: 10px;
+      }
+      @media (min-width: 520px) {
+        .game-icon { font-size: 56px; }
+        .game-title { font-size: 20px; }
+        .game-description { font-size: 13px; }
+        .game-play-btn { padding: 10px 20px; font-size: 13px; }
+        .casino-welcome { font-size: 16px; }
       }
       .game-title {
         font-family: 'Courier New', monospace;

@@ -160,8 +160,10 @@ export class Modal {
   }
 
   open(title, content, color = null, type = null) {
+    this.modal.classList.remove('modal--game-house');
     if (type === 'GAME') {
       this.titleEl.textContent = 'GAME HOUSE';
+      this.modal.classList.add('modal--game-house');
     } else {
       this.titleEl.textContent = title;
     }
@@ -609,6 +611,7 @@ export class Modal {
     // Cleanup handlers before closing to prevent memory leaks
     this.cleanupHandlers();
     
+    this.modal.classList.remove('modal--game-house');
     this.overlay.classList.remove('active');
     this.isOpen = false;
     this.currentType = null;
