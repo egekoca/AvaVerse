@@ -677,8 +677,11 @@ export function generateGameHouseContent(walletAddress = null) {
       }
       .game-selection {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, 1fr);
         gap: 15px;
+      }
+      @media (min-width: 600px) {
+        .game-selection { grid-template-columns: repeat(3, 1fr); }
       }
       .game-card {
         background: rgba(0, 0, 0, 0.4);
@@ -758,6 +761,14 @@ export function generateGameHouseContent(walletAddress = null) {
           <div class="game-title">DICE ROLL</div>
           <div class="game-description">Roll the dice!<br/>Predict the number</div>
           <button class="game-play-btn" data-action="play-dice" ${!isConnected ? 'disabled class="disabled"' : ''}>
+            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+          </button>
+        </div>
+        <div class="game-card" data-game="voidrun">
+          <div class="game-icon">⚡</div>
+          <div class="game-title">VOID RUN</div>
+          <div class="game-description">Step through tiles. Multiplier grows — cash out or hit the void.</div>
+          <button class="game-play-btn" data-action="play-voidrun" ${!isConnected ? 'disabled class="disabled"' : ''}>
             ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
           </button>
         </div>
