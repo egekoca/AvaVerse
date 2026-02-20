@@ -6,6 +6,57 @@ import { ethers } from 'ethers';
 import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../../../config/voidrun.config.js';
 import * as VoidRunService from '../../../services/VoidRunService.js';
 
+/** Preview path reservation TTL (backend expires after 10 min). Warn user and do not use reservation when expired. */
+const PREVIEW_TTL_MS = 10 * 60 * 1000;
+
+/** Approximate row height + gap for scroll-by-one-row calculation (matches .voidrun-board-row padding + content). */
+const ROW_HEIGHT_PX = 70;
+const ROW_GAP_PX = 8;
+const ROW_TOTAL_PX = ROW_HEIGHT_PX + ROW_GAP_PX;
+
+/**
+ * Row that should be at the bottom of the viewport: start at row 0, then after each success
+ * the bottom visible row moves up one (so after 2nd success bottom = row 1, after 3rd = row 2, etc.).
+ */
+function getAnchorRowForScroll(currentRowIndex) {
+  return currentRowIndex <= 0 ? 0 : currentRowIndex - 1;
+}
+
+/**
+ * Apply scroll so that the anchor row is at the bottom of the container viewport.
+ * Uses scrollIntoView on the row element so layout timing does not matter.
+ * @param {HTMLElement} container - #voidrun-board-rows (rows are container.children, last child = row 0)
+ * @param {number} currentRowIndex
+ * @param {number} rowsLength
+ */
+function applyBoardScroll(container, currentRowIndex, rowsLength) {
+  if (!container || rowsLength <= 0) return;
+  const anchorRow = getAnchorRowForScroll(currentRowIndex);
+  // DOM order is reversed: children[0] = top row (index rowsLength-1), children[rowsLength-1] = row 0
+  const rowIndexInDom = rowsLength - 1 - anchorRow;
+  const rowEl = container.children[rowIndexInDom];
+  if (rowEl) {
+    rowEl.scrollIntoView({ block: 'end', inline: 'nearest', behavior: 'auto' });
+    return;
+  }
+  const ch = container.clientHeight;
+  if (container.scrollHeight <= ch) return;
+  const maxScroll = Math.max(0, container.scrollHeight - ch);
+  const rowTop = (rowsLength - 1 - anchorRow) * ROW_TOTAL_PX;
+  container.scrollTop = Math.max(0, Math.min(maxScroll, rowTop + ROW_HEIGHT_PX - ch));
+}
+
+/** Returns true if the error is from the user rejecting the wallet action (e.g. MetaMask "Reject"). */
+function isUserRejectedError(e) {
+  return (
+    e?.code === 4001 ||
+    e?.code === 'ACTION_REJECTED' ||
+    (e?.reason && String(e.reason).toLowerCase().includes('rejected')) ||
+    (e?.message && /user denied|user rejected|rejected/i.test(e.message)) ||
+    (e?.info?.error?.code === 4001)
+  );
+}
+
 export class VoidRunHandler {
   constructor(modal, gameHandler) {
     this.modal = modal;
@@ -13,6 +64,7 @@ export class VoidRunHandler {
     this.rowConfigs = [];
     this.potLimits = null;
     this.lastBetAmount = null;
+    this.previewFetchedAt = null;
   }
 
   async showBetPanel() {
@@ -25,34 +77,45 @@ export class VoidRunHandler {
     } catch (e) {
       this.potLimits = null;
     }
+
+    let previewData = null;
     try {
-      if (this.rowConfigs.length === 0) {
-        const shuffleRes = await VoidRunService.shuffle(25);
-        this.rowConfigs = JSON.parse(shuffleRes.gameConfig).rows;
-      }
+      previewData = await VoidRunService.preview(25);
+      this.previewData = previewData;
+      this.previewFetchedAt = Date.now();
     } catch (e) {
-      this.rowConfigs = [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }];
+      console.warn('VoidRun preview failed, using fallback', e);
+      this.previewData = { rows: [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }], rowConfigs: [{ tiles: 3 }, { tiles: 4 }], preliminaryGameId: null, gameConfig: '{}' };
+      this.previewFetchedAt = null;
     }
 
-    const potEth = this.potLimits ? parseFloat(this.potLimits.potSizeEth || '0').toFixed(4) : '0';
-    const maxBetEth = this.potLimits ? parseFloat(this.potLimits.maxBetEth || '0').toFixed(4) : '0';
-    const maxPayoutEth = this.potLimits ? parseFloat(this.potLimits.maxPayoutEth || '0').toFixed(4) : '0';
+    const rows = (this.previewData?.rows || []).length ? this.previewData.rows : [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }];
+    const bottomRowsOnly = rows.slice(0, 6);
+    const rowsReversed = bottomRowsOnly.map((row, i) => ({ row, rowIdx: i })).reverse();
+    const previewBoardHtml = rowsReversed.map(({ row, rowIdx }) => `
+      <div class="voidrun-preview-row">
+        <span class="voidrun-preview-mult">${(row.multiplier || 0).toFixed(2)}x</span>
+        <div class="voidrun-preview-tiles">
+          ${Array.from({ length: row.tiles }).map(() => '<span class="voidrun-preview-tile"></span>').join('')}
+        </div>
+      </div>
+    `).join('');
 
     this.modal.setContent(`
       <style>
-        .voidrun-bet-layout { display: flex; gap: 24px; padding: 20px 24px; flex-wrap: wrap; align-items: flex-start; }
-        .voidrun-panel { flex: 1; min-width: 280px; max-width: 420px; }
-        .voidrun-back { margin-bottom: 16px; }
-        .voidrun-back button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.8); border-radius: 6px; cursor: pointer; font-size: 12px; font-family: inherit; transition: all 0.2s; }
-        .voidrun-back button:hover { border-color: rgba(255,255,255,0.4); color: #fff; background: rgba(255,255,255,0.05); }
-        .voidrun-header { margin-bottom: 20px; }
-        .voidrun-header h3 { color: #fff; font-size: 18px; font-weight: 600; margin: 0 0 6px 0; letter-spacing: 0.02em; }
-        .voidrun-header p { color: rgba(255,255,255,0.6); font-size: 13px; line-height: 1.4; margin: 0; }
-        .voidrun-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
-        .voidrun-stat { padding: 14px 10px; background: rgba(20,22,26,0.8); text-align: center; }
-        .voidrun-stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.5); margin-bottom: 4px; }
-        .voidrun-stat-value { font-size: 14px; font-weight: 600; color: #ffaa00; }
-        .voidrun-bet-section { margin-bottom: 20px; }
+        .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; }
+        .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+        .voidrun-game-area { min-width: 0; flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
+        .voidrun-preview-wrap { flex: 1 1 auto; min-height: 80px; max-height: 42vh; overflow-x: visible; overflow-y: auto; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; }
+        .voidrun-preview-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; padding: 12px 16px; margin-bottom: 8px; border-radius: 10px; background: rgba(30,35,42,0.7); border: 1px solid rgba(255,255,255,0.08); width: 100%; box-sizing: border-box; min-height: 52px; }
+        .voidrun-preview-mult { font-size: 14px; font-weight: 700; color: rgba(0,255,100,0.9); width: 56px; min-width: 56px; flex-shrink: 0; text-align: left; font-variant-numeric: tabular-nums; }
+        .voidrun-preview-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
+        .voidrun-preview-tile { width: 40px; height: 40px; min-width: 40px; min-height: 40px; border-radius: 8px; background: rgba(45,50,58,0.95); border: 2px solid rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
+        .voidrun-shuffle-row { margin-bottom: 16px; flex-shrink: 0; }
+        .voidrun-shuffle-row button { padding: 8px 16px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.9); border-radius: 8px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+        .voidrun-shuffle-row button:hover:not(:disabled) { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.35); }
+        .voidrun-shuffle-row button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .voidrun-bet-section { margin-bottom: 12px; flex-shrink: 0; }
         .voidrun-bet-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.5); margin-bottom: 8px; display: block; }
         .voidrun-bet-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
         .voidrun-bet-row input { width: 100px; padding: 10px 12px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #fff; font-size: 14px; transition: border-color 0.2s; }
@@ -60,8 +123,8 @@ export class VoidRunHandler {
         .voidrun-bet-btn { padding: 8px 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: rgba(255,255,255,0.9); border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; }
         .voidrun-bet-btn:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.25); }
         .voidrun-bet-btn.active { background: rgba(255,170,0,0.2); border-color: #ffaa00; color: #ffaa00; }
-        .voidrun-actions { display: flex; gap: 12px; flex-direction: column; }
-        .voidrun-actions .voidrun-btn-launch { width: 100%; padding: 14px 20px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; border: none; background: linear-gradient(135deg, #ffaa00 0%, #e69500 100%); color: #000; transition: transform 0.15s, box-shadow 0.2s; }
+        .voidrun-actions { display: flex; gap: 8px; flex-direction: column; flex-shrink: 0; padding-bottom: 4px; }
+        .voidrun-actions .voidrun-btn-launch { width: 100%; padding: 12px 18px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; border: none; background: linear-gradient(135deg, #ffaa00 0%, #e69500 100%); color: #000; transition: transform 0.15s, box-shadow 0.2s; }
         .voidrun-actions .voidrun-btn-launch:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(255,170,0,0.35); }
         .voidrun-actions .voidrun-btn-launch:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
         .voidrun-err { color: #f87171; font-size: 12px; margin-top: 8px; }
@@ -72,7 +135,7 @@ export class VoidRunHandler {
         .voidrun-lb-tab { padding: 8px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: rgba(255,255,255,0.55); cursor: pointer; transition: all 0.2s; }
         .voidrun-lb-tab:hover { color: rgba(255,255,255,0.9); border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.08); }
         .voidrun-lb-tab.active { background: rgba(0,255,100,0.15); border-color: rgba(0,255,100,0.5); color: #00ff64; box-shadow: 0 0 12px rgba(0,255,100,0.2); }
-        #voidrun-leaderboard-list { max-height: 380px; overflow-y: auto; border-radius: 10px; background: rgba(0,0,0,0.25); padding: 6px 4px; }
+        #voidrun-leaderboard-list { max-height: 320px; overflow-y: auto; border-radius: 10px; background: rgba(0,0,0,0.25); padding: 6px 4px; }
         #voidrun-leaderboard-list::-webkit-scrollbar { width: 6px; }
         #voidrun-leaderboard-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 3px; }
         #voidrun-leaderboard-list::-webkit-scrollbar-thumb { background: rgba(255,170,0,0.3); border-radius: 3px; }
@@ -82,28 +145,65 @@ export class VoidRunHandler {
         .voidrun-lb-rank { color: rgba(255,255,255,0.45); font-weight: 600; margin-right: 12px; min-width: 28px; font-variant-numeric: tabular-nums; }
         .voidrun-lb-addr { color: rgba(255,255,255,0.92); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 12px; }
         .voidrun-lb-amount { color: #00ff64; font-weight: 700; white-space: nowrap; margin-left: 10px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+        /* Board rows when playing in same panel (scrollable; fixed max-height so scroll always works) */
+        #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 180px; max-height: 55vh; overflow-x: visible; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 18px; align-items: stretch; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); justify-content: flex-start; }
+        #voidrun-controls { flex-shrink: 0; margin-top: 12px; }
+        .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; min-width: 0; padding: 12px 16px; margin-bottom: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
+        .voidrun-board-row.current { background: rgba(0,255,100,0.18); border-color: #00ff64; box-shadow: 0 0 24px rgba(0,255,100,0.3), inset 0 0 24px rgba(0,255,100,0.06); }
+        .voidrun-board-row.past { background: rgba(50,58,68,0.7); border-color: rgba(255,255,255,0.2); }
+        .voidrun-board-row.future { opacity: 0.55; border-color: rgba(255,255,255,0.08); background: rgba(25,28,34,0.7); }
+        .voidrun-row-mult { width: 64px; min-width: 64px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+        .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 10px rgba(0,255,100,0.6); }
+        .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.9); }
+        .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.45); }
+        .voidrun-row-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
+        .voidrun-tile { width: 46px; height: 46px; min-width: 46px; min-height: 46px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+        .voidrun-tile.clickable { border-color: #00ff64; background: rgba(0,255,100,0.2); box-shadow: 0 0 12px rgba(0,255,100,0.4), inset 0 0 0 1px rgba(0,255,100,0.3); }
+        .voidrun-tile.clickable:hover { background: rgba(0,255,100,0.4); border-color: #00ff64; box-shadow: 0 0 18px rgba(0,255,100,0.5); transform: scale(1.06); }
+        .voidrun-tile.safe { background: rgba(0,255,100,0.5); border-color: #00ff64; box-shadow: 0 0 10px rgba(0,255,100,0.4); }
+        .voidrun-tile.death { background: rgba(255,80,80,0.6); border-color: #ff5050; box-shadow: 0 0 10px rgba(255,80,80,0.4); }
+        .voidrun-tile.death-hit { border-width: 3px; border-color: #ff2222; box-shadow: 0 0 16px rgba(255,50,50,0.8); background: rgba(255,60,60,0.85); }
+        .voidrun-tile.past { opacity: 0.95; border-color: rgba(255,255,255,0.45); background: rgba(70,75,80,0.7); }
+        .voidrun-tile.future { opacity: 0.55; border-color: rgba(255,255,255,0.25); background: rgba(40,45,50,0.6); }
+        .voidrun-tile:disabled { cursor: not-allowed; }
+        .voidrun-cashout-section { margin-top: 4px; margin-bottom: 0; padding: 14px 18px; background: rgba(0,255,100,0.1); border: 1px solid rgba(0,255,100,0.35); border-radius: 10px; text-align: center; width: 100%; box-sizing: border-box; flex-shrink: 0; }
+        .voidrun-payout-display { font-size: 18px; font-weight: bold; color: #00ff64; margin-bottom: 10px; }
+        .voidrun-cashout { width: 100%; padding: 12px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; transition: background 0.2s, opacity 0.2s; }
+        .voidrun-cashout:hover:not(:disabled):not(.voidrun-cashout--disabled) { background: #33ff88; }
+        .voidrun-cashout:disabled, .voidrun-cashout.voidrun-cashout--disabled { background: rgba(120,120,120,0.5); color: rgba(255,255,255,0.7); cursor: not-allowed; }
+        .voidrun-controls-shuffle { margin-top: 10px; }
+        .voidrun-controls-shuffle button { padding: 8px 16px; background: transparent; border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.85); border-radius: 8px; font-size: 12px; cursor: pointer; }
+        .voidrun-controls-shuffle button:hover:not(:disabled) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.5); }
+        .voidrun-result-inpanel { text-align: center; padding: 16px; margin-bottom: 12px; background: rgba(0,255,100,0.1); border: 1px solid rgba(0,255,100,0.35); border-radius: 10px; }
+        .voidrun-result-inpanel.lost { background: rgba(255,80,80,0.1); border-color: rgba(255,80,80,0.35); }
+        .voidrun-result-inpanel h3 { margin: 0 0 8px 0; font-size: 16px; }
+        .voidrun-result-inpanel.won h3 { color: #00ff64; }
+        .voidrun-result-inpanel.lost h3 { color: #ff6b6b; }
+        .voidrun-btn-new-inpanel { width: 100%; padding: 12px 18px; margin-top: 10px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
+        .voidrun-btn-new-inpanel:hover { background: #33ff88; }
+        .voidrun-msg { color: #ff6b6b; font-size: 12px; margin-top: 8px; text-align: center; }
       </style>
       <div class="voidrun-bet-layout">
         <div class="voidrun-panel">
-          <div class="voidrun-back"><button type="button" data-action="voidrun-back">← Back</button></div>
-          <div class="voidrun-header">
-            <h3>Void Run</h3>
-            <p>Step through tiles. Multiplier grows — cash out or hit the void.</p>
-          </div>
-          <div class="voidrun-stats">
-            <div class="voidrun-stat"><span class="voidrun-stat-label">Pot</span><div class="voidrun-stat-value">${potEth} SOMI</div></div>
-            <div class="voidrun-stat"><span class="voidrun-stat-label">Max bet</span><div class="voidrun-stat-value">${maxBetEth} SOMI</div></div>
-            <div class="voidrun-stat"><span class="voidrun-stat-label">Max payout</span><div class="voidrun-stat-value">${maxPayoutEth} SOMI</div></div>
-          </div>
-          <div class="voidrun-bet-section">
-            <label class="voidrun-bet-label" for="voidrun-bet-amount">Bet (SOMI)</label>
-            <div class="voidrun-bet-row">
-              <input type="text" id="voidrun-bet-amount" value="${this.lastBetAmount != null ? String(this.lastBetAmount) : '0.001'}" placeholder="0.001" />
-              ${['0.001', '0.01', '0.1'].map(amt => `<button type="button" class="voidrun-bet-btn" data-bet="${amt}">${amt}</button>`).join('')}
+          <div class="voidrun-game-area">
+            <div class="voidrun-preview-wrap" id="voidrun-game-grid">
+              ${previewBoardHtml}
             </div>
           </div>
-          <div class="voidrun-actions">
-            <button type="button" class="voidrun-btn voidrun-btn-launch" id="voidrun-launch" data-action="voidrun-launch" ${!walletAddress || !hasContract ? 'disabled' : ''}>Launch Void Run</button>
+          <div id="voidrun-controls">
+            <div class="voidrun-shuffle-row">
+              <button type="button" id="voidrun-preview-shuffle" data-action="voidrun-preview-shuffle">Shuffle path</button>
+            </div>
+            <div class="voidrun-bet-section">
+              <label class="voidrun-bet-label" for="voidrun-bet-amount">Bet (SOMI)</label>
+              <div class="voidrun-bet-row">
+                <input type="text" id="voidrun-bet-amount" value="${this.lastBetAmount != null ? String(this.lastBetAmount) : '0.001'}" placeholder="0.001" />
+                ${['0.001', '0.01', '0.1'].map(amt => `<button type="button" class="voidrun-bet-btn" data-bet="${amt}">${amt}</button>`).join('')}
+              </div>
+            </div>
+            <div class="voidrun-actions">
+              <button type="button" class="voidrun-btn voidrun-btn-launch" id="voidrun-launch" data-action="voidrun-launch" ${!walletAddress || !hasContract ? 'disabled' : ''}>Launch Void Run</button>
+            </div>
           </div>
           ${!hasContract ? '<p class="voidrun-err">VoidRun contract not configured.</p>' : ''}
           <div id="voidrun-message" class="voidrun-err" style="display: none;"></div>
@@ -119,6 +219,10 @@ export class VoidRunHandler {
         </div>
       </div>
     `);
+
+    this.modal.setTitle('Void Run');
+    this.modal.setHeaderBack(true, () => this.backToGameHouse());
+    this.modal.setModalClass('modal--voidrun', true);
 
     this.lastBetAmount = null;
     const betInput = this.modal.bodyEl.querySelector('#voidrun-bet-amount');
@@ -180,7 +284,34 @@ export class VoidRunHandler {
       });
     });
 
-    this.modal.bodyEl.querySelector('[data-action="voidrun-back"]').addEventListener('click', () => this.backToGameHouse());
+    const previewBoardEl = this.modal.bodyEl.querySelector('#voidrun-game-grid');
+    const shufflePreviewBtn = this.modal.bodyEl.querySelector('#voidrun-preview-shuffle');
+    if (shufflePreviewBtn && previewBoardEl) {
+      shufflePreviewBtn.addEventListener('click', async () => {
+        shufflePreviewBtn.disabled = true;
+        shufflePreviewBtn.textContent = '…';
+        try {
+          const next = await VoidRunService.preview(25);
+          this.previewData = next;
+          this.previewFetchedAt = Date.now();
+          const rows = next.rows || [];
+          const bottomRowsOnly = rows.slice(0, 6);
+          const rowsReversed = bottomRowsOnly.map((row, i) => ({ row, rowIdx: i })).reverse();
+          previewBoardEl.innerHTML = rowsReversed.map(({ row }) => `
+            <div class="voidrun-preview-row">
+              <span class="voidrun-preview-mult">${(row.multiplier || 0).toFixed(2)}x</span>
+              <div class="voidrun-preview-tiles">
+                ${Array.from({ length: row.tiles }).map(() => '<span class="voidrun-preview-tile"></span>').join('')}
+              </div>
+            </div>
+          `).join('');
+        } catch (e) {
+          console.warn('Preview shuffle failed', e);
+        }
+        shufflePreviewBtn.disabled = false;
+        shufflePreviewBtn.textContent = 'Shuffle path';
+      });
+    }
 
     launchBtn.addEventListener('click', async () => {
       const walletAddress = this.modal.walletAddress;
@@ -209,9 +340,17 @@ export class VoidRunHandler {
       launchBtn.disabled = true;
       setMessage('Creating game...');
 
+      const rowConfigsForApi = (this.previewData?.rowConfigs || []).length
+        ? this.previewData.rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
+        : [{ tiles: 3 }, { tiles: 4 }];
+      const previewExpired = this.previewFetchedAt != null && (Date.now() - this.previewFetchedAt > PREVIEW_TTL_MS);
+      const reservedId = previewExpired ? null : (this.previewData?.preliminaryGameId || null);
+      if (previewExpired) {
+        setMessage('Path expired (10 min). A new path will be generated for this game.');
+      }
+
       try {
-        const rowConfigsForApi = this.rowConfigs.map(r => ({ tiles: r.tiles }));
-        const gameData = await VoidRunService.createGame(walletAddress, betWei.toString(), rowConfigsForApi);
+        const gameData = await VoidRunService.createGame(walletAddress, betWei.toString(), rowConfigsForApi, reservedId);
 
         const provider = new ethers.BrowserProvider(window.ethereum);
         const signer = await provider.getSigner();
@@ -242,7 +381,7 @@ export class VoidRunHandler {
         }
 
         const onChainIdStr = typeof onChainGameId === 'bigint' ? onChainGameId.toString() : String(onChainGameId);
-        this.showBoard({
+        this.switchToPlayingInPlace({
           ...gameData,
           onChainGameId: onChainIdStr,
           betAmount: betStr,
@@ -250,6 +389,11 @@ export class VoidRunHandler {
         }, { currentRow: 0, selectedTiles: [] });
       } catch (e) {
         console.error('VoidRun launch error:', e);
+        if (isUserRejectedError(e)) {
+          setMessage('User rejected');
+          launchBtn.disabled = false;
+          return;
+        }
         const data = e?.data || e?.error?.data || e?.info?.error?.data;
         const isInvalidSignature = typeof data === 'string' && (data.startsWith('0xfce698f7') || data.includes('fce698f7'));
         if (isInvalidSignature) {
@@ -263,12 +407,227 @@ export class VoidRunHandler {
     });
   }
 
+  /** Build board rows HTML (row 0 at bottom; user can scroll up to see top row). */
+  buildBoardRowsHtml(gameData, gameState) {
+    const gameConfig = typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig;
+    const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
+    const currentRowIndex = gameState.currentRow;
+    const revealedRows = this.revealedRows instanceof Map ? this.revealedRows : new Map();
+    const isGameOverLost = !!this.isGameOverLost;
+    const lostAtRow = this.lostAtRow;
+    const lostAtTile = this.lostAtTile;
+    const selectedTile = this.selectedTile;
+    const rowsReversed = [...rows].map((row, i) => ({ row, rowIdx: i })).reverse();
+    const activeRowIndex = isGameOverLost ? (lostAtRow != null ? lostAtRow : currentRowIndex) : currentRowIndex;
+    return rowsReversed.map(({ row, rowIdx }) => {
+      const isCurrent = rowIdx === activeRowIndex;
+      const isPast = rowIdx < currentRowIndex;
+      const isFuture = rowIdx > currentRowIndex;
+      const rev = revealedRows.get(rowIdx);
+      return `
+        <div class="voidrun-board-row ${isCurrent ? 'current' : ''} ${isPast ? 'past' : ''} ${isFuture ? 'future' : ''} ${isGameOverLost ? 'revealed' : ''}" data-row="${rowIdx}">
+          <div class="voidrun-row-mult">${(row.multiplier || 0).toFixed(2)}x</div>
+          <div class="voidrun-row-tiles">
+            ${Array.from({ length: row.tiles }).map((_, tileIdx) => {
+              const isSelected = rev?.selected === tileIdx;
+              const isDeath = rev?.death === tileIdx;
+              const revealed = isSelected || isDeath;
+              const isHitTile = isGameOverLost && rowIdx === lostAtRow && tileIdx === lostAtTile;
+              let cls = 'voidrun-tile';
+              if (isSelected && !isDeath) cls += ' safe';
+              else if (isDeath) cls += ' death';
+              if (isHitTile) cls += ' death-hit';
+              else if (isCurrent && !isGameOverLost) cls += ' clickable';
+              else if (isPast && !isDeath) cls += ' past';
+              else if (!isDeath) cls += ' future';
+              const disabled = !isCurrent || isGameOverLost || selectedTile !== null;
+              return `<button type="button" class="${cls}" data-row="${rowIdx}" data-tile="${tileIdx}" ${disabled ? 'disabled' : ''}>${revealed ? (isDeath ? '✕' : '✓') : ''}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  /** Build controls HTML for in-panel (playing / won / lost). */
+  buildPanelControlsHtml(gameData, gameState) {
+    const gameConfig = typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig;
+    const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
+    const currentRowIndex = gameState.currentRow;
+    const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
+    const betAmount = parseFloat(gameData.betAmount || '0.001');
+    const payoutAmount = betAmount * cashOutMultiplier;
+    const isFirstStep = currentRowIndex === 0;
+    const isGameOverWon = !!this.isGameOverWon;
+    const isGameOverLost = !!this.isGameOverLost;
+
+    if (isGameOverWon) {
+      return `
+        <div class="voidrun-result-inpanel won">
+          <h3>VoidRun Victory!</h3>
+          <p>You cashed out at <strong>${cashOutMultiplier.toFixed(2)}x</strong> · ${payoutAmount.toFixed(4)} SOMI</p>
+          <button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new">New Void Run</button>
+        </div>
+      `;
+    }
+    if (isGameOverLost) {
+      return `
+        <div class="voidrun-result-inpanel lost">
+          <h3>Void Collapse</h3>
+          <p>You hit the void tile. All death tiles are shown above.</p>
+          <button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new-after-lose">New Void Run</button>
+        </div>
+      `;
+    }
+    return `
+      <div id="voidrun-board-msg" class="voidrun-msg" style="display: none;"></div>
+      <div class="voidrun-cashout-section">
+        <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x · ${payoutAmount.toFixed(4)} SOMI</div>
+        <button type="button" class="voidrun-cashout ${isFirstStep ? 'voidrun-cashout--disabled' : ''}" id="voidrun-cashout-btn" ${this.cashingOut || isFirstStep ? 'disabled' : ''}>CASH OUT</button>
+        ${isFirstStep ? `<div class="voidrun-controls-shuffle"><button type="button" id="voidrun-board-shuffle-btn">Shuffle path</button></div>` : ''}
+      </div>
+    `;
+  }
+
+  /** Switch to playing state in the same panel (no new screen). */
+  switchToPlayingInPlace(gameData, gameState) {
+    this.voidrunGameData = gameData;
+    this.voidrunGameState = gameState;
+    this.isGameOverWon = false;
+    this.isGameOverLost = false;
+    this.revealedRows = new Map();
+    this.lostAtRow = null;
+    this.lostAtTile = null;
+    this.selectedTile = null;
+
+    const gameGrid = this.modal.bodyEl.querySelector('#voidrun-game-grid');
+    const controlsWrap = this.modal.bodyEl.querySelector('#voidrun-controls');
+    if (!gameGrid || !controlsWrap) {
+      this.showBoard(gameData, gameState);
+      return;
+    }
+
+    const rowsHtml = this.buildBoardRowsHtml(gameData, gameState);
+    gameGrid.id = 'voidrun-board-rows';
+    gameGrid.className = 'voidrun-board-rows-inpanel';
+    gameGrid.innerHTML = rowsHtml;
+
+    controlsWrap.innerHTML = this.buildPanelControlsHtml(gameData, gameState);
+
+    const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig).rows || [];
+    this.attachBoardListenersInPanel(gameData, gameState, rows);
+
+    const container = this.modal.bodyEl.querySelector('#voidrun-board-rows');
+    const currentRowIndex = gameState.currentRow;
+    if (container && rows.length > 0) {
+      const runScroll = () => applyBoardScroll(container, currentRowIndex, rows.length);
+      runScroll();
+      requestAnimationFrame(runScroll);
+      setTimeout(runScroll, 0);
+      setTimeout(runScroll, 120);
+    }
+  }
+
+  /** Re-render board and controls in place (after tile click, cashout, lose, shuffle). @param {string} [message] - optional message to show in #voidrun-board-msg after render */
+  renderBoardInPlace(message = '') {
+    const gameData = this.voidrunGameData;
+    const gameState = this.voidrunGameState;
+    if (!gameData || !gameState) return;
+
+    const controlsWrap = this.modal.bodyEl.querySelector('#voidrun-controls');
+    const boardRowsEl = this.modal.bodyEl.querySelector('#voidrun-board-rows');
+    if (!controlsWrap || !boardRowsEl) {
+      this.showBoard(gameData, gameState);
+      return;
+    }
+
+    const rowsHtml = this.buildBoardRowsHtml(gameData, gameState);
+    boardRowsEl.innerHTML = rowsHtml;
+    controlsWrap.innerHTML = this.buildPanelControlsHtml(gameData, gameState);
+
+    if (message) {
+      const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
+      if (msgEl) {
+        msgEl.textContent = message;
+        msgEl.style.display = 'block';
+      }
+    }
+
+    const gameConfig = typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig;
+    const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
+    this.attachBoardListenersInPanel(gameData, gameState, rows);
+
+    if (boardRowsEl && rows.length > 0) {
+      const currentRowIndex = gameState.currentRow;
+      const runScroll = () => applyBoardScroll(boardRowsEl, currentRowIndex, rows.length);
+      runScroll();
+      requestAnimationFrame(runScroll);
+      setTimeout(runScroll, 50);
+    }
+  }
+
+  /** Attach tile click, cashout, shuffle, new-game listeners when in panel. */
+  attachBoardListenersInPanel(gameData, gameState, rows) {
+    const walletAddress = gameData._playerAddress || this.modal.walletAddress;
+
+    this.modal.bodyEl.querySelector('[data-action="voidrun-new"]')?.addEventListener('click', () => {
+      this.isGameOverWon = false;
+      this.revealedRows = new Map();
+      this.showBetPanel();
+    });
+    this.modal.bodyEl.querySelector('[data-action="voidrun-new-after-lose"]')?.addEventListener('click', () => {
+      this.isGameOverLost = false;
+      this.lostAtRow = null;
+      this.lostAtTile = null;
+      this.revealedRows = new Map();
+      this.showBetPanel();
+    });
+
+    const boardShuffleBtn = this.modal.bodyEl.querySelector('#voidrun-board-shuffle-btn');
+    if (boardShuffleBtn && gameState.currentRow === 0) {
+      boardShuffleBtn.addEventListener('click', async () => {
+        boardShuffleBtn.disabled = true;
+        boardShuffleBtn.textContent = '…';
+        try {
+          const res = await VoidRunService.reshuffle(gameData.preliminaryGameId, walletAddress);
+          this.voidrunGameData = { ...gameData, gameConfig: res.gameConfig, rows: res.rows || gameData.rows };
+          this.voidrunGameState = { currentRow: 0, selectedTiles: [] };
+          this.revealedRows = new Map();
+          this.renderBoardInPlace();
+        } catch (e) {
+          console.error('Shuffle path error:', e);
+          const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
+          if (msgEl) {
+            msgEl.textContent = isUserRejectedError(e) ? 'User rejected' : (e?.body?.error || e?.message || 'Shuffle failed');
+            msgEl.style.display = 'block';
+          }
+          boardShuffleBtn.disabled = false;
+          boardShuffleBtn.textContent = 'Shuffle path';
+        }
+      });
+    }
+
+    const cashoutBtn = this.modal.bodyEl.querySelector('#voidrun-cashout-btn');
+    if (cashoutBtn && !this.cashingOut) {
+      cashoutBtn.addEventListener('click', () => this.doCashOut(gameData, gameState, rows, walletAddress));
+    }
+
+    this.modal.bodyEl.querySelectorAll('.voidrun-tile.clickable').forEach(btn => {
+      if (btn.disabled) return;
+      btn.addEventListener('click', () => {
+        const rowIdx = parseInt(btn.dataset.row, 10);
+        const tileIdx = parseInt(btn.dataset.tile, 10);
+        this.onTileClick(gameData, gameState, rows, rowIdx, tileIdx, walletAddress);
+      });
+    });
+  }
+
   showBoard(gameData, gameState) {
     this.voidrunGameData = gameData;
     this.voidrunGameState = gameState;
     const walletAddress = gameData._playerAddress || this.modal.walletAddress;
     const gameConfig = typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig;
-    const rows = gameConfig.rows || [];
+    const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
     const currentRowIndex = gameState.currentRow;
     const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
     const betAmount = parseFloat(gameData.betAmount || '0.001');
@@ -276,29 +635,34 @@ export class VoidRunHandler {
     const isFirstStep = currentRowIndex === 0;
     const revealedRows = this.revealedRows instanceof Map ? this.revealedRows : new Map();
     const isGameOverLost = !!this.isGameOverLost;
+    const lostAtRow = this.lostAtRow;
+    const lostAtTile = this.lostAtTile;
     const selectedTile = this.selectedTile;
 
-    // Render rows bottom-to-top: row 0 at bottom, progression goes upward
+    // Render rows bottom-to-top: row 0 at bottom; when eliminated, green row stays on lost row
+    const activeRowIndex = isGameOverLost ? (lostAtRow != null ? lostAtRow : currentRowIndex) : currentRowIndex;
     const rowsReversed = [...rows].map((row, i) => ({ row, rowIdx: i })).reverse();
     const rowsHtml = rowsReversed.map(({ row, rowIdx }) => {
-      const isCurrent = rowIdx === currentRowIndex;
+      const isCurrent = rowIdx === activeRowIndex;
       const isPast = rowIdx < currentRowIndex;
       const isFuture = rowIdx > currentRowIndex;
       const rev = revealedRows.get(rowIdx);
       return `
-        <div class="voidrun-board-row ${isCurrent ? 'current' : ''} ${isPast ? 'past' : ''} ${isFuture ? 'future' : ''}" data-row="${rowIdx}">
+        <div class="voidrun-board-row ${isCurrent ? 'current' : ''} ${isPast ? 'past' : ''} ${isFuture ? 'future' : ''} ${isGameOverLost ? 'revealed' : ''}" data-row="${rowIdx}">
           <div class="voidrun-row-mult">${(row.multiplier || 0).toFixed(2)}x</div>
           <div class="voidrun-row-tiles">
             ${Array.from({ length: row.tiles }).map((_, tileIdx) => {
               const isSelected = rev?.selected === tileIdx;
               const isDeath = rev?.death === tileIdx;
               const revealed = isSelected || isDeath;
+              const isHitTile = isGameOverLost && rowIdx === lostAtRow && tileIdx === lostAtTile;
               let cls = 'voidrun-tile';
-              if (isSelected && !isGameOverLost) cls += ' safe';
+              if (isSelected && !isDeath) cls += ' safe';
               else if (isDeath) cls += ' death';
+              if (isHitTile) cls += ' death-hit';
               else if (isCurrent && !isGameOverLost) cls += ' clickable';
-              else if (isPast) cls += ' past';
-              else cls += ' future';
+              else if (isPast && !isDeath) cls += ' past';
+              else if (!isDeath) cls += ' future';
               const disabled = !isCurrent || isGameOverLost || selectedTile !== null;
               return `<button type="button" class="${cls}" data-row="${rowIdx}" data-tile="${tileIdx}" ${disabled ? 'disabled' : ''}>${revealed ? (isDeath ? '✕' : '✓') : ''}</button>`;
             }).join('')}
@@ -311,25 +675,23 @@ export class VoidRunHandler {
 
     this.modal.setContent(`
       <style>
-        .voidrun-board { padding: 12px; text-align: center; display: flex; flex-direction: column; align-items: center; }
-        #voidrun-board-rows { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; padding: 4px 0; align-items: center; width: 100%; }
-        .voidrun-board-back { margin-bottom: 10px; display: flex; justify-content: flex-start; width: 100%; }
-        .voidrun-board-back button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: transparent; border: 1px solid rgba(255,255,255,0.25); color: rgba(255,255,255,0.85); border-radius: 4px; cursor: pointer; font-size: 11px; font-family: inherit; transition: border-color 0.2s, color 0.2s; }
-        .voidrun-board-back button:hover { border-color: rgba(255,255,255,0.5); color: #fff; }
-        .voidrun-board-row { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; padding: 10px 14px; margin-bottom: 6px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.2); background: rgba(40,45,50,0.6); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
-        .voidrun-board-row.current { background: rgba(0,255,100,0.22); border-color: #00ff64; box-shadow: 0 0 20px rgba(0,255,100,0.35), inset 0 0 30px rgba(0,255,100,0.08); }
-        .voidrun-board-row.past { background: rgba(60,70,75,0.5); border-color: rgba(255,255,255,0.25); }
-        .voidrun-board-row.future { opacity: 0.6; border-color: rgba(255,255,255,0.15); background: rgba(30,35,40,0.5); }
-        .voidrun-row-mult { width: 60px; text-align: right; font-weight: bold; font-size: 15px; }
-        .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 8px rgba(0,255,100,0.6); }
-        .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.85); }
-        .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.5); }
-        .voidrun-row-tiles { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-        .voidrun-tile { width: 42px; height: 42px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.4); background: rgba(50,55,60,0.9); color: #fff; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
+        .voidrun-board { padding: 20px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; box-sizing: border-box; }
+        #voidrun-board-rows { display: flex; flex-direction: column; gap: 8px; max-height: 58vh; min-height: 260px; overflow-x: visible; overflow-y: auto; padding: 16px 20px; align-items: stretch; width: 100%; max-width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.97) 0%, rgba(8,10,12,0.98) 100%); border: 1px solid rgba(0,255,100,0.2); border-radius: 14px; }
+        .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; min-width: 0; padding: 14px 20px; margin-bottom: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
+        .voidrun-board-row.current { background: rgba(0,255,100,0.18); border-color: #00ff64; box-shadow: 0 0 24px rgba(0,255,100,0.3), inset 0 0 24px rgba(0,255,100,0.06); }
+        .voidrun-board-row.past { background: rgba(50,58,68,0.7); border-color: rgba(255,255,255,0.2); }
+        .voidrun-board-row.future { opacity: 0.55; border-color: rgba(255,255,255,0.08); background: rgba(25,28,34,0.7); }
+        .voidrun-row-mult { width: 64px; min-width: 64px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+        .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 10px rgba(0,255,100,0.6); }
+        .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.9); }
+        .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.45); }
+        .voidrun-row-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
+        .voidrun-tile { width: 46px; height: 46px; min-width: 46px; min-height: 46px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
         .voidrun-tile.clickable { border-color: #00ff64; background: rgba(0,255,100,0.2); box-shadow: 0 0 12px rgba(0,255,100,0.4), inset 0 0 0 1px rgba(0,255,100,0.3); }
         .voidrun-tile.clickable:hover { background: rgba(0,255,100,0.4); border-color: #00ff64; box-shadow: 0 0 18px rgba(0,255,100,0.5); transform: scale(1.06); }
         .voidrun-tile.safe { background: rgba(0,255,100,0.5); border-color: #00ff64; box-shadow: 0 0 10px rgba(0,255,100,0.4); }
         .voidrun-tile.death { background: rgba(255,80,80,0.6); border-color: #ff5050; box-shadow: 0 0 10px rgba(255,80,80,0.4); }
+        .voidrun-tile.death-hit { border-width: 3px; border-color: #ff2222; box-shadow: 0 0 16px rgba(255,50,50,0.8); background: rgba(255,60,60,0.85); }
         .voidrun-tile.past { opacity: 0.95; border-color: rgba(255,255,255,0.45); background: rgba(70,75,80,0.7); }
         .voidrun-tile.future { opacity: 0.55; border-color: rgba(255,255,255,0.25); background: rgba(40,45,50,0.6); }
         .voidrun-tile:disabled { cursor: not-allowed; }
@@ -348,10 +710,14 @@ export class VoidRunHandler {
         .voidrun-result.lost h3 { color: #ff6b6b; }
         .voidrun-result button { margin-top: 12px; padding: 10px 20px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
         .voidrun-result-note { font-size: 11px; color: rgba(255,255,255,0.65); margin-top: 8px; max-width: 280px; margin-left: auto; margin-right: auto; }
+        .voidrun-lost-footer { margin-top: 20px; padding: 20px; background: rgba(255,80,80,0.1); border: 1px solid rgba(255,80,80,0.3); border-radius: 10px; text-align: center; }
+        .voidrun-lost-title { color: #ff6b6b; font-weight: 700; font-size: 16px; margin: 0 0 8px 0; }
+        .voidrun-lost-note { color: rgba(255,255,255,0.7); font-size: 12px; margin: 0 0 16px 0; }
+        .voidrun-btn-new { padding: 12px 24px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
+        .voidrun-btn-new:hover { background: #33ff88; }
         .voidrun-msg { color: #ff6b6b; font-size: 12px; margin-top: 8px; text-align: center; }
       </style>
       <div class="voidrun-board">
-        <div class="voidrun-board-back"><button type="button" data-action="voidrun-back">← Back</button></div>
         ${isGameOverWon ? `
           <div class="voidrun-result">
             <h3>VoidRun Victory!</h3>
@@ -360,11 +726,11 @@ export class VoidRunHandler {
             <button type="button" data-action="voidrun-new">New VoidRun</button>
           </div>
         ` : isGameOverLost ? `
-          <div class="voidrun-result lost">
-            <h3>Void Collapse</h3>
-            <p>You hit the void tile.</p>
-            <p class="voidrun-result-note">Click below to finalize this game (no extra bet), then enter a new bet to play again.</p>
-            <button type="button" data-action="voidrun-new-after-lose" id="voidrun-new-after-lose-btn">New VoidRun</button>
+          <div id="voidrun-board-rows">${rowsHtml}</div>
+          <div class="voidrun-lost-footer">
+            <p class="voidrun-lost-title">Void Collapse</p>
+            <p class="voidrun-lost-note">You hit the void tile (marked in red). All death tiles are shown above.</p>
+            <button type="button" class="voidrun-btn-new" data-action="voidrun-new-after-lose" id="voidrun-new-after-lose-btn">New Void Run</button>
           </div>
         ` : `
           <div id="voidrun-board-rows">${rowsHtml}</div>
@@ -378,25 +744,18 @@ export class VoidRunHandler {
       </div>
     `);
 
-    // Scroll so current row is visible without jumping to top (set scrollTop directly on container)
+    this.modal.setTitle('Void Run');
+    this.modal.setHeaderBack(true, () => this.backToGameHouse());
+    this.modal.setModalClass('modal--voidrun', true);
+
     const rowsContainer = this.modal.bodyEl.querySelector('#voidrun-board-rows');
-    const currentRowEl = this.modal.bodyEl.querySelector('.voidrun-board-row.current');
-    if (rowsContainer) {
-      requestAnimationFrame(() => {
-        if (currentRowEl) {
-          const rowTop = currentRowEl.offsetTop;
-          const rowHeight = currentRowEl.offsetHeight;
-          const containerHeight = rowsContainer.clientHeight;
-          const maxScroll = rowsContainer.scrollHeight - containerHeight;
-          const targetScroll = Math.max(0, Math.min(maxScroll, rowTop - Math.floor(containerHeight / 2) + Math.floor(rowHeight / 2)));
-          rowsContainer.scrollTop = targetScroll;
-        } else {
-          rowsContainer.scrollTop = rowsContainer.scrollHeight;
-        }
-      });
+    if (rowsContainer && rows.length > 0) {
+      const runScroll = () => applyBoardScroll(rowsContainer, currentRowIndex, rows.length);
+      runScroll();
+      requestAnimationFrame(runScroll);
+      setTimeout(runScroll, 100);
     }
 
-    this.modal.bodyEl.querySelector('[data-action="voidrun-back"]')?.addEventListener('click', () => this.backToGameHouse());
     this.modal.bodyEl.querySelector('[data-action="voidrun-new"]')?.addEventListener('click', () => {
       this.isGameOverWon = false;
       this.revealedRows = new Map();
@@ -405,33 +764,10 @@ export class VoidRunHandler {
 
     const newAfterLoseBtn = this.modal.bodyEl.querySelector('#voidrun-new-after-lose-btn');
     if (newAfterLoseBtn) {
-      newAfterLoseBtn.addEventListener('click', async () => {
-        newAfterLoseBtn.disabled = true;
-        newAfterLoseBtn.textContent = 'Finalizing…';
-        try {
-          const loseData = await VoidRunService.lose(
-            gameData.onChainGameId,
-            JSON.stringify({ currentRow: gameState.currentRow, selectedTiles: gameState.selectedTiles }),
-            gameData.preliminaryGameId,
-            walletAddress
-          );
-          const provider = new ethers.BrowserProvider(window.ethereum);
-          const signer = await provider.getSigner();
-          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
-          await contract.markGameAsLost(
-            BigInt(gameData.onChainGameId),
-            JSON.stringify({ currentRow: gameState.currentRow, selectedTiles: gameState.selectedTiles }),
-            loseData.gameSeed,
-            BigInt(loseData.deadline),
-            loseData.serverSignature
-          );
-        } catch (e) {
-          console.error('markGameAsLost error:', e);
-          newAfterLoseBtn.disabled = false;
-          newAfterLoseBtn.textContent = 'New VoidRun';
-          return;
-        }
+      newAfterLoseBtn.addEventListener('click', () => {
         this.isGameOverLost = false;
+        this.lostAtRow = null;
+        this.lostAtTile = null;
         this.revealedRows = new Map();
         this.showBetPanel();
       });
@@ -444,7 +780,7 @@ export class VoidRunHandler {
         boardShuffleBtn.textContent = '…';
         try {
           const res = await VoidRunService.reshuffle(gameData.preliminaryGameId, walletAddress);
-          this.voidrunGameData = { ...gameData, gameConfig: res.gameConfig };
+          this.voidrunGameData = { ...gameData, gameConfig: res.gameConfig, rows: res.rows || gameData.rows };
           this.voidrunGameState = { currentRow: 0, selectedTiles: [] };
           this.revealedRows = new Map();
           this.showBoard(this.voidrunGameData, this.voidrunGameState);
@@ -452,7 +788,7 @@ export class VoidRunHandler {
           console.error('Shuffle path error:', e);
           const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
           if (msgEl) {
-            msgEl.textContent = e?.body?.error || e?.message || 'Shuffle failed';
+            msgEl.textContent = isUserRejectedError(e) ? 'User rejected' : (e?.body?.error || e?.message || 'Shuffle failed');
             msgEl.style.display = 'block';
           }
           boardShuffleBtn.disabled = false;
@@ -505,29 +841,54 @@ export class VoidRunHandler {
 
       if (result.isDeathTile) {
         this.isGameOverLost = true;
-        const deathRes = await VoidRunService.getAllDeathTiles(gameData.preliminaryGameId, playerAddr || walletAddress);
-        if (deathRes?.deathTiles) {
-          Object.entries(deathRes.deathTiles).forEach(([r, pos]) => {
-            const ri = parseInt(r, 10);
-            if (!this.revealedRows.has(ri)) this.revealedRows.set(ri, { selected: -1, death: pos });
-          });
-        }
+        this.lostAtRow = rowIdx;
+        this.lostAtTile = tileIdx;
         gameState.currentRow = rowIdx + 1;
         gameState.selectedTiles.push(tileIdx);
         this.selectedTile = null;
-        this.showBoard(gameData, gameState);
+        // Show void collapse and red X on the hit tile immediately (before tx)
+        this.renderBoardInPlace();
+        setMsg('Finalizing…');
+        try {
+          const loseData = await VoidRunService.lose(
+            gameData.onChainGameId,
+            JSON.stringify({ currentRow: gameState.currentRow, selectedTiles: gameState.selectedTiles }),
+            gameData.preliminaryGameId,
+            playerAddr
+          );
+          const deathRes = await VoidRunService.getAllDeathTiles(gameData.preliminaryGameId, playerAddr);
+          if (deathRes?.deathTiles) {
+            Object.entries(deathRes.deathTiles).forEach(([r, pos]) => {
+              const ri = parseInt(r, 10);
+              this.revealedRows.set(ri, { selected: -1, death: Number(pos) });
+            });
+          }
+          const provider = new ethers.BrowserProvider(window.ethereum);
+          const signer = await provider.getSigner();
+          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
+          await contract.markGameAsLost(
+            BigInt(gameData.onChainGameId),
+            JSON.stringify({ currentRow: gameState.currentRow, selectedTiles: gameState.selectedTiles }),
+            loseData.gameSeed,
+            BigInt(loseData.deadline),
+            loseData.serverSignature
+          );
+        } catch (e) {
+          console.error('Mark game as lost error', e);
+          setMsg(isUserRejectedError(e) ? 'User rejected' : (e?.message || 'Finalize failed'));
+        }
+        this.renderBoardInPlace();
         return;
       }
 
       gameState.currentRow = rowIdx + 1;
       gameState.selectedTiles.push(tileIdx);
       this.selectedTile = null;
-      setMsg('');
-      if (result.nextRowExceedsLimit) setMsg('Next row may exceed max payout. Consider cashing out.');
-      this.showBoard(gameData, gameState);
+      const nextRowMsg = result.nextRowExceedsLimit ? 'Next row may exceed max payout. Consider cashing out.' : '';
+      this.renderBoardInPlace(nextRowMsg);
     } catch (e) {
       this.selectedTile = null;
-      const errMsg = e?.body?.error || e?.message || 'Tile selection failed';
+      const errMsg = isUserRejectedError(e) ? 'User rejected' : (e?.body?.error || e?.message || 'Tile selection failed');
       setMsg(errMsg);
     }
   }
@@ -571,12 +932,12 @@ export class VoidRunHandler {
       );
 
       this.isGameOverWon = true;
-      this.showBoard(gameData, gameState);
+      this.renderBoardInPlace();
     } catch (e) {
       console.error('Cash out error:', e);
       const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
       if (msgEl) {
-        msgEl.textContent = e.message || 'Cash out failed';
+        msgEl.textContent = isUserRejectedError(e) ? 'User rejected' : (e.message || 'Cash out failed');
         msgEl.style.display = 'block';
       }
       cashoutBtn = this.modal.bodyEl.querySelector('#voidrun-cashout-btn');
@@ -588,6 +949,9 @@ export class VoidRunHandler {
   async backToGameHouse() {
     const { generateGameHouseContent } = await import('../../ModalContent.js');
     const walletAddress = this.modal.walletAddress;
+    this.modal.setTitle('GAME HOUSE');
+    this.modal.setHeaderBack(false);
+    this.modal.setModalClass('modal--voidrun', false);
     this.modal.setContent(generateGameHouseContent(walletAddress));
     this.gameHandler.initUI();
   }

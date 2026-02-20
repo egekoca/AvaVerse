@@ -960,9 +960,32 @@ body {
   opacity: 1;
 }
 
-/* Game House modal: wider and more spacious */
+/* Game House modal: wider and responsive */
 #game-modal.modal--game-house {
-  width: min(920px, 94vw);
+  width: min(1120px, 96vw);
+  max-width: 96vw;
+}
+
+/* Void Run (bet/board): constrain body height so Launch button stays visible without scrolling */
+#game-modal.modal--voidrun .modal-body {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#game-modal.modal--voidrun .voidrun-bet-layout {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  max-height: 100%;
+}
+
+#game-modal.modal--voidrun .voidrun-board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Scanlines Effect */
@@ -990,9 +1013,38 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   position: sticky;
   top: 0;
   z-index: 6;
+}
+
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.modal-header-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.modal-header-back:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .modal-title {
@@ -1205,7 +1257,8 @@ body {
     margin: 10px;
   }
   #game-modal.modal--game-house {
-    width: 95%;
+    width: min(100%, calc(100vw - 20px));
+    max-width: calc(100vw - 20px);
   }
 
   .modal-header {
@@ -1264,6 +1317,9 @@ body {
 
   #game-modal {
     max-height: 88vh;
+  }
+  #game-modal.modal--game-house {
+    width: min(100%, calc(100vw - 24px));
   }
 
   .defi-row {
@@ -2181,7 +2237,7 @@ button#header-connect.hidden {
   left: 14px;
   top: 86px; /* near header, below top UI */
   transform: none;
-  z-index: 99990;
+  z-index: 9000;
   /* Use absolute positioning inside to prevent layout shift when button hides */
   width: 0;
   height: 0;
@@ -2211,7 +2267,7 @@ body.profile-open .daily-quest__panel {
   position: fixed;
   left: 14px;
   top: 86px;
-  z-index: 99992;
+  z-index: 9002;
   height: 50px; /* ~10% smaller */
   padding: 0 14px 0 12px; /* ~10% smaller */
   border-radius: 0;
@@ -2270,7 +2326,7 @@ body.profile-open .daily-quest__panel {
   opacity: 0;
   visibility: hidden;
   transition: opacity 160ms ease, visibility 160ms ease;
-  z-index: 99993;
+  z-index: 9003;
 }
 
 .daily-quest__panel::before {
@@ -2327,7 +2383,7 @@ body.profile-open .daily-quest__panel {
   inset: 0;
   background: rgba(0, 0, 0, 0.0);
   pointer-events: none;
-  z-index: 99991;
+  z-index: 9001;
 }
 
 .daily-quest__backdrop.is-open {

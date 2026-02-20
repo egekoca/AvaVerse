@@ -5,6 +5,7 @@
 import express from 'express';
 import {
   create,
+  preview,
   selectTile,
   cashout,
   lose,
@@ -20,6 +21,7 @@ const router = express.Router();
 
 router.get('/signer-info', getSignerInfo);
 router.get('/leaderboard', getLeaderboard);
+router.post('/preview', preview);
 router.post('/create', create);
 router.post('/selectTile', selectTile);
 router.post('/cashout', cashout);

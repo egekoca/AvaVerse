@@ -11,6 +11,9 @@ import {
   createGameConfig,
   createCommitmentHash,
   generateAllDeathTiles,
+  toCompactGameConfig,
+  parseGameConfigToRowConfigs,
+  calculateRowMultiplier,
 } from '../utils/voidrun/gameLogic.js';
 import {
   createGameCreationSignature,
@@ -46,6 +49,17 @@ if (process.env.VOIDRUN_ADMIN_PRIVATE_KEY) {
 }
 
 const games = new Map();
+
+/** Reservations for preview flow: path (seed + rowConfigs) reserved before launch. TTL 10 min. */
+const PREVIEW_RESERVATION_TTL_MS = 10 * 60 * 1000;
+const previewReservations = new Map();
+
+function clearExpiredReservations() {
+  const now = Date.now();
+  for (const [id, data] of previewReservations.entries()) {
+    if (now - (data.createdAt || 0) > PREVIEW_RESERVATION_TTL_MS) previewReservations.delete(id);
+  }
+}
 
 function gameToRow(game) {
   return {
@@ -243,9 +257,40 @@ function validatePlayerAddress(game, playerAddress) {
   return { valid: true };
 }
 
+/**
+ * Preview path (Death Fun style): returns a reserved path so user can see the board and shuffle
+ * before launching. When they launch, create() uses this reservation so the same path is played.
+ */
+export function preview(req, res) {
+  try {
+    clearExpiredReservations();
+    const { numRows = 25 } = req.body || {};
+    const preliminaryGameId = generateUuid();
+    const seed = generateGameSeed();
+    const finalRowConfigs = generateRandomRowConfigs(Number(numRows) || 25);
+    const baseGameConfig = createGameConfig(finalRowConfigs);
+    const gameConfigCompact = toCompactGameConfig(finalRowConfigs);
+    previewReservations.set(preliminaryGameId, {
+      seed,
+      rowConfigs: finalRowConfigs,
+      createdAt: Date.now(),
+    });
+    res.json({
+      preliminaryGameId,
+      seed,
+      rowConfigs: finalRowConfigs,
+      gameConfig: gameConfigCompact,
+      rows: baseGameConfig.rows,
+    });
+  } catch (error) {
+    console.error('VoidRun preview error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
 export async function create(req, res) {
   try {
-    const { playerAddress, betAmount, rowConfigs } = req.body;
+    const { playerAddress, betAmount, rowConfigs, preliminaryGameId: reservedPreliminaryGameId } = req.body;
     if (!playerAddress || !betAmount) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
@@ -264,28 +309,35 @@ export async function create(req, res) {
       });
     }
 
-    const preliminaryGameId = generateUuid();
-    const seed = generateGameSeed();
+    let preliminaryGameId;
+    let seed;
+    let finalRowConfigs;
+
+    const reservation = reservedPreliminaryGameId ? previewReservations.get(reservedPreliminaryGameId) : null;
+    if (reservation) {
+      preliminaryGameId = reservedPreliminaryGameId;
+      seed = reservation.seed;
+      finalRowConfigs = reservation.rowConfigs;
+      previewReservations.delete(reservedPreliminaryGameId);
+    } else {
+      preliminaryGameId = generateUuid();
+      seed = generateGameSeed();
+      finalRowConfigs = rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0
+        ? rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
+        : generateRandomRowConfigs(25);
+    }
+
     const algoVersion = 'v1';
-    const finalRowConfigs = rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0
-      ? rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
-      : generateRandomRowConfigs(25);
     const baseGameConfig = createGameConfig(finalRowConfigs);
     const deathTiles = generateAllDeathTiles(seed, finalRowConfigs);
-
-    const gameConfig = {
-      rows: baseGameConfig.rows.map(row => ({
-        tiles: row.tiles,
-        multiplier: row.multiplier,
-      })),
-    };
+    const gameConfigCompact = toCompactGameConfig(finalRowConfigs);
 
     const gameData = {
       version: algoVersion,
       rows: finalRowConfigs.map((config, index) => ({
         tiles: config.tiles,
         deathTileIndex: deathTiles[index].position,
-        multiplier: gameConfig.rows[index].multiplier,
+        multiplier: baseGameConfig.rows[index].multiplier,
       })),
       seed: seed,
     };
@@ -303,7 +355,7 @@ export async function create(req, res) {
         preliminaryGameId,
         gameSeedHash,
         algoVersion,
-        JSON.stringify(gameConfig),
+        gameConfigCompact,
         playerAddress,
         betAmount,
         deadline
@@ -314,7 +366,7 @@ export async function create(req, res) {
       preliminaryGameId,
       seed,
       algoVersion,
-      gameConfig: JSON.stringify(gameConfig),
+      gameConfig: gameConfigCompact,
       rowConfigs: finalRowConfigs,
       deathTiles,
       playerAddress: playerAddress.toLowerCase(),
@@ -330,7 +382,8 @@ export async function create(req, res) {
       preliminaryGameId,
       gameSeedHash,
       algoVersion,
-      gameConfig: JSON.stringify(gameConfig),
+      gameConfig: gameConfigCompact,
+      rows: baseGameConfig.rows,
       serverSignature,
       deadline,
       commitmentHash: createCommitmentHash(algoVersion, finalRowConfigs, seed),
@@ -376,8 +429,8 @@ export async function selectTile(req, res) {
       });
     }
 
-    const rowConfigs = game.rowConfigs;
-    if (!Array.isArray(rowConfigs) || rowIndex >= rowConfigs.length) {
+    const rowConfigs = parseGameConfigToRowConfigs(game.gameConfig);
+    if (!Array.isArray(rowConfigs) || rowConfigs.length === 0 || rowIndex >= rowConfigs.length) {
       return res.status(400).json({
         error: 'Invalid row index',
         reason: 'row_index',
@@ -400,11 +453,10 @@ export async function selectTile(req, res) {
     const isDeathTile = tileIndex === deathTileIndex;
 
     const betAmountWei = BigInt(game.betAmount);
-    const gameConfig = JSON.parse(game.gameConfig);
 
     let currentRowPayout = BigInt(0);
-    if (!isDeathTile && rowIndex < gameConfig.rows.length) {
-      const currentRowMultiplier = gameConfig.rows[rowIndex].multiplier;
+    if (!isDeathTile && rowIndex < rowConfigs.length) {
+      const currentRowMultiplier = calculateRowMultiplier(rowIndex, rowConfigs);
       const multiplierBigInt = BigInt(Math.floor(currentRowMultiplier * 10000));
       currentRowPayout = (betAmountWei * multiplierBigInt) / BigInt(10000);
     }
@@ -423,8 +475,8 @@ export async function selectTile(req, res) {
     let nextRowPayout = BigInt(0);
     if (!isDeathTile) {
       const nextRowIndex = rowIndex + 1;
-      if (nextRowIndex < gameConfig.rows.length) {
-        const nextRowMultiplier = gameConfig.rows[nextRowIndex].multiplier;
+      if (nextRowIndex < rowConfigs.length) {
+        const nextRowMultiplier = calculateRowMultiplier(nextRowIndex, rowConfigs);
         const multiplierBigInt = BigInt(Math.floor(nextRowMultiplier * 10000));
         nextRowPayout = (betAmountWei * multiplierBigInt) / BigInt(10000);
       }
@@ -496,13 +548,15 @@ export async function cashout(req, res) {
     }
 
     const betAmountWei = BigInt(game.betAmount);
+    const rowConfigs = parseGameConfigToRowConfigs(game.gameConfig);
     let calculatedMultiplier;
     if (game.currentRow === 0) {
       calculatedMultiplier = 1.0;
     } else {
-      const gameConfigParsed = JSON.parse(game.gameConfig);
       const lastCompletedRowIndex = game.currentRow - 1;
-      calculatedMultiplier = gameConfigParsed.rows[lastCompletedRowIndex].multiplier;
+      calculatedMultiplier = rowConfigs.length > lastCompletedRowIndex
+        ? calculateRowMultiplier(lastCompletedRowIndex, rowConfigs)
+        : 1.0;
     }
 
     const multiplierBigInt = BigInt(Math.floor(calculatedMultiplier * 10000));
@@ -601,14 +655,10 @@ export async function lose(req, res) {
       );
     }
 
+    const rowConfigs = parseGameConfigToRowConfigs(game.gameConfig);
     let lostMultiplier = 0;
-    if (game.currentRow > 0) {
-      try {
-        const gameConfigParsed = JSON.parse(game.gameConfig);
-        if (gameConfigParsed.rows && gameConfigParsed.rows[game.currentRow - 1]) {
-          lostMultiplier = gameConfigParsed.rows[game.currentRow - 1].multiplier;
-        }
-      } catch (_) {}
+    if (game.currentRow > 0 && rowConfigs.length >= game.currentRow) {
+      lostMultiplier = calculateRowMultiplier(game.currentRow - 1, rowConfigs);
     }
     await saveResultToStore({
       playerAddress: game.playerAddress,
@@ -619,6 +669,9 @@ export async function lose(req, res) {
       preliminaryGameId,
       status: 'lost',
     });
+
+    game.isGameOver = true;
+    await saveGameToStore(preliminaryGameId, game);
 
     res.json({
       serverSignature,
@@ -678,21 +731,17 @@ export async function reshuffle(req, res) {
     const finalRowConfigs = generateRandomRowConfigs(numRows);
     const deathTiles = generateAllDeathTiles(game.seed, finalRowConfigs);
     const baseGameConfig = createGameConfig(finalRowConfigs);
-    const gameConfig = {
-      rows: baseGameConfig.rows.map(row => ({
-        tiles: row.tiles,
-        multiplier: row.multiplier,
-      })),
-    };
+    const gameConfigCompact = toCompactGameConfig(finalRowConfigs);
 
-    game.gameConfig = JSON.stringify(gameConfig);
+    game.gameConfig = gameConfigCompact;
     game.rowConfigs = finalRowConfigs;
     game.deathTiles = deathTiles;
     await saveGameToStore(preliminaryGameId, game);
 
     res.json({
-      gameConfig: JSON.stringify(gameConfig),
+      gameConfig: gameConfigCompact,
       rowConfigs: finalRowConfigs,
+      rows: baseGameConfig.rows,
     });
   } catch (error) {
     console.error('VoidRun reshuffle error:', error);
