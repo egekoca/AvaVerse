@@ -776,11 +776,11 @@ export function generateGameHouseContent(walletAddress = null) {
             ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
           </button>
         </div>
-        <div class="game-card" data-game="dice">
-          <div class="game-icon">🎲</div>
-          <div class="game-title">DICE ROLL</div>
-          <div class="game-description">Roll the dice!<br/>Predict the number</div>
-          <button class="game-play-btn" data-action="play-dice" ${!isConnected ? 'disabled class="disabled"' : ''}>
+        <div class="game-card" data-game="coinflip">
+          <div class="game-icon">🪙</div>
+          <div class="game-title">HEADS OR TAILS</div>
+          <div class="game-description">Pick heads or tails!<br/>Flip the coin.</div>
+          <button class="game-play-btn" data-action="play-coinflip" ${!isConnected ? 'disabled class="disabled"' : ''}>
             ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
           </button>
         </div>
