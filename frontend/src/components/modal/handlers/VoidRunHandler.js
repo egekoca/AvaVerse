@@ -5,6 +5,7 @@
 import { ethers } from 'ethers';
 import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../../../config/voidrun.config.js';
 import * as VoidRunService from '../../../services/VoidRunService.js';
+import { SoundManager } from '../utils/SoundManager.js';
 
 /** Preview path reservation TTL (backend expires after 10 min). Warn user and do not use reservation when expired. */
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
@@ -182,6 +183,11 @@ export class VoidRunHandler {
         .voidrun-btn-new-inpanel { width: 100%; padding: 12px 18px; margin-top: 10px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
         .voidrun-btn-new-inpanel:hover { background: #33ff88; }
         .voidrun-msg { color: #ff6b6b; font-size: 12px; margin-top: 8px; text-align: center; }
+        .voidrun-death-overlay { position: absolute; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.75); animation: voidrunDeathBg 0.4s ease-out; pointer-events: none; }
+        .voidrun-death-overlay .voidrun-death-skull { font-size: 72px; line-height: 1; margin-bottom: 12px; animation: voidrunDeathPop 0.35s ease-out; text-shadow: 0 0 30px rgba(255,50,50,0.9); }
+        .voidrun-death-overlay .voidrun-death-text { font-size: 22px; font-weight: 800; letter-spacing: 0.2em; color: #ff3333; text-shadow: 0 0 20px rgba(255,50,50,0.8); animation: voidrunDeathPop 0.4s 0.08s ease-out both; }
+        @keyframes voidrunDeathBg { from { background: rgba(255,0,0,0.2); } to { background: rgba(0,0,0,0.75); } }
+        @keyframes voidrunDeathPop { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
       </style>
       <div class="voidrun-bet-layout">
         <div class="voidrun-panel">
@@ -487,6 +493,19 @@ export class VoidRunHandler {
         ${isFirstStep ? `<div class="voidrun-controls-shuffle"><button type="button" id="voidrun-board-shuffle-btn">Shuffle path</button></div>` : ''}
       </div>
     `;
+  }
+
+  /** Show Death Fun–style death overlay (skull + VOID COLLAPSE), auto-remove after 2.2s */
+  showDeathAnimation() {
+    const body = this.modal?.bodyEl;
+    if (!body) return;
+    const overlay = document.createElement('div');
+    overlay.className = 'voidrun-death-overlay';
+    overlay.innerHTML = '<div class="voidrun-death-skull">💀</div><div class="voidrun-death-text">VOID COLLAPSE</div>';
+    body.appendChild(overlay);
+    setTimeout(() => {
+      if (overlay.parentNode) overlay.remove();
+    }, 2200);
   }
 
   /** Switch to playing state in the same panel (no new screen). */
@@ -840,6 +859,8 @@ export class VoidRunHandler {
       this.revealedRows.set(rowIdx, { selected: tileIdx, death: result.deathTileIndex });
 
       if (result.isDeathTile) {
+        SoundManager.playDeathSound();
+        this.showDeathAnimation();
         this.isGameOverLost = true;
         this.lostAtRow = rowIdx;
         this.lostAtTile = tileIdx;
@@ -884,6 +905,7 @@ export class VoidRunHandler {
       gameState.currentRow = rowIdx + 1;
       gameState.selectedTiles.push(tileIdx);
       this.selectedTile = null;
+      SoundManager.playActionSuccessSound('game', 0.55);
       const nextRowMsg = result.nextRowExceedsLimit ? 'Next row may exceed max payout. Consider cashing out.' : '';
       this.renderBoardInPlace(nextRowMsg);
     } catch (e) {

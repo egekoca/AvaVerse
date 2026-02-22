@@ -66,27 +66,25 @@ export class SoundManager {
   }
 
   /**
-   * Play coin sound (short, metallic ping)
+   * Play coin sound (short, metallic ping) – gain boosted for clarity
    */
   static playCoinSound(audioContext, volume = 0.3) {
-    const duration = 0.15;
+    const duration = 0.18;
     const sampleRate = audioContext.sampleRate;
     const numSamples = Math.floor(duration * sampleRate);
     const buffer = audioContext.createBuffer(1, numSamples, sampleRate);
     const data = buffer.getChannelData(0);
 
-    // High frequency metallic ping
-    const frequency = 880; // A5
-    const gain = volume;
+    const frequency = 880;
+    const gain = Math.min(1, volume * 1.4);
 
     for (let i = 0; i < numSamples; i++) {
       const t = i / sampleRate;
-      const fadeOut = Math.exp(-t * 8); // Quick fade
+      const fadeOut = Math.exp(-t * 6);
       const envelope = fadeOut * (1 - t / duration);
       data[i] = Math.sin(2 * Math.PI * frequency * t) * envelope * gain;
     }
-
-    this.playBuffer(audioContext, buffer, volume);
+    this.playBuffer(audioContext, buffer, Math.min(1, volume * 1.2));
   }
 
   /**
@@ -123,6 +121,27 @@ export class SoundManager {
     }
 
     this.playBuffer(audioContext, buffer, volume);
+  }
+
+  /**
+   * Play fail/death sound (short low descending tone, loud and noticeable)
+   */
+  static playFailSound(audioContext, volume = 0.6) {
+    const duration = 0.4;
+    const sampleRate = audioContext.sampleRate;
+    const numSamples = Math.floor(duration * sampleRate);
+    const buffer = audioContext.createBuffer(1, numSamples, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    const gain = volume * 0.85;
+    for (let i = 0; i < numSamples; i++) {
+      const t = i / sampleRate;
+      const freq = 200 - (t / duration) * 100;
+      const fadeOut = Math.exp(-t * 3);
+      const envelope = fadeOut * (1 - t / duration);
+      data[i] = Math.sin(2 * Math.PI * freq * t) * envelope * gain;
+    }
+    this.playBuffer(audioContext, buffer, Math.min(1, volume));
   }
 
   /**
@@ -174,18 +193,31 @@ export class SoundManager {
   /**
    * Play success sound for specific action type
    * @param {string} actionType - Action type: 'game', 'swap', 'domain', 'nft', 'lending', 'bridge'
+   * @param {number} [volumeOverride] - Optional volume 0–1 (e.g. 0.55 for louder game sounds)
    */
-  static playActionSuccessSound(actionType) {
+  static playActionSuccessSound(actionType, volumeOverride) {
     const soundMap = {
-      'game': 'coin',           // Coin flip/dice win
-      'swap': 'success',        // Swap completed
-      'domain': 'achievement',  // Domain purchased
-      'nft': 'achievement',     // NFT minted
-      'lending': 'success',     // Deposit/withdraw
-      'bridge': 'success'       // Bridge completed
+      'game': 'coin',
+      'swap': 'success',
+      'domain': 'achievement',
+      'nft': 'achievement',
+      'lending': 'success',
+      'bridge': 'success'
     };
-
     const soundType = soundMap[actionType] || 'success';
-    this.playSuccessSound(soundType, 0.3);
+    const volume = volumeOverride != null ? volumeOverride : 0.3;
+    this.playSuccessSound(soundType, volume);
+  }
+
+  /**
+   * Play death/fail sound (e.g. Void Run hit death tile) – loud and noticeable
+   */
+  static playDeathSound() {
+    try {
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      this.playFailSound(audioContext, 0.65);
+    } catch (error) {
+      console.warn('Sound playback failed:', error);
+    }
   }
 }
