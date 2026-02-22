@@ -1019,6 +1019,44 @@ body {
   z-index: 6;
 }
 
+.modal-header-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.modal-header-balance-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-header-balance-logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.modal-header-balance-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+}
+
+.modal-header-center .somi-balance {
+  color: var(--theme-color, #ffaa00);
+  font-weight: 600;
+  text-shadow: 0 0 8px rgba(255, 170, 0, 0.3);
+}
+
 .modal-header-actions {
   display: flex;
   align-items: center;

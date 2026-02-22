@@ -65,6 +65,7 @@ export class Modal {
         <div>
           <h2 class="modal-title" id="m-title">TITLE</h2>
         </div>
+        <div class="modal-header-center" id="modal-header-center"></div>
         <div class="modal-header-actions" id="modal-header-actions"></div>
         <button class="close-btn" id="modal-close">×</button>
       </div>
@@ -799,6 +800,17 @@ export class Modal {
 
   setTitle(title) {
     this.titleEl.textContent = title;
+  }
+
+  /**
+   * Set optional content in the header center (e.g. SOMI balance for Game House).
+   * @param {string} htmlOrText - HTML string or plain text. Pass empty string to clear.
+   */
+  setHeaderCenter(htmlOrText) {
+    const el = this.modal?.querySelector('#modal-header-center');
+    if (!el) return;
+    el.innerHTML = htmlOrText || '';
+    el.style.display = htmlOrText ? '' : 'none';
   }
 
   /** Add or remove a class on the modal DOM element (e.g. for layout variants). */

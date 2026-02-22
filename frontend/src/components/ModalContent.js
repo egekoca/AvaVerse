@@ -768,19 +768,19 @@ export function generateGameHouseContent(walletAddress = null) {
         ⚡ WELCOME TO THE GAME HOUSE ⚡
       </div>
       <div class="game-selection">
-        <div class="game-card" data-game="dice">
-          <div class="game-icon">🎲</div>
-          <div class="game-title">DICE ROLL</div>
-          <div class="game-description">Roll the dice!<br/>Predict the number</div>
-          <button class="game-play-btn" data-action="play-dice" ${!isConnected ? 'disabled class="disabled"' : ''}>
-            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
-          </button>
-        </div>
         <div class="game-card" data-game="voidrun">
           <div class="game-icon">⚡</div>
           <div class="game-title">VOID RUN</div>
           <div class="game-description">Step through tiles. Multiplier grows — cash out or hit the void.</div>
           <button class="game-play-btn" data-action="play-voidrun" ${!isConnected ? 'disabled class="disabled"' : ''}>
+            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+          </button>
+        </div>
+        <div class="game-card" data-game="dice">
+          <div class="game-icon">🎲</div>
+          <div class="game-title">DICE ROLL</div>
+          <div class="game-description">Roll the dice!<br/>Predict the number</div>
+          <button class="game-play-btn" data-action="play-dice" ${!isConnected ? 'disabled class="disabled"' : ''}>
             ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
           </button>
         </div>

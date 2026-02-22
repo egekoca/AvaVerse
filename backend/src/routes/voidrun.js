@@ -15,12 +15,14 @@ import {
   getPotLimits,
   getSignerInfo,
   getLeaderboard,
+  getLastGame,
 } from '../controllers/VoidRunController.js';
 
 const router = express.Router();
 
 router.get('/signer-info', getSignerInfo);
 router.get('/leaderboard', getLeaderboard);
+router.get('/last-game', getLastGame);
 router.post('/preview', preview);
 router.post('/create', create);
 router.post('/selectTile', selectTile);

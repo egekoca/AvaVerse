@@ -5,6 +5,8 @@
 import { ProfileService } from '../../../services/ProfileService.js';
 import { QuestService } from '../../../services/QuestService.js';
 import { SoundManager } from '../utils/SoundManager.js';
+import * as VoidRunService from '../../../services/VoidRunService.js';
+import { SwapService } from '../../../services/SwapService.js';
 import { VoidRunHandler } from './VoidRunHandler.js';
 
 export class GameHandler {
@@ -45,6 +47,25 @@ export class GameHandler {
         }
       });
     });
+
+    // Load SOMI balance into header center (connected wallet)
+    (async () => {
+      const addr = this.modal.walletAddress;
+      if (!addr) {
+        this.modal.setHeaderCenter('');
+        return;
+      }
+      try {
+        const balance = await SwapService.getTokenBalance('SOMI', addr);
+        const num = parseFloat(balance || '0');
+        const text = num >= 1000 ? num.toFixed(0) : num >= 1 ? num.toFixed(2) : num >= 0.01 ? num.toFixed(4) : num.toFixed(6);
+        this.modal.setHeaderCenter(
+          `<span class="modal-header-balance-wrap"><img src="/SomniaNoBackGround.png" alt="Somnia" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span class="somi-balance">${text} SOMI</span></span>`
+        );
+      } catch (e) {
+        this.modal.setHeaderCenter('');
+      }
+    })();
   }
 
   /**
@@ -61,6 +82,32 @@ export class GameHandler {
       if (!this.voidrunHandler) {
         this.voidrunHandler = new VoidRunHandler(this.modal, this);
       }
+      this.openVoidRun();
+    }
+  }
+
+  /**
+   * Open Void Run: check last game first (when wallet connected), then show new game / last result / resume.
+   */
+  async openVoidRun() {
+    const walletAddress = this.modal.walletAddress || null;
+    if (!walletAddress) {
+      this.voidrunHandler.showBetPanel();
+      return;
+    }
+    try {
+      const { game } = await VoidRunService.getLastGame(walletAddress);
+      if (!game) {
+        this.voidrunHandler.showBetPanel();
+        return;
+      }
+      if (game.isGameOver) {
+        await this.voidrunHandler.showLastGameResult(game);
+        return;
+      }
+      await this.voidrunHandler.resumeGame(game, walletAddress);
+    } catch (e) {
+      console.warn('VoidRun getLastGame failed, showing bet panel', e);
       this.voidrunHandler.showBetPanel();
     }
   }

@@ -750,6 +750,66 @@ export async function reshuffle(req, res) {
 }
 
 /**
+ * Get the most recent game for a player (for resume / last-game result).
+ * GET /last-game?playerAddress=0x...
+ * Returns { game: null } if none, or { game: { ...game, rows, outcome?, multiplier?, payoutAmount? } }.
+ */
+export async function getLastGame(req, res) {
+  try {
+    const playerAddress = (req.query.playerAddress || '').trim().toLowerCase();
+    if (!playerAddress) {
+      return res.status(400).json({ error: 'Missing playerAddress query' });
+    }
+
+    if (!USE_SUPABASE || !supabase) {
+      return res.json({ game: null });
+    }
+
+    const { data: row, error } = await supabase
+      .from(VOIDRUN_TABLE)
+      .select('*')
+      .eq('player_address', playerAddress)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.warn('[VoidRun] getLastGame query failed:', error.message);
+      return res.json({ game: null });
+    }
+    if (!row) {
+      return res.json({ game: null });
+    }
+
+    const game = rowToGame(row);
+    const baseGameConfig = createGameConfig(game.rowConfigs);
+    const payload = {
+      ...game,
+      rows: baseGameConfig.rows,
+    };
+
+    if (game.isGameOver) {
+      const { data: resultRow } = await supabase
+        .from(VOIDRUN_RESULTS_TABLE)
+        .select('status, multiplier, payout_amount')
+        .eq('preliminary_game_id', game.preliminaryGameId)
+        .limit(1)
+        .maybeSingle();
+      if (resultRow) {
+        payload.outcome = resultRow.status;
+        payload.multiplier = resultRow.multiplier != null ? Number(resultRow.multiplier) : undefined;
+        payload.payoutAmount = resultRow.payout_amount || undefined;
+      }
+    }
+
+    return res.json({ game: payload });
+  } catch (error) {
+    console.error('VoidRun getLastGame error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
  * Returns death tile positions ONLY when the game is already over (lost).
  * Never called at create time; frontend may call this after player hits a death tile to reveal the board.
  */

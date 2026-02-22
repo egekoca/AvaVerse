@@ -33,6 +33,17 @@ export async function getPotLimits() {
 }
 
 /**
+ * Get the most recent game for a player (for resume or last-game result screen).
+ * Returns { game: null } if no game, or { game: { preliminaryGameId, gameConfig, rows, currentRow, selectedTiles, isGameOver, outcome?, ... } }.
+ * @param {string} playerAddress - Wallet address (will be normalized by backend)
+ */
+export async function getLastGame(playerAddress) {
+  if (!playerAddress) return { game: null };
+  const qs = `playerAddress=${encodeURIComponent(playerAddress)}`;
+  return request(`/last-game?${qs}`);
+}
+
+/**
  * Get a preview path (Death Fun style). Board is shown before launch; same path is used when user launches.
  * @param {number} numRows - Number of rows (default 25)
  * @returns {Promise<{ preliminaryGameId: string, seed: string, rowConfigs: Array<{tiles:number}>, gameConfig: string, rows: Array<{tiles:number, multiplier:number}> }>}
