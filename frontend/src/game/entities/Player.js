@@ -819,14 +819,16 @@ export class Player {
       this.legendaryAura.material.opacity = 0.5 + Math.sin(t * 3) * 0.2;
     }
 
-    // Shoulder orbs: gentle float + glow pulse
+    // Shoulder orbs: synchronized float + glow pulse
+    const orbFloat = Math.sin(t * 2) * 0.06;
+    const orbGlow = 0.75 + Math.sin(t * 3) * 0.2;
     if (this.legendaryShoulderL) {
-      this.legendaryShoulderL.position.y = 1.75 + Math.sin(t * 2) * 0.06;
-      this.legendaryShoulderL.material.opacity = 0.75 + Math.sin(t * 3) * 0.2;
+      this.legendaryShoulderL.position.y = 1.75 + orbFloat;
+      this.legendaryShoulderL.material.opacity = orbGlow;
     }
     if (this.legendaryShoulderR) {
-      this.legendaryShoulderR.position.y = 1.75 + Math.sin(t * 2 + Math.PI) * 0.06;
-      this.legendaryShoulderR.material.opacity = 0.75 + Math.sin(t * 3 + Math.PI) * 0.2;
+      this.legendaryShoulderR.position.y = 1.75 + orbFloat;
+      this.legendaryShoulderR.material.opacity = orbGlow;
     }
 
     // Trail particles fade when still
