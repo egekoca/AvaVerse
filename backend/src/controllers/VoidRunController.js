@@ -535,16 +535,24 @@ export async function cashout(req, res) {
       });
     }
 
-    if (parsedGameState.selectedTiles.length !== game.selectedTiles.length) {
+    // Normalize selected tiles from client: support either [tileIndex, ...] or [{row, tile}, ...]
+    const clientSelectedRaw = Array.isArray(parsedGameState.selectedTiles) ? parsedGameState.selectedTiles : [];
+    const clientSelected = clientSelectedRaw.map((s, idx) => {
+      if (s !== null && typeof s === 'object' && 'tile' in s) {
+        return { row: Number(s.row ?? idx), tile: Number(s.tile ?? 0) };
+      }
+      return { row: idx, tile: Number(s ?? 0) };
+    }).filter(s => Number.isFinite(s.row) && Number.isFinite(s.tile));
+
+    if (clientSelected.length !== (Array.isArray(game.selectedTiles) ? game.selectedTiles.length : 0)) {
       return res.status(400).json({ error: 'Selected tiles mismatch' });
     }
 
     for (let i = 0; i < game.selectedTiles.length; i++) {
-      if (parsedGameState.selectedTiles[i] !== game.selectedTiles[i].tile) {
+      const expected = game.selectedTiles[i];
+      const provided = clientSelected[i];
+      if (!provided || Number(provided.tile) !== Number(expected.tile) || Number(provided.row) !== Number(expected.row)) {
         return res.status(400).json({ error: 'Selected tiles mismatch' });
-      }
-      if (i !== game.selectedTiles[i].row) {
-        return res.status(400).json({ error: 'Selected tiles row mismatch' });
       }
     }
 

@@ -233,11 +233,6 @@ export class VoidRunHandler {
             <div class="voidrun-preview-wrap" id="voidrun-game-grid">
               ${previewBoardHtml}
             </div>
-          </div>
-          <div id="voidrun-controls">
-            <div class="voidrun-shuffle-row">
-              <button type="button" id="voidrun-preview-shuffle" data-action="voidrun-preview-shuffle">Shuffle path</button>
-            </div>
             <div class="voidrun-bet-section">
               <div class="voidrun-bet-label-wrap">
                 <img src="/SomniaNoBackGround.png" class="voidrun-bet-logo" alt="SOMI" />
@@ -250,6 +245,11 @@ export class VoidRunHandler {
             </div>
             <div class="voidrun-actions">
               <button type="button" class="voidrun-btn voidrun-btn-launch" id="voidrun-launch" data-action="voidrun-launch" ${!walletAddress || !hasContract ? 'disabled' : ''}>Launch Void Run</button>
+            </div>
+          </div>
+          <div id="voidrun-controls">
+            <div class="voidrun-shuffle-row">
+              <button type="button" id="voidrun-preview-shuffle" data-action="voidrun-preview-shuffle">Shuffle path</button>
             </div>
           </div>
           ${!hasContract ? '<p class="voidrun-err">VoidRun contract not configured.</p>' : ''}
@@ -475,7 +475,18 @@ export class VoidRunHandler {
       this.lostAtTile = null;
       this.selectedTile = null;
 
-      const gameData = { gameConfig: game.gameConfig, rows: game.rows || [], betAmount: game.betAmount };
+      // Normalize betAmount: backend stores wei string, UI expects ether string (e.g. "0.001")
+      let betAmountNormalized = '0.001';
+      try {
+        if (typeof game.betAmount === 'string' && /^[0-9]+$/.test(game.betAmount)) {
+          betAmountNormalized = ethers.formatUnits(game.betAmount, 18);
+        } else {
+          betAmountNormalized = String(game.betAmount ?? '0.001');
+        }
+      } catch (e) {
+        betAmountNormalized = '0.001';
+      }
+      const gameData = { gameConfig: game.gameConfig, rows: game.rows || [], betAmount: betAmountNormalized };
       const gameState = { currentRow: game.currentRow ?? (sel.length > 0 ? sel.length : 0), selectedTiles: sel };
 
       // Render resume layout (board + leaderboard), then fill board rows with revealed safe tiles
@@ -526,7 +537,18 @@ export class VoidRunHandler {
       this.isGameOverWon = false;
       this.selectedTile = null;
 
-      const gameData = { gameConfig: game.gameConfig, rows: game.rows || [], betAmount: game.betAmount };
+      // Normalize betAmount for display/use
+      let betAmountNormalized = '0.001';
+      try {
+        if (typeof game.betAmount === 'string' && /^[0-9]+$/.test(game.betAmount)) {
+          betAmountNormalized = ethers.formatUnits(game.betAmount, 18);
+        } else {
+          betAmountNormalized = String(game.betAmount ?? '0.001');
+        }
+      } catch (e) {
+        betAmountNormalized = '0.001';
+      }
+      const gameData = { gameConfig: game.gameConfig, rows: game.rows || [], betAmount: betAmountNormalized };
       const gameState = { currentRow: game.currentRow ?? lostAtRow + 1, selectedTiles: sel };
       const boardHtml = this.buildBoardRowsHtml(gameData, gameState);
       const stepLabel = game.currentRow != null ? `step ${game.currentRow}` : `row ${lostAtRow + 1}`;
@@ -600,11 +622,22 @@ export class VoidRunHandler {
    * @param {string} walletAddress
    */
   async resumeGame(game, walletAddress) {
+    // Normalize betAmount: convert stored wei string to ether string for UI and logic
+    let betAmountNormalized = '0.001';
+    try {
+      if (typeof game.betAmount === 'string' && /^[0-9]+$/.test(game.betAmount)) {
+        betAmountNormalized = ethers.formatUnits(game.betAmount, 18);
+      } else {
+        betAmountNormalized = String(game.betAmount ?? '0.001');
+      }
+    } catch (e) {
+      betAmountNormalized = '0.001';
+    }
     const gameData = {
       preliminaryGameId: game.preliminaryGameId,
       gameConfig: game.gameConfig,
       rows: game.rows || [],
-      betAmount: game.betAmount,
+      betAmount: betAmountNormalized,
       _playerAddress: walletAddress,
     };
     try {
