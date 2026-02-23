@@ -211,6 +211,7 @@ export class VoidRunHandler {
         .voidrun-cashout { width: 100%; padding: 12px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; transition: background 0.2s, opacity 0.2s; }
         .voidrun-cashout:hover:not(:disabled):not(.voidrun-cashout--disabled) { background: #33ff88; }
         .voidrun-cashout:disabled, .voidrun-cashout.voidrun-cashout--disabled { background: rgba(120,120,120,0.5); color: rgba(255,255,255,0.7); cursor: not-allowed; }
+        @keyframes pulse-cashout { 0%, 100% { box-shadow: 0 0 10px rgba(0,255,100,0.3); } 50% { box-shadow: 0 0 25px rgba(0,255,100,0.6); } }
         .voidrun-result-inpanel { text-align: center; padding: 16px; margin-bottom: 12px; background: rgba(0,255,100,0.1); border: 1px solid rgba(0,255,100,0.35); border-radius: 10px; }
         .voidrun-result-inpanel.lost { background: rgba(255,80,80,0.1); border-color: rgba(255,80,80,0.35); }
         .voidrun-result-inpanel h3 { margin: 0 0 8px 0; font-size: 16px; }
@@ -1088,6 +1089,7 @@ export class VoidRunHandler {
         .voidrun-cashout { width: 100%; padding: 14px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; transition: background 0.2s, opacity 0.2s; }
         .voidrun-cashout:hover:not(:disabled):not(.voidrun-cashout--disabled) { background: #33ff88; }
         .voidrun-cashout:disabled, .voidrun-cashout.voidrun-cashout--disabled { background: rgba(120,120,120,0.5); color: rgba(255,255,255,0.7); cursor: not-allowed; }
+        @keyframes pulse-cashout { 0%, 100% { box-shadow: 0 0 10px rgba(0,255,100,0.3); } 50% { box-shadow: 0 0 25px rgba(0,255,100,0.6); } }
         .voidrun-result { text-align: center; padding: 24px; }
         .voidrun-result h3 { color: #00ff64; margin-bottom: 12px; }
         .voidrun-result.lost h3 { color: #ff6b6b; }
@@ -1245,12 +1247,59 @@ export class VoidRunHandler {
       gameState.selectedTiles.push(tileIdx);
       this.selectedTile = null;
       SoundManager.playActionSuccessSound('game', 0.55);
-      const nextRowMsg = result.nextRowExceedsLimit ? 'Next row may exceed max payout. Consider cashing out.' : '';
-      this.renderBoardInPlace(nextRowMsg);
+
+      if (result.nextRowExceedsLimit) {
+        this.renderBoardInPlace();
+        // Force cash out — disable tiles, show warning
+        this.showMaxPayoutWarning();
+      } else {
+        this.renderBoardInPlace();
+      }
     } catch (e) {
       this.selectedTile = null;
+      // Backend returns requiresCashOut when current tile would exceed limit
+      if (e?.body?.requiresCashOut) {
+        this.showMaxPayoutWarning();
+        return;
+      }
       const errMsg = isUserRejectedError(e) ? 'User rejected' : (e?.body?.error || e?.message || 'Tile selection failed');
       setMsg(errMsg);
+    }
+  }
+
+  showMaxPayoutWarning() {
+    // Disable all clickable tiles
+    this.modal.bodyEl.querySelectorAll('.voidrun-tile.clickable').forEach(btn => {
+      btn.disabled = true;
+      btn.classList.remove('clickable');
+      btn.style.opacity = '0.4';
+      btn.style.cursor = 'not-allowed';
+    });
+
+    // Show warning banner
+    const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
+    if (msgEl) {
+      msgEl.innerHTML = `
+        <div style="background: rgba(255,180,0,0.15); border: 1px solid rgba(255,180,0,0.5); border-radius: 8px; padding: 12px; text-align: center;">
+          <div style="font-size: 14px; font-weight: 700; color: #ffb400; margin-bottom: 4px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffb400" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            MAX PAYOUT REACHED
+          </div>
+          <div style="font-size: 11px; color: rgba(255,255,255,0.75); line-height: 1.4;">
+            Next step would exceed the pot payout limit.<br>You must cash out your current winnings now.
+          </div>
+        </div>
+      `;
+      msgEl.style.display = 'block';
+    }
+
+    // Highlight the cash out button
+    const cashoutBtn = this.modal.bodyEl.querySelector('#voidrun-cashout-btn');
+    if (cashoutBtn) {
+      cashoutBtn.disabled = false;
+      cashoutBtn.classList.remove('voidrun-cashout--disabled');
+      cashoutBtn.style.animation = 'pulse-cashout 1s ease-in-out infinite';
+      cashoutBtn.style.boxShadow = '0 0 20px rgba(0,255,100,0.4)';
     }
   }
 
