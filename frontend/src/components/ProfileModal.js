@@ -3,9 +3,11 @@
  * Shows user profile with 3D character viewer
  */
 import * as THREE from 'three';
+import { ethers } from 'ethers';
 import { ProfileService } from '../services/ProfileService.js';
 import { NFTService } from '../services/NFTService.js';
 import { SomniaNameService } from '../services/SomniaNameService.js';
+import CostumeService from '../services/CostumeService.js';
 
 export class ProfileModal {
   constructor() {
@@ -27,6 +29,8 @@ export class ProfileModal {
     this.selectedColor = null; // Selected color (cyan, orange, red, legendary)
     this.legendaryCrown = null; // Crown for legendary skin
     this.legendaryAnimationTime = 0; // Animation time for legendary effects
+    this.ownsLegendary = false; // Whether user has purchased the legendary costume
+    this.legendaryPurchasing = false; // Purchase in progress flag
     this.create();
   }
 
@@ -169,28 +173,26 @@ export class ProfileModal {
   async open(walletAddress) {
     this.currentAddress = walletAddress;
     this.currentSomName = null;
+    this.ownsLegendary = false;
     this.element.classList.add('active');
     this.isOpen = true;
-    // Keep floating UI (e.g., quests button) behind the profile modal
     document.body.classList.add('profile-open');
 
-    // Initialize 3D viewer immediately
     setTimeout(() => this.init3DViewer(), 100);
 
-    // Resolve Somnia domain name (.somi)
-    try {
-      const somName = await SomniaNameService.getPrimarySomName(walletAddress);
-      if (somName) {
-        this.currentSomName = somName;
-        this.updateSomniaDisplay(somName);
-      } else {
-        this.hideSomniaDisplay();
-      }
-    } catch {
-      this.hideSomniaDisplay();
+    // Check legendary ownership + resolve domain in parallel
+    const [, ownershipResult] = await Promise.allSettled([
+      SomniaNameService.getPrimarySomName(walletAddress).then(somName => {
+        if (somName) { this.currentSomName = somName; this.updateSomniaDisplay(somName); }
+        else { this.hideSomniaDisplay(); }
+      }),
+      CostumeService.checkOwnership(walletAddress, 'legendary').catch(() => ({ owned: false })),
+    ]);
+
+    if (ownershipResult.status === 'fulfilled') {
+      this.ownsLegendary = ownershipResult.value.owned;
     }
 
-    // Fetch and update data
     await this.refreshProfile();
   }
 
@@ -295,10 +297,10 @@ export class ProfileModal {
   }
 
   isColorAvailable(color, level) {
-    if (color === 'cyan') return true; // Always available
+    if (color === 'cyan') return true;
     if (color === 'orange') return level >= 3;
     if (color === 'red') return level >= 7;
-    if (color === 'legendary') return true; // Always available (will be purchasable with SOMI later)
+    if (color === 'legendary') return this.ownsLegendary;
     return false;
   }
 
@@ -440,7 +442,7 @@ export class ProfileModal {
         colorBtn.classList.add('selected');
       }
       
-      const lockIcon = !isAvailable ? '<span class="lock-icon">🔒</span>' : '';
+      const lockIcon = !isAvailable ? '<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>' : '';
       
       colorBtn.innerHTML = `
         ${lockIcon}
@@ -460,30 +462,59 @@ export class ProfileModal {
     colorOptions.appendChild(topRow);
     
     // Legendary color (bottom row, centered)
-    const legendaryColor = { name: 'legendary', label: 'SomiKing', hex: 0xe8f4ff, available: true };
+    const legendaryColor = { name: 'legendary', label: 'Astral Sovereign', hex: 0xe8f4ff };
     const bottomRow = document.createElement('div');
     bottomRow.className = 'color-row color-row-legendary';
     
     const legendaryBtn = document.createElement('button');
     legendaryBtn.className = `color-option ${legendaryColor.name}`;
     legendaryBtn.dataset.color = legendaryColor.name;
-    legendaryBtn.disabled = false;
     
-    if (this.selectedColor === legendaryColor.name) {
+    const owned = this.ownsLegendary;
+    
+    if (!owned) {
+      legendaryBtn.classList.add('locked');
+    }
+    
+    if (this.selectedColor === legendaryColor.name && owned) {
       legendaryBtn.classList.add('selected');
     }
     
+    const lockIcon = !owned ? '<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>' : '';
+    
     legendaryBtn.innerHTML = `
+      ${lockIcon}
       <div class="color-preview" style="background-color: #${legendaryColor.hex.toString(16).padStart(6, '0')}"></div>
       <span class="color-label">${legendaryColor.label}</span>
     `;
     
     legendaryBtn.addEventListener('click', () => {
-      this.selectColor(legendaryColor.name);
+      if (this.ownsLegendary) {
+        this.selectColor(legendaryColor.name);
+      } else {
+        this.showLegendaryPurchase();
+      }
     });
     
     bottomRow.appendChild(legendaryBtn);
     colorOptions.appendChild(bottomRow);
+
+    // Separate BUY button below the legendary row
+    if (!owned) {
+      const buyRow = document.createElement('div');
+      buyRow.className = 'color-row color-row-buy';
+      
+      const buyBtn = document.createElement('button');
+      buyBtn.className = 'costume-buy-btn';
+      buyBtn.innerHTML = `
+        <span>BUY 0.1 SOMI</span>
+        <img src="/SomniaNoBackGround.png" class="costume-buy-logo" alt="SOMI" onerror="this.style.display='none'" />
+      `;
+      buyBtn.addEventListener('click', () => this.showLegendaryPurchase());
+      
+      buyRow.appendChild(buyBtn);
+      colorOptions.appendChild(buyRow);
+    }
   }
 
   selectColor(colorName) {
@@ -500,6 +531,325 @@ export class ProfileModal {
     
     // Update selector UI
     this.updateColorSelector(lvl);
+  }
+
+  showLegendaryPurchase() {
+    if (this.legendaryPurchasing) return;
+
+    const existing = this.element.querySelector('.legendary-purchase-overlay');
+    if (existing) { this.disposePurchasePreview(); existing.remove(); }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'legendary-purchase-overlay';
+    overlay.innerHTML = `
+      <div class="legendary-purchase-card">
+        <button class="legendary-purchase-close">&times;</button>
+        <div class="legendary-preview-viewer">
+          <canvas id="legendary-preview-canvas"></canvas>
+          <div class="legendary-preview-hint">DRAG TO ROTATE</div>
+        </div>
+        <h3 class="legendary-purchase-title">Astral Sovereign</h3>
+        <p class="legendary-purchase-desc">
+          Unlock the legendary crystal costume with crown, aura, shoulder orbs, and particle effects.
+        </p>
+        <div class="legendary-purchase-price">
+          <img src="/SomniaNoBackGround.png" class="legendary-somi-logo" alt="SOMI" onerror="this.style.display='none'" />
+          <span id="legendary-price-label">0.1 SOMI</span>
+        </div>
+        <button class="legendary-purchase-btn" id="legendary-buy-btn">Purchase</button>
+        <div class="legendary-purchase-status" id="legendary-purchase-status"></div>
+      </div>
+    `;
+
+    this.element.querySelector('.profile-modal').appendChild(overlay);
+
+    const closeOverlay = () => { this.disposePurchasePreview(); overlay.remove(); };
+    overlay.querySelector('.legendary-purchase-close').addEventListener('click', closeOverlay);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeOverlay(); });
+
+    overlay.querySelector('#legendary-buy-btn').addEventListener('click', () => {
+      this.executeLegendaryPurchase(overlay);
+    });
+
+    CostumeService.getCostumeInfo('legendary').then(info => {
+      const priceLabel = overlay.querySelector('#legendary-price-label');
+      if (priceLabel && info.price) priceLabel.textContent = `${info.price} SOMI`;
+    }).catch(() => {});
+
+    // Initialize 3D preview after DOM layout completes
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => this.initPurchasePreview(overlay));
+    });
+  }
+
+  initPurchasePreview(overlay) {
+    const canvas = overlay.querySelector('#legendary-preview-canvas');
+    const container = overlay.querySelector('.legendary-preview-viewer');
+    if (!canvas || !container) return;
+
+    const w = container.clientWidth || 300;
+    const h = container.clientHeight || 200;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x08050f);
+
+    const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+    camera.position.set(0, 1.5, 5);
+    camera.lookAt(0, 1, 0);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    scene.add(new THREE.AmbientLight(0x6644aa, 0.5));
+    const front = new THREE.DirectionalLight(0xe8f4ff, 1.2);
+    front.position.set(2, 3, 4);
+    scene.add(front);
+    const back = new THREE.DirectionalLight(0x8888ff, 0.4);
+    back.position.set(-2, 2, -3);
+    scene.add(back);
+
+    const character = this.buildPreviewCharacter();
+    scene.add(character);
+
+    const grid = new THREE.GridHelper(6, 12, 0x220044, 0x110022);
+    grid.position.y = -0.5;
+    scene.add(grid);
+
+    // Legendary effects for preview
+    const crown = this.buildPreviewCrown();
+    character.add(crown);
+
+    const aura = new THREE.Mesh(
+      new THREE.RingGeometry(0.8, 1.2, 32),
+      new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+    );
+    aura.rotation.x = -Math.PI / 2;
+    aura.position.y = 0.1;
+    character.add(aura);
+
+    const orbGeo = new THREE.SphereGeometry(0.15, 16, 16);
+    const orbMat = new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.85 });
+    const orbL = new THREE.Mesh(orbGeo, orbMat.clone());
+    orbL.position.set(-0.75, 1.75, 0);
+    character.add(orbL);
+    const orbR = new THREE.Mesh(orbGeo, orbMat.clone());
+    orbR.position.set(0.75, 1.75, 0);
+    character.add(orbR);
+
+    // Drag to rotate
+    let dragging = false;
+    let prevX = 0;
+    canvas.addEventListener('mousedown', (e) => { dragging = true; prevX = e.clientX; });
+    canvas.addEventListener('mousemove', (e) => { if (dragging) { character.rotation.y += (e.clientX - prevX) * 0.01; prevX = e.clientX; } });
+    canvas.addEventListener('mouseup', () => { dragging = false; });
+    canvas.addEventListener('mouseleave', () => { dragging = false; });
+    canvas.addEventListener('touchstart', (e) => { dragging = true; prevX = e.touches[0].clientX; });
+    canvas.addEventListener('touchmove', (e) => { if (dragging) { character.rotation.y += (e.touches[0].clientX - prevX) * 0.01; prevX = e.touches[0].clientX; } });
+    canvas.addEventListener('touchend', () => { dragging = false; });
+
+    let t = 0;
+    const animate = () => {
+      this._purchaseAnimId = requestAnimationFrame(animate);
+      t += 0.016;
+
+      if (!dragging) character.rotation.y += 0.005;
+
+      // Crown animation
+      crown.rotation.y = t * 0.3;
+      const pulse = Math.sin(t * 1.5) * 0.03 + 1;
+      crown.scale.set(pulse, pulse, pulse);
+
+      // Aura animation
+      aura.rotation.set(-Math.PI / 2, 0, t * 0.5);
+      const ap = Math.sin(t * 2) * 0.1 + 1;
+      aura.scale.set(ap, ap, 1);
+      aura.material.opacity = 0.5 + Math.sin(t * 3) * 0.2;
+
+      // Orb animation
+      const orbF = Math.sin(t * 2) * 0.06;
+      const orbG = 0.75 + Math.sin(t * 3) * 0.2;
+      orbL.position.y = 1.75 + orbF;
+      orbR.position.y = 1.75 + orbF;
+      orbL.material.opacity = orbG;
+      orbR.material.opacity = orbG;
+
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    this._purchaseRenderer = renderer;
+    this._purchaseScene = scene;
+  }
+
+  buildPreviewCharacter() {
+    const group = new THREE.Group();
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a3a45, emissive: 0x101015, emissiveIntensity: 0.5, metalness: 0.7, roughness: 0.3 });
+    const jointMat = new THREE.MeshStandardMaterial({ color: 0x4a4a55, emissive: 0x151518, emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.4 });
+    const neonMat = new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.9 });
+    const visorMat = new THREE.MeshBasicMaterial({ color: 0xd0e8ff, transparent: true, opacity: 0.8 });
+
+    const addMesh = (geo, mat, x, y, z) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      group.add(m);
+      return m;
+    };
+
+    addMesh(new THREE.BoxGeometry(0.8, 1.0, 0.5), darkMat, 0, 1.5, 0);
+    addMesh(new THREE.BoxGeometry(0.7, 0.3, 0.15), jointMat, 0, 1.7, 0.3);
+    addMesh(new THREE.SphereGeometry(0.12, 16, 16), neonMat, 0, 1.5, 0.3);
+    addMesh(new THREE.BoxGeometry(0.45, 0.45, 0.4), darkMat, 0, 2.3, 0);
+    addMesh(new THREE.BoxGeometry(0.4, 0.15, 0.1), visorMat, 0, 2.35, 0.2);
+
+    const shoulderGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
+    const armGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.7, 8);
+
+    [-0.6, 0.6].forEach(x => {
+      addMesh(shoulderGeo, darkMat, x, 1.7, 0);
+      addMesh(armGeo, jointMat, x, 1.2, 0);
+      const ring = addMesh(new THREE.TorusGeometry(0.15, 0.03, 8, 16), neonMat, x, 1.55, 0);
+      ring.rotation.x = Math.PI / 2;
+    });
+
+    const legGeo = new THREE.BoxGeometry(0.3, 0.8, 0.35);
+    [-0.25, 0.25].forEach(x => {
+      addMesh(legGeo, darkMat, x, 0.4, 0);
+      addMesh(new THREE.PlaneGeometry(0.1, 0.7), neonMat, x, 0.4, 0.18);
+    });
+
+    addMesh(new THREE.BoxGeometry(0.5, 0.6, 0.25), jointMat, 0, 1.4, -0.35);
+    const thrusterGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.15, 8);
+    const thrusterMat = new THREE.MeshBasicMaterial({ color: 0xe8f4ff });
+    [-0.15, 0.15].forEach(x => addMesh(thrusterGeo, thrusterMat, x, 1.05, -0.35));
+
+    return group;
+  }
+
+  buildPreviewCrown() {
+    const crownGroup = new THREE.Group();
+    crownGroup.position.set(0, 2.75, 0);
+    const s = 1.5;
+
+    const base = new THREE.Mesh(
+      new THREE.TorusGeometry(0.25 * s, 0.03 * s, 16, 32),
+      new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 1.0 })
+    );
+    base.rotation.x = Math.PI / 2;
+    crownGroup.add(base);
+
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5) * Math.PI * 2;
+      const spike = new THREE.Mesh(
+        new THREE.ConeGeometry(0.05 * s, 0.15 * s, 8),
+        new THREE.MeshBasicMaterial({ color: 0xd0e8ff, transparent: true, opacity: 1.0 })
+      );
+      spike.position.set(Math.cos(angle) * 0.25 * s, 0.08 * s, Math.sin(angle) * 0.25 * s);
+      spike.rotation.z = Math.cos(angle) * 0.2;
+      spike.rotation.x = Math.sin(angle) * 0.2;
+      crownGroup.add(spike);
+    }
+
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.08 * s, 0),
+      new THREE.MeshBasicMaterial({ color: 0xb8e0ff, transparent: true, opacity: 1.0, side: THREE.DoubleSide })
+    );
+    gem.position.y = 0.12 * s;
+    crownGroup.add(gem);
+
+    return crownGroup;
+  }
+
+  disposePurchasePreview() {
+    if (this._purchaseAnimId) {
+      cancelAnimationFrame(this._purchaseAnimId);
+      this._purchaseAnimId = null;
+    }
+    if (this._purchaseRenderer) {
+      this._purchaseRenderer.dispose();
+      this._purchaseRenderer = null;
+    }
+    if (this._purchaseScene) {
+      this._purchaseScene.clear();
+      this._purchaseScene = null;
+    }
+  }
+
+  async executeLegendaryPurchase(overlay) {
+    if (this.legendaryPurchasing) return;
+    this.legendaryPurchasing = true;
+
+    const statusEl = overlay.querySelector('#legendary-purchase-status');
+    const buyBtn = overlay.querySelector('#legendary-buy-btn');
+    buyBtn.disabled = true;
+    buyBtn.textContent = 'Processing...';
+    statusEl.textContent = '';
+    statusEl.className = 'legendary-purchase-status';
+
+    try {
+      // Get costume info (treasury address) from backend
+      const info = await CostumeService.getCostumeInfo('legendary');
+      if (!info.treasuryAddress) {
+        throw new Error('Treasury address not configured');
+      }
+
+      // Request wallet signer
+      if (!window.ethereum) {
+        throw new Error('No wallet detected');
+      }
+
+      statusEl.textContent = 'Waiting for wallet approval...';
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      const signerAddr = (await signer.getAddress()).toLowerCase();
+
+      if (signerAddr !== this.currentAddress.toLowerCase()) {
+        throw new Error('Connected wallet does not match profile address');
+      }
+
+      const tx = await signer.sendTransaction({
+        to: info.treasuryAddress,
+        value: ethers.parseEther(info.price || '0.1'),
+      });
+
+      statusEl.textContent = 'Transaction sent, confirming...';
+      await tx.wait();
+
+      // Verify on backend
+      statusEl.textContent = 'Verifying purchase...';
+      await CostumeService.verifyPurchase(this.currentAddress, tx.hash, 'legendary');
+
+      this.ownsLegendary = true;
+      this.legendaryPurchasing = false;
+
+      statusEl.textContent = 'Purchase successful!';
+      statusEl.classList.add('success');
+      buyBtn.textContent = 'Purchased ✓';
+
+      // Auto-apply legendary
+      this.applyColor('legendary');
+      this.updateColorSelector(this.currentLevel);
+
+      // Notify game world
+      window.dispatchEvent(new CustomEvent('legendaryPurchased', {
+        detail: { walletAddress: this.currentAddress },
+      }));
+
+      setTimeout(() => overlay.remove(), 1500);
+    } catch (err) {
+      this.legendaryPurchasing = false;
+      buyBtn.disabled = false;
+      buyBtn.textContent = 'Purchase';
+
+      let msg = 'Purchase failed';
+      if (err.code === 'ACTION_REJECTED' || err.code === 4001) {
+        msg = 'Transaction rejected by user';
+      } else if (err.message) {
+        msg = err.message.length > 80 ? err.message.slice(0, 80) + '...' : err.message;
+      }
+      statusEl.textContent = msg;
+      statusEl.classList.add('error');
+    }
   }
 
   close() {
