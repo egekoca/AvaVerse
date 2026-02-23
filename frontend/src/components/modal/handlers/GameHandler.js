@@ -237,63 +237,63 @@ export class GameHandler {
     const betInput = this.modal.bodyEl.querySelector('#coin-bet-amount');
     const betButtons = this.modal.bodyEl.querySelectorAll('.coin-bet-btn');
 
-    betButtons.forEach(btn => {
-      btn.addEventListener('click', async () => {
-        betButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        if (betInput) betInput.value = btn.dataset.bet;
-        await updateBalanceCheck();
-      });
-    });
+    const housePercent = Number(import.meta.env.VITE_COINFLIP_HOUSE_PERCENT || '5');
+    const payoutNumerator = 200 - 2 * housePercent;
 
-    // Update payout display and enable/disable buttons based on current bet & balance
-    async function updateBalanceCheck() {
+    const updatePayoutDisplay = () => {
+      const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
+      if (!payoutEl) return;
+      const betStr = (betInput && betInput.value) ? betInput.value.trim() : '0.01';
+      try {
+        const betWei = ethers.parseEther(betStr);
+        const payoutWei = (BigInt(betWei) * BigInt(payoutNumerator)) / 100n;
+        payoutEl.textContent = `Win payout: ${ethers.formatUnits(payoutWei, 18)} SOMI (house ${housePercent}%)`;
+      } catch (e) {
+        payoutEl.textContent = 'Win payout: — SOMI';
+      }
+    };
+
+    const updateBalanceCheck = async () => {
       try {
         const walletAddress = this.modal.walletAddress;
-        const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
-        if (!walletAddress) {
-          if (payoutEl) payoutEl.textContent = 'Win payout: — SOMI';
-          return;
-        }
+        if (!walletAddress) return;
         const balanceStr = await SwapService.getTokenBalance('SOMI', walletAddress);
         const betStr = (betInput && betInput.value) ? betInput.value.trim() : '0.01';
-        let betWei;
         try {
-          betWei = ethers.parseEther(betStr);
+          const betWei = ethers.parseEther(betStr);
+          const balanceWei = ethers.parseEther(balanceStr || '0');
+          const hasEnough = BigInt(balanceWei) >= BigInt(betWei);
+          headsBtn.disabled = !hasEnough;
+          tailsBtn.disabled = !hasEnough;
         } catch (e) {
           headsBtn.disabled = true;
           tailsBtn.disabled = true;
-          if (payoutEl) payoutEl.textContent = 'Win payout: — SOMI';
-          return;
-        }
-        const balanceWei = ethers.parseEther(balanceStr || '0');
-        const hasEnough = BigInt(balanceWei) >= BigInt(betWei);
-        headsBtn.disabled = !hasEnough;
-        tailsBtn.disabled = !hasEnough;
-        const housePercent = Number(import.meta.env.VITE_COINFLIP_HOUSE_PERCENT || '5');
-        const payoutNumerator = 200 - 2 * housePercent;
-        const payoutWei = (BigInt(betWei) * BigInt(payoutNumerator)) / 100n;
-        if (payoutEl) {
-          payoutEl.textContent = `Win payout: ${ethers.formatUnits(payoutWei, 18)} SOMI (house ${housePercent}%)`;
         }
       } catch (e) {
         console.warn('Balance check failed', e);
       }
-    }
+    };
 
-    // Bind input change to update balance check
+    betButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        betButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (betInput) betInput.value = btn.dataset.bet;
+        updatePayoutDisplay();
+        updateBalanceCheck();
+      });
+    });
+
     if (betInput) {
       betInput.addEventListener('input', () => {
-        // debounce simple 300ms
+        updatePayoutDisplay();
         if (betInput._debounce) clearTimeout(betInput._debounce);
-        betInput._debounce = setTimeout(async () => {
-          await updateBalanceCheck();
-        }, 300);
+        betInput._debounce = setTimeout(() => updateBalanceCheck(), 300);
       });
     }
 
-    // Initial balance check
-    updateBalanceCheck.call(this);
+    updatePayoutDisplay();
+    updateBalanceCheck();
 
     let isFlipping = false;
 
