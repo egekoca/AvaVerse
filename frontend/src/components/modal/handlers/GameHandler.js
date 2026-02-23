@@ -714,18 +714,18 @@ export class GameHandler {
         let color = '#00ff88';
         if (outcome === 'won' && payout) {
           const v = Number(payout) ? (Number(payout) / 1e18) : 0;
-          display = `+${v.toFixed(6)} SOMI`;
+          display = `+${v.toFixed(3)} SOMI`;
         } else if (outcome === 'lost') {
           if (betWei) {
             const bv = Number(betWei) ? (Number(betWei) / 1e18) : 0;
-            display = `-${bv.toFixed(6)} SOMI`;
+            display = `-${bv.toFixed(3)} SOMI`;
           } else {
             display = 'LOSE';
           }
           color = '#ff6b6b';
         } else if (payout) {
           const v = Number(payout) ? (Number(payout) / 1e18) : 0;
-          display = `${v.toFixed(6)} SOMI`;
+          display = `${v.toFixed(3)} SOMI`;
         }
         gameRows.push({
           ts: dateObj.getTime() || 0,
@@ -754,12 +754,12 @@ export class GameHandler {
           const betWei = g.betAmount || null;
           if (g.outcome === 'won' && payoutWei && String(payoutWei) !== '0') {
             const vStr = ethers.formatUnits(String(payoutWei), 18);
-            display = `+${(Number(vStr) || 0).toFixed(6)} SOMI`;
+            display = `+${(Number(vStr) || 0).toFixed(3)} SOMI`;
             color = '#00ff88';
           } else if (g.outcome === 'lost') {
             if (betWei && String(betWei) !== '0') {
               const bvStr = ethers.formatUnits(String(betWei), 18);
-              display = `-${(Number(bvStr) || 0).toFixed(6)} SOMI`;
+              display = `-${(Number(bvStr) || 0).toFixed(3)} SOMI`;
             } else {
               display = 'LOSE';
             }
