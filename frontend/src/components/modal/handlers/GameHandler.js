@@ -111,6 +111,23 @@ export class GameHandler {
         await this.voidrunHandler.showLastGameResult(game);
         return;
       }
+      // Skip stale games: created on backend but never paid on-chain (TX rejected)
+      const selectedCount = (game.selectedTiles || []).length;
+      const currentRow = game.currentRow ?? 0;
+      if (currentRow === 0 && selectedCount === 0) {
+        try {
+          const provider = new ethers.BrowserProvider(window.ethereum);
+          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, provider);
+          const onChainId = await contract.getOnChainGameId(game.preliminaryGameId);
+          if (!onChainId || onChainId === 0n) {
+            this.voidrunHandler.showBetPanel();
+            return;
+          }
+        } catch {
+          this.voidrunHandler.showBetPanel();
+          return;
+        }
+      }
       await this.voidrunHandler.resumeGame(game, walletAddress);
     } catch (e) {
       console.warn('VoidRun getLastGame failed, showing bet panel', e);

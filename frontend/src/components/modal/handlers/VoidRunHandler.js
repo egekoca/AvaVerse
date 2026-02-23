@@ -383,6 +383,22 @@ export class VoidRunHandler {
       }
 
       launchBtn.disabled = true;
+      setMessage('Checking balance...');
+
+      // Pre-check: verify wallet has enough SOMI before creating game on backend
+      try {
+        const provider = new ethers.BrowserProvider(window.ethereum);
+        const balance = await provider.getBalance(walletAddress);
+        if (balance < betWei) {
+          const balEth = parseFloat(ethers.formatEther(balance)).toFixed(4);
+          setMessage(`Insufficient balance. You have ${balEth} SOMI but need ${betStr} SOMI.`);
+          launchBtn.disabled = false;
+          return;
+        }
+      } catch (balErr) {
+        console.warn('Balance pre-check failed, continuing anyway', balErr);
+      }
+
       setMessage('Creating game...');
 
       const rowConfigsForApi = (this.previewData?.rowConfigs || []).length
