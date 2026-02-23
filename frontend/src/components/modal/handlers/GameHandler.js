@@ -194,22 +194,27 @@ export class GameHandler {
           cursor: pointer;
         }
         .coin-bet-section { display:flex; flex-direction:column; gap:8px; align-items:center; margin-bottom:8px; }
+        .coin-bet-label-wrap { display:flex; align-items:center; gap:6px; justify-content:center; }
+        .coin-bet-logo { width:20px; height:20px; border-radius:50%; }
         .coin-bet-row { display:flex; gap:8px; align-items:center; }
         .coin-bet-input { padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.35); color:#fff; width:120px; text-align:center; }
-        .coin-bet-btn { padding:8px 10px; border-radius:8px; background: rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ffaa00; cursor:pointer; }
+        .coin-bet-btn { padding:8px 10px; border-radius:8px; background: rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ffaa00; cursor:pointer; display:flex; align-items:center; gap:4px; }
         .coin-bet-btn.active { background: rgba(255,170,0,0.2); border-color:#ffaa00; color:#fff; }
+        .coin-bet-btn-logo { width:14px; height:14px; border-radius:50%; }
       </style>
       <button class="back-btn" data-action="back-to-games">← BACK</button>
       <div class="coin-bet-section">
-        <label class="coin-bet-label">Bet (SOMI)</label>
+        <div class="coin-bet-label-wrap">
+          <img src="/SomniaNoBackGround.png" class="coin-bet-logo" alt="SOMI" />
+          <label class="coin-bet-label">Bet (SOMI)</label>
+        </div>
         <div class="coin-bet-row">
           <input id="coin-bet-amount" class="coin-bet-input" value="0.01" placeholder="0.01" />
-          <button type="button" class="coin-bet-btn" data-bet="0.001">0.001</button>
-          <button type="button" class="coin-bet-btn active" data-bet="0.01">0.01</button>
-          <button type="button" class="coin-bet-btn" data-bet="0.1">0.1</button>
-          <button type="button" class="coin-bet-btn" data-bet="1">1</button>
+          <button type="button" class="coin-bet-btn" data-bet="0.001"><span>0.001</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <button type="button" class="coin-bet-btn active" data-bet="0.01"><span>0.01</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <button type="button" class="coin-bet-btn" data-bet="0.1"><span>0.1</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <button type="button" class="coin-bet-btn" data-bet="1"><span>1</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
         </div>
-        <div id="coin-balance" style="font-size:12px;color:rgba(255,255,255,0.6);margin-top:6px;">Balance: — SOMI</div>
         <div id="coin-payout" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;">Win payout: — SOMI</div>
       </div>
       <div class="coin-game-container">
@@ -241,41 +246,33 @@ export class GameHandler {
       });
     });
 
-    // Update balance and enable/disable buttons based on current bet
-    const balanceEl = this.modal.bodyEl.querySelector('#coin-balance');
+    // Update payout display and enable/disable buttons based on current bet & balance
     async function updateBalanceCheck() {
       try {
         const walletAddress = this.modal.walletAddress;
+        const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
         if (!walletAddress) {
-          if (balanceEl) balanceEl.textContent = 'Balance: — SOMI';
-          const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
-          if (payoutEl) payoutEl.textContent = `Win payout: — SOMI`;
+          if (payoutEl) payoutEl.textContent = 'Win payout: — SOMI';
           return;
         }
         const balanceStr = await SwapService.getTokenBalance('SOMI', walletAddress);
-        if (balanceEl) balanceEl.textContent = `Balance: ${Number(balanceStr).toFixed(6)} SOMI`;
-
         const betStr = (betInput && betInput.value) ? betInput.value.trim() : '0.01';
         let betWei;
         try {
           betWei = ethers.parseEther(betStr);
         } catch (e) {
-          // invalid bet; keep buttons disabled
           headsBtn.disabled = true;
           tailsBtn.disabled = true;
-          const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
-          if (payoutEl) payoutEl.textContent = `Win payout: — SOMI`;
+          if (payoutEl) payoutEl.textContent = 'Win payout: — SOMI';
           return;
         }
         const balanceWei = ethers.parseEther(balanceStr || '0');
         const hasEnough = BigInt(balanceWei) >= BigInt(betWei);
         headsBtn.disabled = !hasEnough;
         tailsBtn.disabled = !hasEnough;
-        // compute expected payout with house percent (5%)
         const housePercent = Number(import.meta.env.VITE_COINFLIP_HOUSE_PERCENT || '5');
-        const payoutNumerator = 200 - 2 * housePercent; // e.g. 200 - 2*5 = 190
+        const payoutNumerator = 200 - 2 * housePercent;
         const payoutWei = (BigInt(betWei) * BigInt(payoutNumerator)) / 100n;
-        const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
         if (payoutEl) {
           payoutEl.textContent = `Win payout: ${ethers.formatUnits(payoutWei, 18)} SOMI (house ${housePercent}%)`;
         }
