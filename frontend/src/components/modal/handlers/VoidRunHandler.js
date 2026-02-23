@@ -100,7 +100,7 @@ export class VoidRunHandler {
     this.gameHandler = gameHandler;
     this.rowConfigs = [];
     this.potLimits = null;
-    this.lastBetAmount = null;
+    this.lastBetAmount = localStorage.getItem('voidrun_lastBet') || null;
     this.previewFetchedAt = null;
   }
 
@@ -265,7 +265,6 @@ export class VoidRunHandler {
     this.modal.setHeaderBack(true, () => this.backToGameHouse());
     this.modal.setModalClass('modal--voidrun', true);
 
-    this.lastBetAmount = null;
     const betInput = this.modal.bodyEl.querySelector('#voidrun-bet-amount');
     const launchBtn = this.modal.bodyEl.querySelector('#voidrun-launch');
     const messageEl = this.modal.bodyEl.querySelector('#voidrun-message');
@@ -375,6 +374,9 @@ export class VoidRunHandler {
         setMessage('Invalid bet amount.');
         return;
       }
+      // Save last bet for next game
+      this.lastBetAmount = betStr;
+      localStorage.setItem('voidrun_lastBet', betStr);
       if (betWei < ethers.parseEther('0.0001')) {
         setMessage('Minimum bet is 0.0001 SOMI.');
         return;
