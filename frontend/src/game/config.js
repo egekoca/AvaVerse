@@ -31,7 +31,7 @@ export const CONFIG = {
   
   player: {
     speed: 0.8,
-    scale: 6.6, // %10 bigger
+    scale: 8.0, // Larger character
     walkAnimationSpeed: 0.15
   },
   
