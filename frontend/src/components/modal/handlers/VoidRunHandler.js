@@ -211,9 +211,6 @@ export class VoidRunHandler {
         .voidrun-cashout { width: 100%; padding: 12px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; transition: background 0.2s, opacity 0.2s; }
         .voidrun-cashout:hover:not(:disabled):not(.voidrun-cashout--disabled) { background: #33ff88; }
         .voidrun-cashout:disabled, .voidrun-cashout.voidrun-cashout--disabled { background: rgba(120,120,120,0.5); color: rgba(255,255,255,0.7); cursor: not-allowed; }
-        .voidrun-controls-shuffle { margin-top: 10px; }
-        .voidrun-controls-shuffle button { padding: 8px 16px; background: transparent; border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.85); border-radius: 8px; font-size: 12px; cursor: pointer; }
-        .voidrun-controls-shuffle button:hover:not(:disabled) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.5); }
         .voidrun-result-inpanel { text-align: center; padding: 16px; margin-bottom: 12px; background: rgba(0,255,100,0.1); border: 1px solid rgba(0,255,100,0.35); border-radius: 10px; }
         .voidrun-result-inpanel.lost { background: rgba(255,80,80,0.1); border-color: rgba(255,80,80,0.35); }
         .voidrun-result-inpanel h3 { margin: 0 0 8px 0; font-size: 16px; }
@@ -877,7 +874,6 @@ export class VoidRunHandler {
       <div class="voidrun-cashout-section">
         <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x · ${payoutAmount.toFixed(4)} SOMI</div>
         <button type="button" class="voidrun-cashout ${isFirstStep ? 'voidrun-cashout--disabled' : ''}" id="voidrun-cashout-btn" ${this.cashingOut || isFirstStep ? 'disabled' : ''}>CASH OUT</button>
-        ${isFirstStep ? `<div class="voidrun-controls-shuffle"><button type="button" id="voidrun-board-shuffle-btn">Shuffle path</button></div>` : ''}
       </div>
     `;
   }
@@ -988,30 +984,6 @@ export class VoidRunHandler {
       this.revealedRows = new Map();
       this.showBetPanel();
     });
-    const boardShuffleBtn = this.modal.bodyEl.querySelector('#voidrun-board-shuffle-btn');
-    if (boardShuffleBtn && gameState.currentRow === 0) {
-      boardShuffleBtn.addEventListener('click', async () => {
-        boardShuffleBtn.disabled = true;
-        boardShuffleBtn.textContent = '…';
-        try {
-          const res = await VoidRunService.reshuffle(gameData.preliminaryGameId, walletAddress);
-          this.voidrunGameData = { ...gameData, gameConfig: res.gameConfig, rows: res.rows || gameData.rows };
-          this.voidrunGameState = { currentRow: 0, selectedTiles: [] };
-          this.revealedRows = new Map();
-          this.renderBoardInPlace();
-        } catch (e) {
-          console.error('Shuffle path error:', e);
-          const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
-          if (msgEl) {
-            msgEl.textContent = isUserRejectedError(e) ? 'User rejected' : (e?.body?.error || e?.message || 'Shuffle failed');
-            msgEl.style.display = 'block';
-          }
-          boardShuffleBtn.disabled = false;
-          boardShuffleBtn.textContent = 'Shuffle path';
-        }
-      });
-    }
-
     const cashoutBtn = this.modal.bodyEl.querySelector('#voidrun-cashout-btn');
     if (cashoutBtn && !this.cashingOut) {
       cashoutBtn.addEventListener('click', () => this.doCashOut(gameData, gameState, rows, walletAddress));
@@ -1116,10 +1088,6 @@ export class VoidRunHandler {
         .voidrun-cashout { width: 100%; padding: 14px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; transition: background 0.2s, opacity 0.2s; }
         .voidrun-cashout:hover:not(:disabled):not(.voidrun-cashout--disabled) { background: #33ff88; }
         .voidrun-cashout:disabled, .voidrun-cashout.voidrun-cashout--disabled { background: rgba(120,120,120,0.5); color: rgba(255,255,255,0.7); cursor: not-allowed; }
-        .voidrun-shuffle-row { margin-top: 12px; text-align: center; }
-        .voidrun-shuffle-row button { padding: 8px 16px; background: transparent; border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.85); border-radius: 8px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
-        .voidrun-shuffle-row button:hover:not(:disabled) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.5); }
-        .voidrun-shuffle-row button:disabled { opacity: 0.6; cursor: not-allowed; }
         .voidrun-result { text-align: center; padding: 24px; }
         .voidrun-result h3 { color: #00ff64; margin-bottom: 12px; }
         .voidrun-result.lost h3 { color: #ff6b6b; }
@@ -1153,7 +1121,6 @@ export class VoidRunHandler {
           <div class="voidrun-cashout-section">
           <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x <span>·</span> ${payoutAmount >= 0.0001 ? payoutAmount.toFixed(4) : payoutAmount.toFixed(6)} SOMI</div>
             <button type="button" class="voidrun-cashout ${isFirstStep ? 'voidrun-cashout--disabled' : ''}" id="voidrun-cashout-btn" ${this.cashingOut || isFirstStep ? 'disabled' : ''}>CASH OUT</button>
-            ${isFirstStep ? `<div class="voidrun-shuffle-row"><button type="button" id="voidrun-board-shuffle-btn">Shuffle path</button></div>` : ''}
           </div>
         `}
       </div>
@@ -1185,30 +1152,6 @@ export class VoidRunHandler {
         this.lostAtTile = null;
         this.revealedRows = new Map();
         this.showBetPanel();
-      });
-    }
-
-    const boardShuffleBtn = this.modal.bodyEl.querySelector('#voidrun-board-shuffle-btn');
-    if (boardShuffleBtn && isFirstStep) {
-      boardShuffleBtn.addEventListener('click', async () => {
-        boardShuffleBtn.disabled = true;
-        boardShuffleBtn.textContent = '…';
-        try {
-          const res = await VoidRunService.reshuffle(gameData.preliminaryGameId, walletAddress);
-          this.voidrunGameData = { ...gameData, gameConfig: res.gameConfig, rows: res.rows || gameData.rows };
-          this.voidrunGameState = { currentRow: 0, selectedTiles: [] };
-          this.revealedRows = new Map();
-          this.showBoard(this.voidrunGameData, this.voidrunGameState);
-        } catch (e) {
-          console.error('Shuffle path error:', e);
-          const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
-          if (msgEl) {
-            msgEl.textContent = isUserRejectedError(e) ? 'User rejected' : (e?.body?.error || e?.message || 'Shuffle failed');
-            msgEl.style.display = 'block';
-          }
-          boardShuffleBtn.disabled = false;
-          boardShuffleBtn.textContent = 'Shuffle path';
-        }
       });
     }
 
