@@ -693,19 +693,20 @@ export class GameHandler {
       const listEl = this.modal.bodyEl.querySelector('#previous-games-list');
       if (!listEl) return;
 
-      const [activities, gamesRes] = await Promise.all([
-        walletAddress ? QuestService.getUserActivities(walletAddress, 50) : [],
+      const [voidrunRes, coinflipRes] = await Promise.all([
         walletAddress ? VoidRunService.getGamesByPlayer(walletAddress, 7) : { games: [] },
+        walletAddress ? COINFLIP_SERVICE.getGamesByPlayer(walletAddress, 7).catch(e => { console.warn('getGamesByPlayer coinflip failed', e); return { games: [] }; }) : { games: [] },
       ]);
 
-      const voidrunGames = (gamesRes && gamesRes.games) || [];
+      const voidrunGames = (voidrunRes && voidrunRes.games) || [];
+      const coinflipGames = (coinflipRes && coinflipRes.games) || [];
 
-      // Build unified list: include VoidRun games + recent coinflip/voidrun activities, then sort by timestamp and limit to 7 entries total
       const gameRows = [];
-      // VoidRun recent games
+
+      // VoidRun games
       voidrunGames.forEach((g) => {
-        const dateIso = g.createdAt || g.created_at || '';
-        const dateObj = new Date(dateIso);
+        const dateVal = g.createdAt || g.created_at || '';
+        const dateObj = new Date(dateVal);
         const payout = g.payoutAmount || null;
         const outcome = g.outcome || (g.isGameOver ? 'unknown' : null);
         const betWei = g.betAmount || null;
@@ -719,7 +720,7 @@ export class GameHandler {
             const bv = Number(betWei) ? (Number(betWei) / 1e18) : 0;
             display = `-${bv.toFixed(6)} SOMI`;
           } else {
-            display = '-0';
+            display = 'LOSE';
           }
           color = '#ff6b6b';
         } else if (payout) {
@@ -732,7 +733,7 @@ export class GameHandler {
             <button type="button" class="prev-game-row" data-game="voidrun" data-prelim="${g.preliminaryGameId || ''}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);border-radius:8px;color:#fff;cursor:pointer;">
               <div style="text-align:left;">
                 <div style="font-weight:700;color:#ffaa00;font-family:'Courier New',monospace;">Void Run</div>
-                <div style="font-size:12px;color:rgba(255,255,255,0.6);">${new Date(dateIso).toLocaleString()}</div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.6);">${dateObj.toLocaleString()}</div>
               </div>
               <div style="text-align:right;min-width:110px;">
                 <div style="font-weight:700;color:${color};">${display}</div>
@@ -741,223 +742,43 @@ export class GameHandler {
         });
       });
 
-      // Fetch coinflip results so we can show accurate payout/bet on list entries
-      let coinResultsMap = {};
-      let coinResultsList = [];
-      try {
-        if (walletAddress) {
-          // Fetch results; surface errors but keep fallback to empty list
-          const cr = await COINFLIP_SERVICE.getResultsByAddress(walletAddress, 50).catch((err) => {
-            console.warn('CoinflipService.getResultsByAddress failed (fallback):', err);
-            return { results: [] };
-          });
-          const rows = (cr && cr.results) ? cr.results : [];
-          rows.forEach(r => {
-            // normalize keys and created_at formats
-            if (!r) return;
-            if (r.preliminary_game_id) coinResultsMap[String(r.preliminary_game_id)] = r;
-            if (r.preliminaryGameId) coinResultsMap[String(r.preliminaryGameId)] = r;
-            // normalize created_at to number when possible
-            if (r.created_at && typeof r.created_at === 'string' && /^\d+$/.test(r.created_at)) {
-              r.created_at = Number(r.created_at);
-            }
-            coinResultsList.push(r);
-          });
-        }
-      } catch (e) {
-        // keep the warning but include the error object for debugging
-        console.warn('Failed to fetch coinflip results for list:', e || {});
-      }
-
-      // Add direct coinflip_results rows so payout/bet from results table always appear
-      const usedPrelimIds = new Set();
-      voidrunGames.forEach(g => {
-        if (g.preliminaryGameId) usedPrelimIds.add(String(g.preliminaryGameId));
-      });
-      // Add coinflip result rows (deduplicated by preliminary_game_id)
-      if (coinResultsList && coinResultsList.length > 0) {
-        coinResultsList.forEach(r => {
-          try {
-            const prelim = r.preliminary_game_id || r.preliminaryGameId || '';
-            if (prelim && usedPrelimIds.has(String(prelim))) return;
-            const dateIso = r.created_at || r.createdAt || '';
-            const dateObj = new Date(dateIso);
-            let display = '—';
-            let color = '#00ff88';
-            try {
-              // Prefer payout_amount (wei string) and format safely using ethers.formatUnits
-              const payoutWei = r.payout_amount ?? r.payoutAmount ?? null;
-              if (payoutWei && String(payoutWei) !== '0') {
-                const vStr = ethers.formatUnits(String(payoutWei), 18);
-                const vNum = Number(vStr) || 0;
-                display = `+${vNum.toFixed(6)} SOMI`;
-                color = '#00ff88';
-              } else {
-                // If payout is zero, show a clear "LOSE" label instead of tiny -0 values
-                display = 'LOSE';
-                color = '#ff6b6b';
-              }
-            } catch (formatErr) {
-              // Fallback to previous logic on any formatting/parsing error
-              try {
-                const v = Number(r.payout_amount) ? (Number(r.payout_amount) / 1e18) : 0;
-                display = r.payout_amount && String(r.payout_amount) !== '0' ? `+${v.toFixed(6)} SOMI` : display;
-              } catch (e) {}
-            }
-            usedPrelimIds.add(String(prelim || Math.random()));
-            gameRows.push({
-              ts: dateObj.getTime() || 0,
-              html: `
-                <button type="button" class="prev-game-row" data-game="coinflip" data-prelim="${prelim}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);border-radius:8px;color:#fff;cursor:pointer;">
-                  <div style="text-align:left;">
-                    <div style="font-weight:700;color:#ffaa00;font-family:'Courier New',monospace;">Heads/Tails</div>
-                    <div style="font-size:12px;color:rgba(255,255,255,0.6);">${new Date(dateIso).toLocaleString()}</div>
-                  </div>
-                  <div style="text-align:right;min-width:110px;">
-                    <div style="font-weight:700;color:${color};">${display}</div>
-                  </div>
-                </button>`
-            });
-          } catch (e) { /* ignore row errors */ }
-        });
-      }
-
-      // Then add coinflip / voidrun activities (exclude dice to avoid empty placeholders)
-      const gameActivities = (activities || []).filter(a => a.activity_type === 'game_play');
-      gameActivities.forEach((act) => {
-        const md = act.metadata || {};
-        const gameType = (md.gameType || md.game_type || md.type || md.game || 'unknown').toLowerCase();
-        if (gameType !== 'coinflip' && gameType !== 'voidrun') return; // skip dice and other non-wallet games
-        const title = gameType === 'voidrun' ? 'Void Run' : 'Heads/Tails';
-        const dateIso = act.timestamp || act.created_at || '';
-        const dateObj = new Date(dateIso);
+      // Coinflip games (already merged with results from backend)
+      coinflipGames.forEach((g) => {
+        const dateVal = g.createdAt || g.created_at || '';
+        const dateObj = typeof dateVal === 'number' ? new Date(dateVal) : new Date(dateVal);
+        const prelim = g.preliminaryGameId || '';
         let display = '—';
         let color = '#00ff88';
-        const outcome = md.outcome || md.result || '';
-        const amtWei = md.amount || md.betAmount || md.bet || md.payoutAmount || md.payout || null;
-        const prelimId = md.preliminaryGameId || md.preliminary_game_id || '';
-        // Skip activity if we've already added a row for this preliminary id
-        if (prelimId && usedPrelimIds.has(String(prelimId))) {
-          return;
-        }
-        // Prefer authoritative data from coinflip_results when available
-        let resRow = gameType === 'coinflip' && prelimId ? coinResultsMap[prelimId] : null;
-        if (gameType === 'coinflip' && !resRow && coinResultsList.length > 0) {
-          // Try to match by timestamp + result when preliminary id isn't present in activity metadata
-          const actTs = new Date(act.timestamp || act.created_at || '').getTime();
-          const desiredResult = (md.result || md.outcome || '').toString().toUpperCase();
-          let best = null;
-          let bestDiff = Infinity;
-          coinResultsList.forEach(r => {
-            try {
-              const rTs = new Date(r.created_at || r.createdAt || '').getTime();
-              const diff = Math.abs((rTs || 0) - (actTs || 0));
-              const rResult = (r.result || r.result || '').toString().toUpperCase();
-              if (desiredResult && rResult && desiredResult === rResult && diff < 60000 && diff < bestDiff) {
-                best = r;
-                bestDiff = diff;
-              }
-            } catch (e) { /* ignore parse errors */ }
-          });
-          if (!best) {
-            // fallback: pick nearest by timestamp (within 60s) even if result doesn't match exactly
-            let fallback = null;
-            let fallbackDiff = Infinity;
-            coinResultsList.forEach(r => {
-              try {
-                const rTs = new Date(r.created_at || r.createdAt || '').getTime();
-                const diff = Math.abs((rTs || 0) - (actTs || 0));
-                if (diff < 60000 && diff < fallbackDiff) {
-                  fallback = r;
-                  fallbackDiff = diff;
-                }
-              } catch (e) {}
-            });
-            if (fallback) best = fallback;
-          }
-          if (best) resRow = best;
-          // broad fallback: if still no match, try nearest within 5 minutes ignoring result mismatch
-          if (!resRow) {
-            try {
-              let broad = null;
-              let broadDiff = Infinity;
-              coinResultsList.forEach(r => {
-                try {
-                  const rTs = new Date(r.created_at || r.createdAt || '').getTime();
-                  const diff = Math.abs((rTs || 0) - (actTs || 0));
-                  if (diff < 5 * 60 * 1000 && diff < broadDiff) {
-                    broad = r;
-                    broadDiff = diff;
-                  }
-                } catch (e) {}
-              });
-              if (broad) resRow = broad;
-            } catch (e) {}
-          }
-        }
-        // Debug: log matching info for coinflip activities (temporary)
-        if (gameType === 'coinflip') {
-          try {
-            // eslint-disable-next-line no-console
-            console.debug('[GameHouse][coinflip-match]', { activityId: act.id, prelimId, actTs: act.timestamp || act.created_at, matched: !!resRow, matchedPrelim: resRow?.preliminary_game_id, payout: resRow?.payout_amount });
-          } catch (e) {}
-        }
-        // Normalize persisted result fields from coinflip_results row
-        const payoutFromRes = resRow ? (resRow.payout_amount ?? resRow.payoutAmount ?? null) : null;
-        const betFromRes = resRow ? (resRow.bet_amount ?? resRow.betAmount ?? null) : null;
         try {
-          if ((outcome === 'win' || outcome === 'won')) {
-            const payoutVal = md.payoutAmount ?? md.payout ?? payoutFromRes ?? null;
-            if (payoutVal && String(payoutVal) !== '0') {
-              const vStr = ethers.formatUnits(String(payoutVal), 18);
-              display = `+${(Number(vStr) || 0).toFixed(6)} SOMI`;
-              color = '#00ff88';
-            } else {
-              // Activity reports a win but no payout persisted — show WIN label
-              display = 'WIN';
-              color = '#00ff88';
-            }
-          } else if (outcome === 'lose' || outcome === 'lost') {
-            // show bet amount when lost (prefer persisted bet from results)
-            const lostAmt = betFromRes ?? amtWei ?? null;
-            if (lostAmt && String(lostAmt) !== '0') {
-              const bvStr = ethers.formatUnits(String(lostAmt), 18);
+          const payoutWei = g.payoutAmount || null;
+          const betWei = g.betAmount || null;
+          if (g.outcome === 'won' && payoutWei && String(payoutWei) !== '0') {
+            const vStr = ethers.formatUnits(String(payoutWei), 18);
+            display = `+${(Number(vStr) || 0).toFixed(6)} SOMI`;
+            color = '#00ff88';
+          } else if (g.outcome === 'lost') {
+            if (betWei && String(betWei) !== '0') {
+              const bvStr = ethers.formatUnits(String(betWei), 18);
               display = `-${(Number(bvStr) || 0).toFixed(6)} SOMI`;
             } else {
-              // Show clear LOSE label when no bet/amount available
               display = 'LOSE';
             }
             color = '#ff6b6b';
-          } else if (amtWei || payoutFromRes) {
-            const vStr = ethers.formatUnits(String(payoutFromRes ?? amtWei), 18);
-            display = `${(Number(vStr) || 0).toFixed(6)} SOMI`;
+          } else if (!g.outcome && !g.result) {
+            display = 'PENDING';
+            color = '#ffaa00';
           }
         } catch (e) {
-          // fallback to previous simple formatting on error
-          try {
-            if ((outcome === 'win' || outcome === 'won')) {
-              const payoutVal = (md.payoutAmount || md.payout) || payoutFromRes || null;
-              const v = Number(payoutVal) ? (Number(payoutVal) / 1e18) : 0;
-              display = payoutVal ? `+${v.toFixed(6)} SOMI` : '—';
-            } else if (outcome === 'lose' || outcome === 'lost') {
-              const lostAmt = betFromRes || amtWei;
-              const bv = Number(lostAmt) ? (Number(lostAmt) / 1e18) : 0;
-              display = lostAmt ? `-${bv.toFixed(6)} SOMI` : '-0';
-              color = '#ff6b6b';
-            }
-          } catch (ee) {}
+          display = g.outcome === 'won' ? 'WIN' : g.outcome === 'lost' ? 'LOSE' : '—';
+          color = g.outcome === 'won' ? '#00ff88' : '#ff6b6b';
         }
-        
-        // mark preliminary id as used so we don't duplicate later
-        if (prelimId) usedPrelimIds.add(String(prelimId));
-
         gameRows.push({
           ts: dateObj.getTime() || 0,
           html: `
-            <button type="button" class="prev-game-row" data-game="${gameType}" data-prelim="${prelimId}" data-ts="${dateIso}" data-result="${(md.result || md.outcome || '').toString()}" data-outcome="${(md.outcome || '').toString()}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);border-radius:8px;color:#fff;cursor:pointer;">
+            <button type="button" class="prev-game-row" data-game="coinflip" data-prelim="${prelim}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);border-radius:8px;color:#fff;cursor:pointer;">
               <div style="text-align:left;">
-                <div style="font-weight:700;color:#ffaa00;font-family:'Courier New',monospace;">${title}</div>
-                <div style="font-size:12px;color:rgba(255,255,255,0.6);">${new Date(dateIso).toLocaleString()}</div>
+                <div style="font-weight:700;color:#ffaa00;font-family:'Courier New',monospace;">Heads/Tails</div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.6);">${dateObj.toLocaleString()}</div>
               </div>
               <div style="text-align:right;min-width:110px;">
                 <div style="font-weight:700;color:${color};">${display}</div>

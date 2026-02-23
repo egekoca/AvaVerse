@@ -15,6 +15,15 @@ router.get('/results/:address', (req, res) => {
   });
 });
 
+router.get('/games', (req, res) => {
+  import('../controllers/CoinflipController.js').then(mod => {
+    return mod.getGamesByPlayer(req, res);
+  }).catch((e) => {
+    console.error('Failed to load coinflip controller for games route', e);
+    res.status(500).json({ error: 'Internal server error' });
+  });
+});
+
 router.get('/game/:id', (req, res) => {
   import('../controllers/CoinflipController.js').then(mod => {
     return mod.getGameById(req, res);

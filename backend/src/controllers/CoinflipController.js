@@ -16,6 +16,7 @@ import {
   createMarkGameAsLostSignature,
 } from '../utils/voidrun/signature.js';
 import { supabase } from '../config/supabase.js';
+import { QuestActivity } from '../models/QuestActivity.js';
 
 const USE_SUPABASE = !!process.env.SUPABASE_URL;
 
@@ -235,6 +236,21 @@ export async function resolve(req, res) {
         }
       }
       coinGames.delete(preliminaryGameId);
+
+      try {
+        await QuestActivity.logActivity(game.playerAddress, 'game_play', {
+          gameType: 'coinflip',
+          outcome: 'win',
+          result,
+          payoutAmount: payoutAmount.toString(),
+          betAmount: game.betAmount,
+          preliminaryGameId,
+          onChainGameId: String(onChainGameId),
+        });
+      } catch (e) {
+        console.warn('[Coinflip] failed to log quest activity (win):', e?.message || e);
+      }
+
       return res.json({
         won: true,
         payoutAmount: payoutAmount.toString(),
@@ -270,6 +286,21 @@ export async function resolve(req, res) {
         }
       }
       coinGames.delete(preliminaryGameId);
+
+      try {
+        await QuestActivity.logActivity(game.playerAddress, 'game_play', {
+          gameType: 'coinflip',
+          outcome: 'lose',
+          result,
+          payoutAmount: '0',
+          betAmount: game.betAmount,
+          preliminaryGameId,
+          onChainGameId: String(onChainGameId),
+        });
+      } catch (e) {
+        console.warn('[Coinflip] failed to log quest activity (lose):', e?.message || e);
+      }
+
       return res.json({
         won: false,
         gameState,
@@ -389,6 +420,75 @@ export async function getGameById(req, res) {
     return res.json({ game: payload });
   } catch (error) {
     console.error('Coinflip getGameById error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * GET /api/game/coinflip/games?playerAddress=0x...&limit=50
+ * Returns recent coinflip games merged with results (like VoidRun getGamesByPlayer).
+ */
+export async function getGamesByPlayer(req, res) {
+  try {
+    const playerAddress = (req.query.playerAddress || '').trim().toLowerCase();
+    const limit = Math.min(Number(req.query.limit) || 50, 500);
+    if (!playerAddress) {
+      return res.status(400).json({ error: 'Missing playerAddress query' });
+    }
+
+    if (!USE_SUPABASE || !supabase) {
+      return res.json({ games: [] });
+    }
+
+    const { data: gameRows, error } = await supabase
+      .from('coinflip_games')
+      .select('*')
+      .eq('player_address', playerAddress)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      console.warn('[Coinflip] getGamesByPlayer query failed:', error.message);
+      return res.status(500).json({ games: [] });
+    }
+
+    const prelimIds = (gameRows || []).map(r => r.preliminary_game_id).filter(Boolean);
+    let resultsMap = {};
+    if (prelimIds.length > 0) {
+      try {
+        const { data: results } = await supabase
+          .from('coinflip_results')
+          .select('preliminary_game_id, payout_amount, bet_amount, result, created_at')
+          .in('preliminary_game_id', prelimIds);
+        (results || []).forEach(r => {
+          resultsMap[r.preliminary_game_id] = r;
+        });
+      } catch (e) {
+        console.warn('[Coinflip] getGamesByPlayer results fetch failed:', e.message);
+      }
+    }
+
+    const games = (gameRows || []).map((row) => {
+      const resRow = resultsMap[row.preliminary_game_id] || null;
+      const payoutAmount = resRow ? resRow.payout_amount : undefined;
+      const outcome = resRow
+        ? (payoutAmount && String(payoutAmount) !== '0' ? 'won' : 'lost')
+        : undefined;
+      return {
+        preliminaryGameId: row.preliminary_game_id,
+        playerAddress: row.player_address,
+        betAmount: row.bet_amount,
+        choice: row.choice,
+        createdAt: row.created_at,
+        result: resRow ? resRow.result : undefined,
+        payoutAmount,
+        outcome,
+      };
+    });
+
+    return res.json({ games, total: games.length });
+  } catch (error) {
+    console.error('Coinflip getGamesByPlayer error:', error);
     res.status(500).json({ error: error.message });
   }
 }

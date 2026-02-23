@@ -49,9 +49,25 @@ export async function resolveGame(preliminaryGameId, playerAddress, onChainGameI
   });
 }
 
+/**
+ * Get coinflip games with merged results for a player
+ * @param {string} playerAddress
+ * @param {number} limit
+ */
+export async function getGamesByPlayer(playerAddress, limit = 50) {
+  if (!playerAddress) return { games: [] };
+  const url = `${API_PREFIX}/games?playerAddress=${encodeURIComponent(playerAddress)}&limit=${encodeURIComponent(limit)}`;
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
+  if (!res.ok) throw new Error('Failed to fetch coinflip games');
+  return res.json();
+}
+
 export default {
   createGame,
   resolveGame,
+  getGamesByPlayer,
+  getResultsByAddress,
+  getGameById,
 };
 
 /**
