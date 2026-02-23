@@ -187,7 +187,8 @@ export class Modal {
 
     // Initialize game house UI if needed
     if (type === 'GAME') {
-      setTimeout(() => this.gameHandler.initUI(), 100);
+      // Show game selection and load latest games when modal opens
+      setTimeout(() => this.gameHandler.showGameSelection(), 100);
     }
 
     // Initialize swap UI if needed

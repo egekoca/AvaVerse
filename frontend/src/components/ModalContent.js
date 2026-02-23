@@ -767,22 +767,42 @@ export function generateGameHouseContent(walletAddress = null) {
       <div class="casino-welcome">
         ⚡ WELCOME TO THE GAME HOUSE ⚡
       </div>
-      <div class="game-selection">
-        <div class="game-card" data-game="voidrun">
-          <div class="game-icon">⚡</div>
-          <div class="game-title">VOID RUN</div>
-          <div class="game-description">Step through tiles. Multiplier grows — cash out or hit the void.</div>
-          <button class="game-play-btn" data-action="play-voidrun" ${!isConnected ? 'disabled class="disabled"' : ''}>
-            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
-          </button>
+      <div class="game-house-wrapper" style="display:grid;grid-template-columns: 1fr 320px; gap:20px; align-items:start;">
+        <div class="game-selection" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="game-card" data-game="voidrun" style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px;">
+            <div style="font-size:40px;">⚡</div>
+            <div style="flex:1;">
+              <div class="game-title">VOID RUN</div>
+              <div class="game-description" style="text-align:left;margin-top:6px;">Step through tiles. Multiplier grows — cash out or hit the void.</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="game-play-btn" data-action="play-voidrun" ${!isConnected ? 'disabled class="disabled"' : ''}>
+                ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+              </button>
+            </div>
+          </div>
+          <div class="game-card" data-game="coinflip" style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px;">
+            <div style="font-size:40px;">🪙</div>
+            <div style="flex:1;">
+              <div class="game-title">HEADS OR TAILS</div>
+              <div class="game-description" style="text-align:left;margin-top:6px;">Pick heads or tails! Flip the coin and win SOMI.</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="game-play-btn" data-action="play-coinflip" ${!isConnected ? 'disabled class="disabled"' : ''}>
+                ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="game-card" data-game="coinflip">
-          <div class="game-icon">🪙</div>
-          <div class="game-title">HEADS OR TAILS</div>
-          <div class="game-description">Pick heads or tails!<br/>Flip the coin.</div>
-          <button class="game-play-btn" data-action="play-coinflip" ${!isConnected ? 'disabled class="disabled"' : ''}>
-            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
-          </button>
+
+        <div class="previous-games-panel" style="background: rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <div style="font-weight:700;color:#ffaa00;font-family:'Courier New',monospace;">PREVIOUS GAMES</div>
+            <button id="prev-games-refresh" style="background:transparent;border:1px solid rgba(255,255,255,0.08);padding:6px 8px;border-radius:8px;color:rgba(255,255,255,0.8);cursor:pointer;">↻</button>
+          </div>
+          <div id="previous-games-list" style="display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;padding-right:6px;">
+            <div style="color:rgba(255,255,255,0.6);font-size:13px;">No games yet. Play to see history.</div>
+          </div>
         </div>
       </div>
     </div>

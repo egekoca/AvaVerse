@@ -424,7 +424,8 @@ export class VoidRunHandler {
    * Show last game result screen (Case 2: game finished). Won: text summary. Lost: full board with marked tiles + elimination warning.
    * @param {Object} game - From getLastGame API: { isGameOver, outcome, currentRow, multiplier, payoutAmount, rows, selectedTiles, deathTiles, ... }
    */
-  async showLastGameResult(game) {
+  async showLastGameResult(game, options = {}) {
+    const allowNew = options.allowNew === true;
     const isWon = game.outcome === 'won';
     const leaderboardHtml = `
       <h4>Leaderboard</h4>
@@ -437,13 +438,51 @@ export class VoidRunHandler {
     `;
 
     if (isWon) {
-      const mult = game.multiplier != null ? game.multiplier : (game.currentRow > 0 && game.rows?.[game.currentRow - 1] ? game.rows[game.currentRow - 1].multiplier : 1);
-      const payoutStr = game.payoutAmount != null
-        ? (typeof game.payoutAmount === 'string' ? ethers.formatEther(game.payoutAmount) : String(game.payoutAmount))
-        : (parseFloat(ethers.formatEther(String(game.betAmount || '0'))) * (mult || 1)).toFixed(4);
-      const payout = parseFloat(payoutStr) >= 0.0001 ? parseFloat(payoutStr).toFixed(4) : payoutStr;
-      const resultHtml = `<div class="voidrun-result-inpanel won"><h3>Last game</h3><p>You cashed out at <strong>${(mult || 0).toFixed(2)}x</strong> · ${payout} SOMI</p><button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new-from-last-result">New Void Run</button></div>`;
-      this.modal.setContent(this.getLastGameResultLayoutHtml(leaderboardHtml, resultHtml));
+      // Show full board for won games as well: render the rows with selected tiles (safe) so user can inspect pattern
+      const sel = Array.isArray(game.selectedTiles) ? game.selectedTiles : [];
+      this.revealedRows = new Map();
+      sel.forEach((s) => {
+        const row = Number(s.row);
+        const tile = Number(s.tile);
+        this.revealedRows.set(row, { selected: tile });
+      });
+
+      this.isGameOverWon = true;
+      this.isGameOverLost = false;
+      this.lostAtRow = null;
+      this.lostAtTile = null;
+      this.selectedTile = null;
+
+      const gameData = { gameConfig: game.gameConfig, rows: game.rows || [], betAmount: game.betAmount };
+      const gameState = { currentRow: game.currentRow ?? (sel.length > 0 ? sel.length : 0), selectedTiles: sel };
+
+      // Render resume layout (board + leaderboard), then fill board rows with revealed safe tiles
+      this.modal.setContent(this.getResumeLayoutHtml(leaderboardHtml));
+      this.modal.setTitle('Void Run');
+      this.modal.setHeaderBack(true, () => this.backToGameHouse());
+      this.modal.setModalClass('modal--voidrun', true);
+
+      const gridEl = this.modal.bodyEl.querySelector('#voidrun-game-grid');
+      const controlsEl = this.modal.bodyEl.querySelector('#voidrun-controls');
+      const rowsLength = (game.rows || []).length;
+      if (gridEl) {
+        gridEl.id = 'voidrun-board-rows';
+        gridEl.className = 'voidrun-board-rows-inpanel';
+        const boardHtml = this.buildBoardRowsHtml(gameData, gameState);
+        gridEl.innerHTML = boardHtml;
+        // Scroll so recent rows are visible
+        if (rowsLength > 0) {
+          const runScroll = () => applyBoardScroll(gridEl, gameState.currentRow, rowsLength);
+          runScroll();
+          requestAnimationFrame(runScroll);
+          setTimeout(runScroll, 50);
+          setTimeout(runScroll, 150);
+        }
+      }
+      if (controlsEl) {
+        controlsEl.innerHTML = this.buildPanelControlsHtml(gameData, gameState, allowNew);
+      }
+      this.injectLastGameResultStyles();
     } else {
       // Lost: show board with marked tiles (safe ✓ and death ✕) and elimination warning
       const sel = Array.isArray(game.selectedTiles) ? game.selectedTiles : [];
@@ -475,7 +514,7 @@ export class VoidRunHandler {
           <strong>Eliminated</strong> — You hit the void at ${stepLabel}. Board state below.
         </div>
         <div class="voidrun-result-inpanel lost voidrun-result-inpanel--compact">
-          <button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new-from-last-result">New Void Run</button>
+          ${allowNew ? `<button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new-from-last-result">New Void Run</button>` : `<div style="opacity:0.85;color:rgba(255,255,255,0.7);font-size:13px;">Previous game</div>`}
         </div>
       `;
       this.modal.setContent(this.getResumeLayoutHtml(leaderboardHtml));
@@ -502,9 +541,11 @@ export class VoidRunHandler {
     this.modal.setTitle('Void Run');
     this.modal.setHeaderBack(true, () => this.backToGameHouse());
     this.modal.setModalClass('modal--voidrun', true);
-    this.modal.bodyEl.querySelector('[data-action="voidrun-new-from-last-result"]')?.addEventListener('click', () => {
-      this.showBetPanel();
-    });
+    if (allowNew) {
+      this.modal.bodyEl.querySelector('[data-action="voidrun-new-from-last-result"]')?.addEventListener('click', () => {
+        this.showBetPanel();
+      });
+    }
     const leaderboardListEl = this.modal.bodyEl.querySelector('#voidrun-leaderboard-list');
     const formatAddr = (addr) => (!addr || addr.length < 12 ? addr || '—' : `${addr.slice(0, 6)}…${addr.slice(-4)}`);
     const formatSomi = (ethStr) => { const n = parseFloat(ethStr); if (n >= 1000) return n.toFixed(0); if (n >= 1) return n.toFixed(2); if (n >= 0.01) return n.toFixed(4); return n.toFixed(6); };
@@ -766,23 +807,39 @@ export class VoidRunHandler {
   }
 
   /** Build controls HTML for in-panel (playing / won / lost). */
-  buildPanelControlsHtml(gameData, gameState) {
+  buildPanelControlsHtml(gameData, gameState, allowNew = true) {
     const gameConfig = typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig;
     const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
     const currentRowIndex = gameState.currentRow;
     const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
-    const betAmount = parseFloat(gameData.betAmount || '0.001');
-    const payoutAmount = betAmount * cashOutMultiplier;
+    // Normalize bet amount to ETH float (handle wei strings)
+    let betEth = 0;
+    try {
+      if (typeof gameData.betAmount === 'string' && /^[0-9]+$/.test(gameData.betAmount)) {
+        // wei string
+        betEth = parseFloat(ethers.formatEther(gameData.betAmount));
+      } else {
+        betEth = parseFloat(String(gameData.betAmount || '0.001'));
+      }
+    } catch (e) {
+      try {
+        betEth = parseFloat(String(gameData.betAmount || '0.001'));
+      } catch (ee) {
+        betEth = 0.001;
+      }
+    }
+    const payoutAmount = betEth * cashOutMultiplier;
     const isFirstStep = currentRowIndex === 0;
     const isGameOverWon = !!this.isGameOverWon;
     const isGameOverLost = !!this.isGameOverLost;
 
     if (isGameOverWon) {
+      const payoutText = payoutAmount >= 0.0001 ? payoutAmount.toFixed(4) : payoutAmount.toFixed(6);
       return `
         <div class="voidrun-result-inpanel won">
           <h3>VoidRun Victory!</h3>
-          <p>You cashed out at <strong>${cashOutMultiplier.toFixed(2)}x</strong> · ${payoutAmount.toFixed(4)} SOMI</p>
-          <button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new">New Void Run</button>
+          <p>You cashed out at <strong>${cashOutMultiplier.toFixed(2)}x</strong> · ${payoutText} SOMI</p>
+          ${allowNew ? `<button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new">New Void Run</button>` : `<div style="opacity:0.9;color:rgba(255,255,255,0.8);font-size:13px;">Previous game</div>`}
         </div>
       `;
     }
@@ -791,7 +848,7 @@ export class VoidRunHandler {
         <div class="voidrun-result-inpanel lost">
           <h3>Void Collapse</h3>
           <p>You hit the void tile. All death tiles are shown above.</p>
-          <button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new-after-lose">New Void Run</button>
+          ${allowNew ? `<button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new-after-lose">New Void Run</button>` : `<div style="opacity:0.9;color:rgba(255,255,255,0.8);font-size:13px;">Previous game</div>`}
         </div>
       `;
     }
@@ -958,8 +1015,18 @@ export class VoidRunHandler {
     const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
     const currentRowIndex = gameState.currentRow;
     const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
-    const betAmount = parseFloat(gameData.betAmount || '0.001');
-    const payoutAmount = betAmount * cashOutMultiplier;
+    // Normalize bet amount to ETH float (handle wei strings)
+    let betEth = 0;
+    try {
+      if (typeof gameData.betAmount === 'string' && /^[0-9]+$/.test(gameData.betAmount)) {
+        betEth = parseFloat(ethers.formatEther(gameData.betAmount));
+      } else {
+        betEth = parseFloat(String(gameData.betAmount || '0.001'));
+      }
+    } catch (e) {
+      try { betEth = parseFloat(String(gameData.betAmount || '0.001')); } catch (ee) { betEth = 0.001; }
+    }
+    const payoutAmount = betEth * cashOutMultiplier;
     const isFirstStep = currentRowIndex === 0;
     const revealedRows = this.revealedRows instanceof Map ? this.revealedRows : new Map();
     const isGameOverLost = !!this.isGameOverLost;
@@ -1064,7 +1131,7 @@ export class VoidRunHandler {
           <div id="voidrun-board-rows">${rowsHtml}</div>
           <div id="voidrun-board-msg" class="voidrun-msg" style="display: none;"></div>
           <div class="voidrun-cashout-section">
-            <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x <span>·</span> ${payoutAmount.toFixed(4)} SOMI</div>
+          <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x <span>·</span> ${payoutAmount >= 0.0001 ? payoutAmount.toFixed(4) : payoutAmount.toFixed(6)} SOMI</div>
             <button type="button" class="voidrun-cashout ${isFirstStep ? 'voidrun-cashout--disabled' : ''}" id="voidrun-cashout-btn" ${this.cashingOut || isFirstStep ? 'disabled' : ''}>CASH OUT</button>
             ${isFirstStep ? `<div class="voidrun-shuffle-row"><button type="button" id="voidrun-board-shuffle-btn">Shuffle path</button></div>` : ''}
           </div>
@@ -1278,12 +1345,7 @@ export class VoidRunHandler {
   }
 
   async backToGameHouse() {
-    const { generateGameHouseContent } = await import('../../ModalContent.js');
-    const walletAddress = this.modal.walletAddress;
-    this.modal.setTitle('GAME HOUSE');
-    this.modal.setHeaderBack(false);
-    this.modal.setModalClass('modal--voidrun', false);
-    this.modal.setContent(generateGameHouseContent(walletAddress));
-    this.gameHandler.initUI();
+    // Return to Game House and reload the game selection (including previous games list)
+    await this.gameHandler.showGameSelection();
   }
 }

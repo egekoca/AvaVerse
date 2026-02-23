@@ -54,3 +54,28 @@ export default {
   resolveGame,
 };
 
+/**
+ * Get recent coinflip results for a player
+ * @param {string} playerAddress
+ * @param {number} limit
+ */
+export async function getResultsByAddress(playerAddress, limit = 50) {
+  if (!playerAddress) return { results: [] };
+  const url = `${API_PREFIX}/results/${encodeURIComponent(playerAddress)}?limit=${encodeURIComponent(limit)}`;
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
+  if (!res.ok) throw new Error('Failed to fetch coinflip results');
+  return res.json();
+}
+
+/**
+ * Get coinflip game by preliminary id
+ * @param {string} preliminaryGameId
+ */
+export async function getGameById(preliminaryGameId) {
+  if (!preliminaryGameId) return { game: null };
+  const url = `${API_PREFIX}/game/${encodeURIComponent(preliminaryGameId)}`;
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
+  if (!res.ok) throw new Error('Failed to fetch coinflip game');
+  return res.json();
+}
+

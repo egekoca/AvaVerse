@@ -21,6 +21,7 @@ import {
   createMarkGameAsLostSignature,
 } from '../utils/voidrun/signature.js';
 import { supabase } from '../config/supabase.js';
+import { QuestActivity } from '../models/QuestActivity.js';
 
 const VOIDRUN_TABLE = 'voidrun_games';
 const VOIDRUN_RESULTS_TABLE = 'voidrun_results';
@@ -605,6 +606,20 @@ export async function cashout(req, res) {
       status: 'won',
     });
 
+    // Log quest activity for user (game play)
+    try {
+      await QuestActivity.logActivity(game.playerAddress, 'game_play', {
+        gameType: 'voidrun',
+        outcome: 'win',
+        multiplier: calculatedMultiplier,
+        payoutAmount: calculatedPayoutAmount.toString(),
+        onChainGameId: String(onChainGameId),
+        preliminaryGameId,
+      });
+    } catch (e) {
+      console.warn('[VoidRun] failed to log quest activity for cashout:', e?.message || e);
+    }
+
     res.json({
       serverSignature,
       deadline,
@@ -672,6 +687,20 @@ export async function lose(req, res) {
 
     game.isGameOver = true;
     await saveGameToStore(preliminaryGameId, game);
+
+    // Log quest activity for user (game play - lost)
+    try {
+      await QuestActivity.logActivity(game.playerAddress, 'game_play', {
+        gameType: 'voidrun',
+        outcome: 'lose',
+        multiplier: lostMultiplier,
+        payoutAmount: '0',
+        onChainGameId: String(onChainGameId),
+        preliminaryGameId,
+      });
+    } catch (e) {
+      console.warn('[VoidRun] failed to log quest activity for lose:', e?.message || e);
+    }
 
     res.json({
       serverSignature,
@@ -805,6 +834,114 @@ export async function getLastGame(req, res) {
     return res.json({ game: payload });
   } catch (error) {
     console.error('VoidRun getLastGame error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Get recent games for a player
+ * GET /api/game/voidrun/games?playerAddress=0x...&limit=20
+ */
+export async function getGamesByPlayer(req, res) {
+  try {
+    const playerAddress = (req.query.playerAddress || '').trim().toLowerCase();
+    const limit = Math.min(Number(req.query.limit) || 50, 500);
+    if (!playerAddress) {
+      return res.status(400).json({ error: 'Missing playerAddress query' });
+    }
+
+    if (!USE_SUPABASE || !supabase) {
+      return res.json({ games: [] });
+    }
+
+    const { data: rows, error } = await supabase
+      .from(VOIDRUN_TABLE)
+      .select('*')
+      .eq('player_address', playerAddress)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      console.warn('[VoidRun] getGamesByPlayer query failed:', error.message);
+      return res.status(500).json({ games: [] });
+    }
+
+    // Fetch related results in batch to attach payout/outcome where available
+    const prelimIds = (rows || []).map(r => r.preliminary_game_id).filter(Boolean);
+    let resultsMap = {};
+    if (prelimIds.length > 0 && USE_SUPABASE && supabase) {
+      try {
+        const { data: results } = await supabase
+          .from(VOIDRUN_RESULTS_TABLE)
+          .select('preliminary_game_id, status, multiplier, payout_amount, on_chain_game_id')
+          .in('preliminary_game_id', prelimIds);
+        (results || []).forEach(r => {
+          resultsMap[r.preliminary_game_id] = r;
+        });
+      } catch (e) {
+        console.warn('[VoidRun] getGamesByPlayer results fetch failed:', e.message);
+      }
+    }
+
+    const games = (rows || []).map((row) => {
+      const game = rowToGame(row);
+      const baseGameConfig = createGameConfig(game.rowConfigs || []);
+      const resRow = resultsMap[row.preliminary_game_id] || null;
+      return {
+        ...game,
+        rows: baseGameConfig.rows,
+        createdAt: row.created_at,
+        outcome: resRow ? resRow.status : undefined,
+        multiplier: resRow && resRow.multiplier != null ? Number(resRow.multiplier) : undefined,
+        payoutAmount: resRow ? resRow.payout_amount : undefined,
+        onChainGameId: resRow ? resRow.on_chain_game_id : undefined,
+      };
+    });
+
+    return res.json({ games, total: games.length });
+  } catch (error) {
+    console.error('VoidRun getGamesByPlayer error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Get game by preliminaryGameId
+ * GET /api/game/voidrun/game/:id
+ */
+export async function getGameById(req, res) {
+  try {
+    const preliminaryGameId = req.params.id;
+    if (!preliminaryGameId) return res.status(400).json({ error: 'Missing game id' });
+
+    const gameRow = await getGameFromStore(preliminaryGameId);
+    if (!gameRow) return res.status(404).json({ error: 'Game not found' });
+
+    const baseGameConfig = createGameConfig(gameRow.rowConfigs);
+    const payload = {
+      ...gameRow,
+      rows: baseGameConfig.rows,
+    };
+
+    if (gameRow.isGameOver) {
+      if (USE_SUPABASE && supabase) {
+        const { data: resultRow } = await supabase
+          .from(VOIDRUN_RESULTS_TABLE)
+          .select('status, multiplier, payout_amount')
+          .eq('preliminary_game_id', gameRow.preliminaryGameId)
+          .limit(1)
+          .maybeSingle();
+        if (resultRow) {
+          payload.outcome = resultRow.status;
+          payload.multiplier = resultRow.multiplier != null ? Number(resultRow.multiplier) : undefined;
+          payload.payoutAmount = resultRow.payout_amount || undefined;
+        }
+      }
+    }
+
+    return res.json({ game: payload });
+  } catch (error) {
+    console.error('VoidRun getGameById error:', error);
     res.status(500).json({ error: error.message });
   }
 }

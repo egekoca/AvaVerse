@@ -44,6 +44,26 @@ export async function getLastGame(playerAddress) {
 }
 
 /**
+ * Get games list for a player
+ * @param {string} playerAddress
+ * @param {number} limit
+ */
+export async function getGamesByPlayer(playerAddress, limit = 50) {
+  if (!playerAddress) return { games: [] };
+  const qs = `playerAddress=${encodeURIComponent(playerAddress)}&limit=${encodeURIComponent(limit)}`;
+  return request(`/games?${qs}`);
+}
+
+/**
+ * Get a stored game by preliminaryGameId
+ * @param {string} preliminaryGameId
+ */
+export async function getGameById(preliminaryGameId) {
+  if (!preliminaryGameId) return { game: null };
+  return request(`/game/${encodeURIComponent(preliminaryGameId)}`);
+}
+
+/**
  * Get a preview path (Death Fun style). Board is shown before launch; same path is used when user launches.
  * @param {number} numRows - Number of rows (default 25)
  * @returns {Promise<{ preliminaryGameId: string, seed: string, rowConfigs: Array<{tiles:number}>, gameConfig: string, rows: Array<{tiles:number, multiplier:number}> }>}
