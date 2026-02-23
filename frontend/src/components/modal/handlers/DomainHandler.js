@@ -388,16 +388,16 @@ export class DomainHandler {
                 ${domain.isPrimary ? '<span class="domain-primary-badge">★ Primary</span>' : ''}
               </div>
             </div>
+            ${!domain.isPrimary ? `
             <div class="domain-actions-row">
               <button 
                 class="domain-action-btn set-primary" 
                 data-action="domain-set-primary" 
                 data-domain="${domain.name}"
-                ${domain.isPrimary ? 'disabled' : ''}
               >
-                ${domain.isPrimary ? '★' : '☆'} Set Primary
+                ☆ Set as Primary
               </button>
-            </div>
+            </div>` : ''}
           </div>
         `;
       }).join('');

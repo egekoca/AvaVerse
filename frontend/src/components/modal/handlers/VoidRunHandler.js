@@ -10,6 +10,42 @@ import { SoundManager } from '../utils/SoundManager.js';
 /** Preview path reservation TTL (backend expires after 10 min). Warn user and do not use reservation when expired. */
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 
+/**
+ * Compute date range labels for leaderboard periods.
+ */
+function getLeaderboardRangeLabel(period) {
+  const now = new Date();
+  if (period === 'daily') {
+    const y = now.getUTCFullYear();
+    const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(now.getUTCDate()).padStart(2, '0');
+    return `${d}.${m}.${y} 00:00–23:59 UTC`;
+  }
+  if (period === 'weekly') {
+    const dayOfWeek = now.getUTCDay();
+    const mondayOffset = (dayOfWeek + 6) % 7;
+    const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - mondayOffset));
+    const sunday = new Date(monday.getTime() + 6 * 24 * 60 * 60 * 1000);
+    const fmt = (dt) => `${String(dt.getUTCDate()).padStart(2, '0')}.${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    return `${fmt(monday)} – ${fmt(sunday)}.${sunday.getUTCFullYear()} UTC`;
+  }
+  return '';
+}
+
+function generateLeaderboardHtml() {
+  return `
+    <h4>Leaderboard</h4>
+    <p class="voidrun-leaderboard-sub">Net profit (wins − losses)</p>
+    <div class="voidrun-lb-tabs">
+      <button type="button" class="voidrun-lb-tab" data-lb-period="daily">Daily</button>
+      <button type="button" class="voidrun-lb-tab" data-lb-period="weekly">Weekly</button>
+      <button type="button" class="voidrun-lb-tab active" data-lb-period="all">All time</button>
+    </div>
+    <div id="voidrun-lb-range" style="font-size:10px;color:rgba(255,255,255,0.35);margin:-10px 0 12px 0;min-height:14px;"></div>
+    <div id="voidrun-leaderboard-list">Loading…</div>
+  `;
+}
+
 /** Approximate row height + gap for scroll-by-one-row calculation (matches .voidrun-board-row padding + content). */
 const ROW_HEIGHT_PX = 70;
 const ROW_GAP_PX = 8;
@@ -222,13 +258,7 @@ export class VoidRunHandler {
           <div id="voidrun-message" class="voidrun-err" style="display: none;"></div>
         </div>
         <div class="voidrun-leaderboard">
-          <h4>Leaderboard</h4>
-          <p class="voidrun-leaderboard-sub">Net profit (wins − losses)</p>
-          <div class="voidrun-lb-tabs">
-            <button type="button" class="voidrun-lb-tab" data-lb-period="daily">Daily</button>
-            <button type="button" class="voidrun-lb-tab active" data-lb-period="all">All time</button>
-          </div>
-          <div id="voidrun-leaderboard-list">Loading…</div>
+          ${generateLeaderboardHtml()}
         </div>
       </div>
     `);
@@ -253,11 +283,13 @@ export class VoidRunHandler {
       if (n >= 0.01) return n.toFixed(4);
       return n.toFixed(6);
     };
+    const lbRangeEl = this.modal.bodyEl.querySelector('#voidrun-lb-range');
     const loadLeaderboard = async (period) => {
       if (!leaderboardListEl) return;
       leaderboardListEl.innerHTML = 'Loading…';
+      if (lbRangeEl) lbRangeEl.textContent = getLeaderboardRangeLabel(period);
       try {
-        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period: period === 'daily' ? 'daily' : 'all' });
+        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
         if (!entries || entries.length === 0) {
           leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>';
           return;
@@ -427,15 +459,7 @@ export class VoidRunHandler {
   async showLastGameResult(game, options = {}) {
     const allowNew = options.allowNew === true;
     const isWon = game.outcome === 'won';
-    const leaderboardHtml = `
-      <h4>Leaderboard</h4>
-      <p class="voidrun-leaderboard-sub">Net profit (wins − losses)</p>
-      <div class="voidrun-lb-tabs">
-        <button type="button" class="voidrun-lb-tab" data-lb-period="daily">Daily</button>
-        <button type="button" class="voidrun-lb-tab active" data-lb-period="all">All time</button>
-      </div>
-      <div id="voidrun-leaderboard-list">Loading…</div>
-    `;
+    const leaderboardHtml = generateLeaderboardHtml();
 
     if (isWon) {
       // Show full board for won games as well: render the rows with selected tiles (safe) so user can inspect pattern
@@ -547,13 +571,15 @@ export class VoidRunHandler {
       });
     }
     const leaderboardListEl = this.modal.bodyEl.querySelector('#voidrun-leaderboard-list');
+    const lbRangeEl2 = this.modal.bodyEl.querySelector('#voidrun-lb-range');
     const formatAddr = (addr) => (!addr || addr.length < 12 ? addr || '—' : `${addr.slice(0, 6)}…${addr.slice(-4)}`);
     const formatSomi = (ethStr) => { const n = parseFloat(ethStr); if (n >= 1000) return n.toFixed(0); if (n >= 1) return n.toFixed(2); if (n >= 0.01) return n.toFixed(4); return n.toFixed(6); };
     const loadLeaderboard = async (period) => {
       if (!leaderboardListEl) return;
       leaderboardListEl.innerHTML = 'Loading…';
+      if (lbRangeEl2) lbRangeEl2.textContent = getLeaderboardRangeLabel(period);
       try {
-        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period: period === 'daily' ? 'daily' : 'all' });
+        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
         if (!entries || entries.length === 0) { leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>'; return; }
         leaderboardListEl.innerHTML = entries.map((e) => `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">#${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`).join('');
       } catch (e) {
@@ -612,28 +638,22 @@ export class VoidRunHandler {
     this.lostAtTile = null;
     this.selectedTile = null;
 
-    const leaderboardHtml = `
-      <h4>Leaderboard</h4>
-      <p class="voidrun-leaderboard-sub">Net profit (wins − losses)</p>
-      <div class="voidrun-lb-tabs">
-        <button type="button" class="voidrun-lb-tab" data-lb-period="daily">Daily</button>
-        <button type="button" class="voidrun-lb-tab active" data-lb-period="all">All time</button>
-      </div>
-      <div id="voidrun-leaderboard-list">Loading…</div>
-    `;
+    const leaderboardHtml = generateLeaderboardHtml();
     this.modal.setContent(this.getResumeLayoutHtml(leaderboardHtml));
     this.modal.setTitle('Void Run');
     this.modal.setHeaderBack(true, () => this.backToGameHouse());
     this.modal.setModalClass('modal--voidrun', true);
 
     const leaderboardListEl = this.modal.bodyEl.querySelector('#voidrun-leaderboard-list');
+    const lbRangeEl3 = this.modal.bodyEl.querySelector('#voidrun-lb-range');
     const formatAddr = (addr) => (!addr || addr.length < 12 ? addr || '—' : `${addr.slice(0, 6)}…${addr.slice(-4)}`);
     const formatSomi = (ethStr) => { const n = parseFloat(ethStr); if (n >= 1000) return n.toFixed(0); if (n >= 1) return n.toFixed(2); if (n >= 0.01) return n.toFixed(4); return n.toFixed(6); };
     const loadLeaderboard = async (period) => {
       if (!leaderboardListEl) return;
       leaderboardListEl.innerHTML = 'Loading…';
+      if (lbRangeEl3) lbRangeEl3.textContent = getLeaderboardRangeLabel(period);
       try {
-        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period: period === 'daily' ? 'daily' : 'all' });
+        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
         if (!entries || entries.length === 0) { leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>'; return; }
         leaderboardListEl.innerHTML = entries.map((e) => `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">#${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`).join('');
       } catch (e) {

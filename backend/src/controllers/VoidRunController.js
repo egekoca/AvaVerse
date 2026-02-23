@@ -980,17 +980,41 @@ export async function getAllDeathTiles(req, res) {
 }
 
 /**
+ * Compute period date filter boundaries.
+ * Returns { startDate: ISO string, period, rangeLabel: human-readable } or null for 'all'.
+ */
+function getPeriodFilter(period) {
+  const now = new Date();
+  if (period === 'daily') {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    return { startDate: start.toISOString(), endDate: end.toISOString(), period, rangeLabel: `${start.toISOString().slice(0, 10)} 00:00 – 23:59 UTC` };
+  }
+  if (period === 'weekly') {
+    const dayOfWeek = now.getUTCDay();
+    const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((dayOfWeek + 6) % 7)));
+    const sunday = new Date(monday.getTime() + 7 * 24 * 60 * 60 * 1000);
+    return { startDate: monday.toISOString(), endDate: sunday.toISOString(), period, rangeLabel: `${monday.toISOString().slice(0, 10)} – ${new Date(sunday.getTime() - 1).toISOString().slice(0, 10)} UTC` };
+  }
+  return null;
+}
+
+/**
  * Leaderboard: top wins by payout amount, or by net profit per player (?by=player).
  * Net profit = total payout (won) - total bet lost (lost). Only players with net > 0 are listed.
- * period=daily: only results from current UTC day; period=all or omit: all time.
+ * period=daily|weekly|all (default: all).
  */
 export async function getLeaderboard(req, res) {
   try {
     const limit = Math.min(Number(req.query.limit) || 50, 100);
     const byPlayer = req.query.by === 'player';
-    const period = req.query.period === 'daily' ? 'daily' : 'all';
+    const rawPeriod = (req.query.period || 'all').toLowerCase();
+    const period = ['daily', 'weekly'].includes(rawPeriod) ? rawPeriod : 'all';
+    const pf = getPeriodFilter(period);
+    const rangeLabel = pf ? pf.rangeLabel : 'All time';
+
     if (!USE_SUPABASE || !supabase) {
-      return res.json({ entries: [], total: 0 });
+      return res.json({ entries: [], total: 0, period, rangeLabel });
     }
 
     if (byPlayer) {
@@ -999,15 +1023,11 @@ export async function getLeaderboard(req, res) {
         .select('player_address, status, payout_amount, bet_amount')
         .order('created_at', { ascending: false })
         .limit(5000);
-      if (period === 'daily') {
-        const now = new Date();
-        const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-        query = query.gte('created_at', startOfDay.toISOString());
-      }
+      if (pf) query = query.gte('created_at', pf.startDate);
       const { data: rows, error } = await query;
       if (error) {
         console.warn('[VoidRun] Leaderboard query failed:', error.message);
-        return res.json({ entries: [], total: 0, period });
+        return res.json({ entries: [], total: 0, period, rangeLabel });
       }
       const byAddress = {};
       for (const row of rows || []) {
@@ -1032,7 +1052,7 @@ export async function getLeaderboard(req, res) {
         totalPayoutAmountEth: ethers.formatEther(row.netWei),
         gamesWon: row.gamesWon,
       }));
-      return res.json({ entries, total: entries.length, period });
+      return res.json({ entries, total: entries.length, period, rangeLabel });
     }
 
     let query = supabase
@@ -1041,15 +1061,11 @@ export async function getLeaderboard(req, res) {
       .eq('status', 'won')
       .order('created_at', { ascending: false })
       .limit(500);
-    if (period === 'daily') {
-      const now = new Date();
-      const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-      query = query.gte('created_at', startOfDay.toISOString());
-    }
+    if (pf) query = query.gte('created_at', pf.startDate);
     const { data: rows, error } = await query;
     if (error) {
       console.warn('[VoidRun] Leaderboard query failed:', error.message);
-      return res.json({ entries: [], total: 0, period });
+      return res.json({ entries: [], total: 0, period, rangeLabel });
     }
 
     const sorted = (rows || []).sort((a, b) => {
@@ -1066,7 +1082,7 @@ export async function getLeaderboard(req, res) {
       onChainGameId: row.on_chain_game_id,
       createdAt: row.created_at,
     }));
-    res.json({ entries, total: entries.length, period });
+    res.json({ entries, total: entries.length, period, rangeLabel });
   } catch (error) {
     console.error('VoidRun getLeaderboard error:', error);
     res.status(500).json({ error: error.message });
