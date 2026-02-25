@@ -447,7 +447,7 @@ export function buildDomainHub(group) {
   group.add(neonText);
 }
 
-// ==================== MINT LAB ====================
+// ==================== NFT LAB ====================
 export function buildMintLab(group) {
   // Dome - DARK GREEN (not black)
   const dome = new THREE.Mesh(
@@ -491,7 +491,7 @@ export function buildMintLab(group) {
   setAlwaysVisible(beacon);
   group.add(beacon);
 
-  const neonText = createNeonText('MINT', 0x00ff88, 52);
+  const neonText = createNeonText('NFT', 0x00ff88, 52);
   group.add(neonText);
 }
 

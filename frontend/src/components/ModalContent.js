@@ -627,36 +627,301 @@ export function generateMintContent(walletAddress = null) {
   const isConnected = !!walletAddress;
   const buttonText = isConnected ? 'MINT NFT' : 'CONNECT WALLET';
   const buttonDisabled = isConnected ? '' : 'disabled';
+  const deployButtonText = isConnected ? 'DEPLOY NFT' : 'CONNECT WALLET';
+  const deployButtonDisabled = isConnected ? '' : 'disabled';
 
   return `
-    <div class="nft-preview">
-      <div class="nft-preview-box" style="
-        background: url('/Somi.png') center/cover no-repeat;
-        color: transparent;
-      " aria-label="SomiVerse NFT Preview"></div>
-      <div class="nft-preview-label">PREVIEW</div>
+    <style>
+      .nft-tabs {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+      }
+      .nft-tab {
+        flex: 1;
+        padding: 10px;
+        background: transparent;
+        border: none;
+        border-bottom: 2px solid transparent;
+        color: rgba(255,255,255,0.5);
+        cursor: pointer;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9em;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        transition: all 0.3s;
+      }
+      .nft-tab.active {
+        border-bottom-color: var(--theme-color, #00ffaa);
+        color: var(--theme-color, #00ffaa);
+      }
+      .nft-tab:hover {
+        color: var(--theme-color, #00ffaa);
+      }
+      .nft-tab-content {
+        display: none;
+      }
+      .nft-tab-content.active {
+        display: block;
+      }
+      .deploy-upload-box {
+        width: 140px;
+        height: 140px;
+        margin: 0 auto 15px;
+        border: 2px dashed rgba(0, 255, 170, 0.35);
+        border-radius: 4px;
+        background: rgba(0,0,0,0.3);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.3s;
+        overflow: hidden;
+        position: relative;
+      }
+      .deploy-upload-box:hover {
+        border-color: var(--theme-color, #00ffaa);
+        box-shadow: 0 0 15px rgba(0, 255, 170, 0.15);
+      }
+      .deploy-upload-box.has-image {
+        border-style: solid;
+        border-color: var(--theme-color, #00ffaa);
+      }
+      .deploy-upload-icon {
+        font-size: 32px;
+        color: rgba(255,255,255,0.3);
+        margin-bottom: 6px;
+        transition: color 0.3s;
+      }
+      .deploy-upload-box:hover .deploy-upload-icon {
+        color: var(--theme-color, #00ffaa);
+      }
+      .deploy-upload-text {
+        font-family: 'Courier New', monospace;
+        font-size: 0.7em;
+        color: rgba(255,255,255,0.4);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .deploy-upload-box.has-image .deploy-upload-icon,
+      .deploy-upload-box.has-image .deploy-upload-text {
+        display: none;
+      }
+      .deploy-preview-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: none;
+      }
+      .deploy-upload-box.has-image .deploy-preview-img {
+        display: block;
+      }
+      .deploy-input-group {
+        margin-bottom: 12px;
+      }
+      .deploy-input-label {
+        font-family: 'Courier New', monospace;
+        font-size: 0.8em;
+        color: rgba(255,255,255,0.6);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 6px;
+        display: block;
+      }
+      .deploy-input-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(0,0,0,0.5);
+        border: 1px solid rgba(0, 255, 170, 0.25);
+        padding: 10px;
+        border-radius: 4px;
+        transition: all 0.3s;
+      }
+      .deploy-input-row:focus-within {
+        border-color: var(--theme-color, #00ffaa);
+        box-shadow: 0 0 10px rgba(0, 255, 170, 0.15);
+      }
+      .deploy-input {
+        background: transparent;
+        border: none;
+        color: #fff;
+        font-size: 1em;
+        flex: 1;
+        font-family: 'Courier New', monospace;
+        outline: none;
+        width: 100%;
+      }
+      .deploy-input::placeholder {
+        color: rgba(255,255,255,0.25);
+      }
+      .deploy-input-suffix {
+        background: rgba(255,255,255,0.1);
+        border: 1px solid rgba(0, 255, 170, 0.3);
+        color: var(--theme-color, #00ffaa);
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-weight: bold;
+        font-family: 'Courier New', monospace;
+        font-size: 0.8em;
+        white-space: nowrap;
+      }
+      .deploy-textarea {
+        background: transparent;
+        border: none;
+        color: #fff;
+        font-size: 0.9em;
+        font-family: 'Courier New', monospace;
+        outline: none;
+        width: 100%;
+        resize: vertical;
+        min-height: 50px;
+        max-height: 120px;
+      }
+      .deploy-textarea::placeholder {
+        color: rgba(255,255,255,0.25);
+      }
+      .deploy-status {
+        display: none;
+        background: rgba(0, 255, 170, 0.08);
+        border: 1px solid rgba(0, 255, 170, 0.25);
+        border-radius: 4px;
+        padding: 12px;
+        margin-top: 12px;
+        font-family: 'Courier New', monospace;
+        font-size: 0.85em;
+      }
+      .deploy-status.visible {
+        display: block;
+      }
+      .deploy-status-label {
+        color: rgba(255,255,255,0.6);
+        font-size: 0.8em;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+      }
+      .deploy-status-value {
+        color: var(--theme-color, #00ffaa);
+        word-break: break-all;
+      }
+      .deploy-status-value a {
+        color: var(--theme-color, #00ffaa);
+        text-decoration: underline;
+      }
+      .deploy-dragover {
+        border-color: var(--theme-color, #00ffaa) !important;
+        background: rgba(0, 255, 170, 0.08) !important;
+        box-shadow: 0 0 20px rgba(0, 255, 170, 0.2) !important;
+      }
+    </style>
+
+    <!-- Tab Navigation -->
+    <div class="nft-tabs">
+      <button class="nft-tab active" data-nft-tab="mint">MINT</button>
+      <button class="nft-tab" data-nft-tab="deploy">DEPLOY</button>
     </div>
-    <div class="defi-row">
-      <span class="defi-label">COLLECTION</span>
-      <span class="defi-value">SOMIVERSE NFT</span>
+
+    <!-- MINT Tab Content -->
+    <div class="nft-tab-content active" data-nft-tab-content="mint">
+      <div class="nft-preview">
+        <div class="nft-preview-box" style="
+          background: url('/Somi.png') center/cover no-repeat;
+          color: transparent;
+        " aria-label="SomiVerse NFT Preview"></div>
+        <div class="nft-preview-label">PREVIEW</div>
+      </div>
+      <div class="defi-row">
+        <span class="defi-label">COLLECTION</span>
+        <span class="defi-value">SOMIVERSE NFT</span>
+      </div>
+      <div class="defi-row">
+        <span class="defi-label">SUPPLY</span>
+        <span class="defi-value nft-supply">Loading...</span>
+      </div>
+      <div class="defi-row">
+        <span class="defi-label">PRICE</span>
+        <span class="defi-value">FREE (Gas Only)</span>
+      </div>
+      <div class="mint-requirement-message" style="display: none;"></div>
+      <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
+        <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
+        <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+150 XP</div>
+      </div>
+      <button class="primary-btn" data-action="mint" ${buttonDisabled}>
+        <span class="btn-text">${buttonText}</span>
+        <span class="btn-loader hidden">⏳</span>
+      </button>
     </div>
-    <div class="defi-row">
-      <span class="defi-label">SUPPLY</span>
-      <span class="defi-value nft-supply">Loading...</span>
+
+    <!-- DEPLOY Tab Content -->
+    <div class="nft-tab-content" data-nft-tab-content="deploy">
+      <!-- Image Upload -->
+      <div class="deploy-upload-box" id="deploy-upload-box">
+        <div class="deploy-upload-icon">+</div>
+        <div class="deploy-upload-text">Upload Image</div>
+        <img class="deploy-preview-img" id="deploy-preview-img" alt="Preview" />
+        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/avif" class="deploy-file-input" id="deploy-file-input" style="display:none" />
+      </div>
+
+      <!-- Name -->
+      <div class="deploy-input-group">
+        <label class="deploy-input-label">Collection Name</label>
+        <div class="deploy-input-row">
+          <input type="text" class="deploy-input" id="deploy-name" placeholder="My NFT Collection" maxlength="50" />
+        </div>
+      </div>
+
+      <!-- Symbol / Ticker -->
+      <div class="deploy-input-group">
+        <label class="deploy-input-label">Symbol / Ticker</label>
+        <div class="deploy-input-row">
+          <input type="text" class="deploy-input" id="deploy-symbol" placeholder="MNFT" maxlength="10" style="text-transform: uppercase;" />
+          <span class="deploy-input-suffix">ERC-721</span>
+        </div>
+      </div>
+
+      <!-- Description -->
+      <div class="deploy-input-group">
+        <label class="deploy-input-label">Description</label>
+        <div class="deploy-input-row">
+          <textarea class="deploy-textarea" id="deploy-description" placeholder="Describe your NFT..." maxlength="500"></textarea>
+        </div>
+      </div>
+
+      <!-- Info Rows -->
+      <div class="defi-row">
+        <span class="defi-label">NETWORK</span>
+        <span class="defi-value">SOMNIA MAINNET</span>
+      </div>
+      <div class="defi-row">
+        <span class="defi-label">TYPE</span>
+        <span class="defi-value">SINGLE EDITION (1/1)</span>
+      </div>
+      <div class="defi-row">
+        <span class="defi-label">PRICE</span>
+        <span class="defi-value">GAS ONLY</span>
+      </div>
+
+      <!-- XP Reward -->
+      <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
+        <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
+        <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+100 XP</div>
+      </div>
+
+      <!-- Deploy Status (hidden initially) -->
+      <div class="deploy-status" id="deploy-status">
+        <div class="deploy-status-label">Your NFT</div>
+        <div class="deploy-status-value" id="deploy-contract-address"></div>
+      </div>
+
+      <!-- Deploy Button -->
+      <button class="primary-btn" data-action="deploy-nft" ${deployButtonDisabled}>
+        <span class="btn-text">${deployButtonText}</span>
+        <span class="btn-loader hidden">⏳</span>
+      </button>
     </div>
-    <div class="defi-row">
-      <span class="defi-label">PRICE</span>
-      <span class="defi-value">FREE (Gas Only)</span>
-    </div>
-    <div class="mint-requirement-message" style="display: none;"></div>
-    <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
-      <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-      <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+150 XP</div>
-    </div>
-    <button class="primary-btn" data-action="mint" ${buttonDisabled}>
-      <span class="btn-text">${buttonText}</span>
-      <span class="btn-loader hidden">⏳</span>
-    </button>
   `;
 }
 

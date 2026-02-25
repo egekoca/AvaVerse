@@ -22,7 +22,8 @@
     "defi"
   ],
   "author": "SomiVerse Team",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "solc": "^0.8.34"
+  }
 }
-
-
