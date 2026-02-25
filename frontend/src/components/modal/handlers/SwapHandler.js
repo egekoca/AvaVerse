@@ -20,6 +20,42 @@ import { NotificationManager } from '../utils/NotificationManager.js';
 import { NetworkManager } from '../utils/NetworkManager.js';
 import { SoundManager } from '../utils/SoundManager.js';
 
+/**
+ * Get the number of decimals for a token from config.
+ * @param {string} symbol - Token symbol (e.g. 'WETH', 'USDC')
+ * @returns {number}
+ */
+function getTokenDecimals(symbol) {
+  return SWAP_CONFIG.tokenInfo[symbol]?.decimals ?? 18;
+}
+
+/**
+ * Format a token amount using its full decimal precision.
+ * Uses the token's native decimals from config so MAX shows the exact balance.
+ * @param {string|number} value - The amount to format
+ * @param {string} [tokenSymbol] - Token symbol to look up decimals (defaults to 18)
+ * @returns {string}
+ */
+function formatTokenAmount(value, tokenSymbol) {
+  const str = typeof value === 'string' ? value : String(value);
+  const num = parseFloat(str);
+  if (!num || num === 0) return '0';
+  const decimals = tokenSymbol ? getTokenDecimals(tokenSymbol) : 18;
+  // For display, cap at the token's decimals, strip trailing zeros
+  return stripTrailingZeros(num.toFixed(decimals));
+}
+
+/**
+ * Remove unnecessary trailing zeros from a decimal string.
+ * '1.20400' → '1.204', '5.000000' → '5'
+ */
+function stripTrailingZeros(str) {
+  if (!str.includes('.')) return str;
+  let trimmed = str.replace(/0+$/, '');
+  if (trimmed.endsWith('.')) trimmed = trimmed.slice(0, -1);
+  return trimmed;
+}
+
 export class SwapHandler {
   /**
    * Create a new SwapHandler instance
@@ -30,6 +66,7 @@ export class SwapHandler {
   constructor(modal) {
     this.modal = modal;
     this.currentFromBalance = 0;
+    this.currentFromBalanceRaw = '0'; // raw balance string from service (full precision)
     this.currentSwapSelectorRole = null; // 'from' or 'to'
   }
 
@@ -580,15 +617,16 @@ export class SwapHandler {
       const fromBalance = await SwapService.getTokenBalance(fromToken, this.modal.walletAddress);
       const fromBalanceNum = parseFloat(fromBalance || '0');
       if (fromBalanceEl) {
-        fromBalanceEl.textContent = `Balance: ${fromBalanceNum.toFixed(4)} ${fromToken}`;
+        fromBalanceEl.textContent = `Balance: ${formatTokenAmount(fromBalance, fromToken)} ${fromToken}`;
       }
       this.currentFromBalance = fromBalanceNum;
+      this.currentFromBalanceRaw = fromBalance || '0';
 
       // Load to token balance
       const toBalance = await SwapService.getTokenBalance(toToken, this.modal.walletAddress);
       const toBalanceNum = parseFloat(toBalance || '0');
       if (toBalanceEl) {
-        toBalanceEl.textContent = `Balance: ${toBalanceNum.toFixed(4)} ${toToken}`;
+        toBalanceEl.textContent = `Balance: ${formatTokenAmount(toBalance, toToken)} ${toToken}`;
       }
     } catch (error) {
       console.error('Error loading balances:', error);
@@ -619,15 +657,22 @@ export class SwapHandler {
     if (!fromInput || !this.currentFromBalance) return;
 
     const percent = percentStr === '100' ? 100 : parseInt(percentStr);
-    let amount = (this.currentFromBalance * percent) / 100;
-    
-    // Leave some for gas if using native token
     const fromToken = this.modal.bodyEl.querySelector('#from-token')?.value;
-    if (fromToken === 'STT' && percent === 100) {
-      amount = Math.max(0, amount - 0.01); // Reserve 0.01 STT for gas
+
+    if (percent === 100) {
+      // For MAX, use the raw balance string to preserve full precision
+      let rawAmount = this.currentFromBalanceRaw || String(this.currentFromBalance);
+      // Leave some for gas if using native token
+      if (fromToken === 'STT' || fromToken === 'SOMI') {
+        const adjusted = Math.max(0, parseFloat(rawAmount) - 0.01);
+        rawAmount = formatTokenAmount(adjusted, fromToken);
+      }
+      fromInput.value = stripTrailingZeros(rawAmount);
+    } else {
+      const amount = (this.currentFromBalance * percent) / 100;
+      fromInput.value = formatTokenAmount(amount, fromToken);
     }
 
-    fromInput.value = amount.toFixed(4);
     this.handleQuote();
   }
 
@@ -800,7 +845,7 @@ export class SwapHandler {
           fromToken,
           toToken,
           inputAmount: amount,
-          outputAmount: inputAmountNum.toFixed(4), // 1:1 rate, format to 4 decimals
+          outputAmount: formatTokenAmount(inputAmountNum, toToken), // 1:1 rate
           rate: '1.0',
           priceImpact: '< 0.01%',
           fee: '0',
@@ -816,7 +861,7 @@ export class SwapHandler {
         // Format output amount properly (1:1 wrap/unwrap should show same value)
         const outputAmount = parseFloat(quote.outputAmount || 0);
         // to-amount is a div, not input, so use textContent
-        toAmountInput.textContent = outputAmount > 0 ? parseFloat(outputAmount).toFixed(4) : '0';
+        toAmountInput.textContent = outputAmount > 0 ? formatTokenAmount(outputAmount, toToken) : '0';
       }
 
       // Show quote details
