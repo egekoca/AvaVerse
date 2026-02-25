@@ -37,6 +37,8 @@ export class Player {
     this.legendaryParticles = null; // Particle system for legendary effects
     this.legendaryAura = null; // Aura ring around character
     this.legendaryTrail = null; // Trail particles when moving
+    this.legendaryShoulderL = null; // Left shoulder orb
+    this.legendaryShoulderR = null; // Right shoulder orb
     this.swordHandle = null; // Sword handle reference
     this.swordBlade = null; // Sword blade reference
     this.swordGroup = null; // Sword group for easy repositioning
@@ -658,7 +660,7 @@ export class Player {
 
   createLegendaryEffects() {
     // Create particle system for legendary aura
-    const particleCount = 60; // Increased from 30 to 60
+    const particleCount = 60;
     const particles = new THREE.BufferGeometry();
     const positions = new Float32Array(particleCount * 3);
     const colors = new Float32Array(particleCount * 3);
@@ -668,7 +670,6 @@ export class Player {
     
     for (let i = 0; i < particleCount; i++) {
       const i3 = i * 3;
-      // Position particles in a sphere around character
       const radius = 1.2 + Math.random() * 0.5;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(Math.random() * 2 - 1);
@@ -677,13 +678,11 @@ export class Player {
       positions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
       positions[i3 + 2] = radius * Math.cos(phi);
       
-      // Colors
       colors[i3] = legendaryColor.r;
       colors[i3 + 1] = legendaryColor.g;
       colors[i3 + 2] = legendaryColor.b;
       
-      // Sizes - increased for better visibility
-      sizes[i] = 0.12 + Math.random() * 0.08; // Increased from 0.05-0.1 to 0.12-0.2
+      sizes[i] = 0.12 + Math.random() * 0.08;
     }
 
     particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -691,9 +690,9 @@ export class Player {
     particles.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
 
     const particleMaterial = new THREE.PointsMaterial({
-      size: 0.25, // Increased from 0.1 to 0.25 for larger particles
+      size: 0.25,
       transparent: true,
-      opacity: 1.0, // Increased from 0.8 to 1.0 for maximum brightness
+      opacity: 1.0,
       vertexColors: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false
@@ -708,14 +707,13 @@ export class Player {
     const auraMaterial = new THREE.MeshBasicMaterial({
       color: 0xe8f4ff,
       transparent: true,
-      opacity: 0.7, // Increased opacity for more visibility
+      opacity: 0.7,
       side: THREE.DoubleSide
     });
     this.legendaryAura = new THREE.Mesh(auraGeometry, auraMaterial);
     this.legendaryAura.rotation.x = -Math.PI / 2;
     this.legendaryAura.position.y = 0.1;
     this.legendaryAura.visible = false;
-    // Make aura ring independent of character rotation
     this.legendaryAura.matrixAutoUpdate = true;
     this.mesh.add(this.legendaryAura);
 
@@ -755,117 +753,115 @@ export class Player {
     this.legendaryTrail = new THREE.Points(trailGeometry, trailMaterial);
     this.legendaryTrail.visible = false;
     this.mesh.add(this.legendaryTrail);
+
+    // Shoulder orbs — floating crystal spheres at each shoulder
+    const orbGeo = new THREE.SphereGeometry(0.18, 16, 16);
+    const orbMat = new THREE.MeshBasicMaterial({
+      color: 0xe8f4ff,
+      transparent: true,
+      opacity: 0.9
+    });
+
+    this.legendaryShoulderL = new THREE.Mesh(orbGeo, orbMat.clone());
+    this.legendaryShoulderL.position.set(-0.75, 1.75, 0);
+    this.legendaryShoulderL.visible = false;
+    this.mesh.add(this.legendaryShoulderL);
+
+    this.legendaryShoulderR = new THREE.Mesh(orbGeo, orbMat.clone());
+    this.legendaryShoulderR.position.set(0.75, 1.75, 0);
+    this.legendaryShoulderR.visible = false;
+    this.mesh.add(this.legendaryShoulderR);
   }
 
 
   updateLegendaryAnimation(deltaTime) {
     if (!this.isLegendary || !this.legendaryCrown) return;
 
-    this.legendaryAnimationTime += deltaTime * 0.001; // Convert to seconds
+    this.legendaryAnimationTime += deltaTime * 0.001;
+    const t = this.legendaryAnimationTime;
 
-    // Animate crown rotation (slow, elegant)
+    // Crown glow animation
     if (this.legendaryCrown) {
-      this.legendaryCrown.rotation.y = this.legendaryAnimationTime * 0.3; // Slow rotation
-      
-      // Subtle pulse effect
-      const pulse = Math.sin(this.legendaryAnimationTime * 1.5) * 0.03 + 1;
+      this.legendaryCrown.rotation.y = t * 0.3;
+      const pulse = Math.sin(t * 2) * 0.05 + 1;
       this.legendaryCrown.scale.set(pulse, pulse, pulse);
+
+      this.legendaryCrown.traverse((child) => {
+        if (child.isMesh && child.material) {
+          const baseColor = new THREE.Color(0xe8f4ff);
+          baseColor.multiplyScalar(0.9 + Math.sin(t * 3) * 0.2);
+          child.material.color.copy(baseColor);
+        }
+      });
     }
 
-    // Animate legendary particles (orbiting around character)
+    // Particle orbit animation
     if (this.legendaryParticles) {
       const positions = this.legendaryParticles.geometry.attributes.position;
-      const time = this.legendaryAnimationTime;
-      
       for (let i = 0; i < positions.count; i++) {
         const i3 = i * 3;
-        const radius = 1.2 + Math.sin(time * 0.5 + i) * 0.2;
-        const theta = time * 0.3 + i * 0.2;
-        const phi = Math.PI / 2 + Math.sin(time * 0.4 + i) * 0.3;
+        const radius = 1.2 + Math.sin(t * 0.5 + i) * 0.3;
+        const theta = t * 0.3 + i * (Math.PI * 2 / positions.count);
+        const phi = Math.PI / 2 + Math.sin(t * 0.3 + i * 0.5) * 0.5;
         
         positions.array[i3] = radius * Math.sin(phi) * Math.cos(theta);
-        positions.array[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+        positions.array[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta) + 0.2;
         positions.array[i3 + 2] = radius * Math.cos(phi);
       }
       positions.needsUpdate = true;
     }
 
-    // Animate aura ring (pulsing effect)
+    // Aura ring animation
     if (this.legendaryAura) {
-      const pulse = Math.sin(this.legendaryAnimationTime * 2) * 0.1 + 1;
-      this.legendaryAura.scale.set(pulse, pulse, 1);
-      // Keep aura ring opacity brighter and pulsing
-      this.legendaryAura.material.opacity = 0.6 + Math.sin(this.legendaryAnimationTime * 3) * 0.2;
-      
-      // Reset rotation to keep aura ring flat on ground regardless of character rotation
-      // This ensures the ring doesn't rotate with the character
-      this.legendaryAura.rotation.x = -Math.PI / 2;
-      this.legendaryAura.rotation.y = 0;
-      this.legendaryAura.rotation.z = 0;
+      this.legendaryAura.rotation.set(-Math.PI / 2, 0, t * 0.5);
+      const auraPulse = Math.sin(t * 2) * 0.1 + 1;
+      this.legendaryAura.scale.set(auraPulse, auraPulse, 1);
+      this.legendaryAura.material.opacity = 0.5 + Math.sin(t * 3) * 0.2;
     }
 
-    // Animate trail particles (fade out when not moving)
+    // Shoulder orbs: synchronized float + glow pulse
+    const orbFloat = Math.sin(t * 2) * 0.06;
+    const orbGlow = 0.75 + Math.sin(t * 3) * 0.2;
+    if (this.legendaryShoulderL) {
+      this.legendaryShoulderL.position.y = 1.75 + orbFloat;
+      this.legendaryShoulderL.material.opacity = orbGlow;
+    }
+    if (this.legendaryShoulderR) {
+      this.legendaryShoulderR.position.y = 1.75 + orbFloat;
+      this.legendaryShoulderR.material.opacity = orbGlow;
+    }
+
+    // Trail particles fade when still
     if (this.legendaryTrail && !this.userData.isMoving) {
       const positions = this.legendaryTrail.geometry.attributes.position;
-      // Gradually fade trail positions
       for (let i = 0; i < positions.count; i++) {
-        const i3 = i * 3;
-        positions.array[i3 + 1] *= 0.95; // Fade upward
+        positions.array[i * 3 + 1] *= 0.95;
       }
       positions.needsUpdate = true;
     }
 
-    // Animate crown materials for shimmer effect (bright and shiny)
-    if (this.legendaryCrown) {
-      // Make crown materials shimmer with brightness variation
-      this.legendaryCrown.traverse((child) => {
-        if (child.isMesh && child.material) {
-          const baseColor = new THREE.Color(0xe8f4ff);
-          // Brightness variation for diamond-like shimmer (more pronounced)
-          const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.5) * 0.15;
-          baseColor.multiplyScalar(brightness);
-          child.material.color.copy(baseColor);
-          // Keep opacity at 1.0 for maximum brightness
-          child.material.opacity = 1.0;
-        }
-      });
-    }
-
-    // Animate neon materials for legendary shimmer
-    // Note: MeshBasicMaterial doesn't support emissive, so we use brightness variation instead
+    // Neon material shimmer
     if (this.neonMaterial && this.isLegendary) {
-      const baseColor = new THREE.Color(0xe8f4ff);
-      const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2) * 0.05;
-      baseColor.multiplyScalar(brightness);
-      this.neonMaterial.color.copy(baseColor);
+      const c = new THREE.Color(0xe8f4ff);
+      c.multiplyScalar(0.95 + Math.sin(t * 2) * 0.05);
+      this.neonMaterial.color.copy(c);
     }
-
     if (this.visorMaterial && this.isLegendary) {
-      const baseColor = new THREE.Color(0xd0e8ff);
-      const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.2) * 0.05;
-      baseColor.multiplyScalar(brightness);
-      this.visorMaterial.color.copy(baseColor);
+      const c = new THREE.Color(0xd0e8ff);
+      c.multiplyScalar(0.95 + Math.sin(t * 2.2) * 0.05);
+      this.visorMaterial.color.copy(c);
     }
   }
 
   setLegendaryMode(enabled) {
     this.isLegendary = enabled;
     
-    if (this.legendaryCrown) {
-      this.legendaryCrown.visible = enabled;
-    }
-    
-    if (this.legendaryParticles) {
-      this.legendaryParticles.visible = enabled;
-    }
-    
-    if (this.legendaryAura) {
-      this.legendaryAura.visible = enabled;
-    }
-    
-    if (this.legendaryTrail) {
-      this.legendaryTrail.visible = enabled;
-    }
+    if (this.legendaryCrown) this.legendaryCrown.visible = enabled;
+    if (this.legendaryParticles) this.legendaryParticles.visible = enabled;
+    if (this.legendaryAura) this.legendaryAura.visible = enabled;
+    if (this.legendaryTrail) this.legendaryTrail.visible = enabled;
+    if (this.legendaryShoulderL) this.legendaryShoulderL.visible = enabled;
+    if (this.legendaryShoulderR) this.legendaryShoulderR.visible = enabled;
 
     if (enabled) {
       // Apply legendary white/crystal color

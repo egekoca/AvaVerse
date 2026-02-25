@@ -89,7 +89,7 @@ export function generateRandomRowConfigs(numRows = 25) {
 }
 
 /**
- * Create game configuration with multipliers
+ * Create game configuration with multipliers (full format for display/API)
  */
 export function createGameConfig(rowConfigs) {
   const rows = rowConfigs.map((config, index) => {
@@ -101,6 +101,40 @@ export function createGameConfig(rowConfigs) {
   });
 
   return { rows };
+}
+
+/**
+ * Compact gameConfig for contract (gas optimization): only tile counts.
+ * Format: {"r":[5,6,7,...]}
+ */
+export function toCompactGameConfig(rowConfigs) {
+  const r = rowConfigs.map((c) => (typeof c === 'object' && c != null && 'tiles' in c ? c.tiles : c));
+  return JSON.stringify({ r });
+}
+
+/**
+ * Parse gameConfig string (compact or legacy) to rowConfigs [{ tiles }].
+ * - Compact: {"r":[5,6,...]} -> rowConfigs
+ * - Legacy: {"rows":[{"tiles":5,"multiplier":1.2},...]} -> rowConfigs
+ */
+export function parseGameConfigToRowConfigs(gameConfigString) {
+  if (!gameConfigString || typeof gameConfigString !== 'string') return [];
+  let data;
+  try {
+    data = JSON.parse(gameConfigString);
+  } catch {
+    return [];
+  }
+  if (!data || typeof data !== 'object') return [];
+  if (Array.isArray(data.r)) {
+    return data.r.map((tiles) => ({ tiles: Number(tiles) || 2 }));
+  }
+  if (Array.isArray(data.rows)) {
+    return data.rows.map((row) => ({
+      tiles: Number(row?.tiles ?? row) || 2,
+    }));
+  }
+  return [];
 }
 
 /**

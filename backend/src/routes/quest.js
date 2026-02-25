@@ -29,4 +29,7 @@ router.get('/nft-mint/:address', questGetLimiter, validateWalletAddress, QuestCo
 // GET /api/quest/game-play/:address
 router.get('/game-play/:address', questGetLimiter, validateWalletAddress, QuestController.checkGameQuest);
 
+// Get user activities (recent quest activities / game plays)
+router.get('/activities/:address', questGetLimiter, validateWalletAddress, QuestController.getUserActivities);
+
 export { router as questRoutes };

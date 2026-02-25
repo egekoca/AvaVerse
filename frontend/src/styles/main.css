@@ -496,10 +496,12 @@ body {
 
 .lock-icon {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  font-size: 1.2em;
-  color: rgba(255, 255, 255, 0.7);
+  top: 6px;
+  right: 6px;
+  color: rgba(255, 255, 255, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-shadow: 0 0 5px black;
   z-index: 10;
   pointer-events: none;
@@ -562,6 +564,178 @@ body {
   50% {
     box-shadow: 0 0 30px rgba(232, 244, 255, 1), inset 0 0 20px rgba(232, 244, 255, 0.5);
   }
+}
+
+/* Costume BUY button below color selector */
+.color-row-buy {
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.costume-buy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 18px;
+  background: linear-gradient(135deg, #1a1040 0%, #2a1860 100%);
+  border: 1px solid rgba(232, 244, 255, 0.3);
+  border-radius: 8px;
+  color: #e8f4ff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.8px;
+  transition: all 0.2s;
+}
+.costume-buy-btn:hover {
+  background: linear-gradient(135deg, #2a1860 0%, #3a2880 100%);
+  border-color: rgba(232, 244, 255, 0.5);
+  box-shadow: 0 0 16px rgba(232, 244, 255, 0.15);
+}
+.costume-buy-btn:active {
+  transform: scale(0.98);
+}
+.costume-buy-logo {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+/* Legendary purchase overlay */
+.legendary-purchase-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  backdrop-filter: blur(6px);
+  animation: fadeIn 0.2s ease;
+}
+
+.legendary-purchase-card {
+  background: linear-gradient(135deg, #0d0b1a 0%, #1a1230 100%);
+  border: 1px solid rgba(232, 244, 255, 0.25);
+  border-radius: 16px;
+  padding: 24px 24px 28px;
+  text-align: center;
+  max-width: 340px;
+  width: 90%;
+  position: relative;
+  box-shadow: 0 0 40px rgba(232, 244, 255, 0.1);
+}
+
+.legendary-preview-viewer {
+  width: 100%;
+  height: 200px;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  position: relative;
+  cursor: grab;
+  background: #08050f;
+}
+.legendary-preview-viewer:active { cursor: grabbing; }
+
+.legendary-preview-viewer canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.legendary-preview-hint {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  color: rgba(232, 244, 255, 0.35);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.legendary-purchase-close {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  background: none;
+  border: none;
+  color: #8888aa;
+  font-size: 22px;
+  cursor: pointer;
+  line-height: 1;
+}
+.legendary-purchase-close:hover { color: #fff; }
+
+.legendary-purchase-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #e8f4ff;
+  margin: 0 0 8px;
+  text-shadow: 0 0 12px rgba(232, 244, 255, 0.4);
+}
+
+.legendary-purchase-desc {
+  font-size: 12px;
+  color: #9999bb;
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.legendary-purchase-price {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #e8f4ff;
+  margin-bottom: 20px;
+}
+.legendary-somi-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.legendary-purchase-btn {
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(135deg, #1a1640 0%, #2a1f5a 100%);
+  border: 1px solid rgba(232, 244, 255, 0.3);
+  border-radius: 10px;
+  color: #e8f4ff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.legendary-purchase-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #2a1f5a 0%, #3a2f7a 100%);
+  box-shadow: 0 0 20px rgba(232, 244, 255, 0.2);
+}
+.legendary-purchase-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.legendary-purchase-status {
+  margin-top: 12px;
+  font-size: 11px;
+  color: #9999bb;
+  min-height: 16px;
+}
+.legendary-purchase-status.success { color: #00ff88; }
+.legendary-purchase-status.error { color: #ff6666; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .profile-right {
@@ -960,9 +1134,32 @@ body {
   opacity: 1;
 }
 
-/* Game House modal: wider and more spacious */
+/* Game House modal: wider and responsive */
 #game-modal.modal--game-house {
-  width: min(920px, 94vw);
+  width: min(1120px, 96vw);
+  max-width: 96vw;
+}
+
+/* Void Run (bet/board): constrain body height so Launch button stays visible without scrolling */
+#game-modal.modal--voidrun .modal-body {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#game-modal.modal--voidrun .voidrun-bet-layout {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  max-height: 100%;
+}
+
+#game-modal.modal--voidrun .voidrun-board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Scanlines Effect */
@@ -990,9 +1187,76 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   position: sticky;
   top: 0;
   z-index: 6;
+}
+
+.modal-header-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.modal-header-balance-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-header-balance-logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.modal-header-balance-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+}
+
+.modal-header-center .somi-balance {
+  color: var(--theme-color, #ffaa00);
+  font-weight: 600;
+  text-shadow: 0 0 8px rgba(255, 170, 0, 0.3);
+}
+
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.modal-header-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.modal-header-back:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .modal-title {
@@ -1205,7 +1469,8 @@ body {
     margin: 10px;
   }
   #game-modal.modal--game-house {
-    width: 95%;
+    width: min(100%, calc(100vw - 20px));
+    max-width: calc(100vw - 20px);
   }
 
   .modal-header {
@@ -1264,6 +1529,9 @@ body {
 
   #game-modal {
     max-height: 88vh;
+  }
+  #game-modal.modal--game-house {
+    width: min(100%, calc(100vw - 24px));
   }
 
   .defi-row {
@@ -2181,7 +2449,7 @@ button#header-connect.hidden {
   left: 14px;
   top: 86px; /* near header, below top UI */
   transform: none;
-  z-index: 99990;
+  z-index: 9000;
   /* Use absolute positioning inside to prevent layout shift when button hides */
   width: 0;
   height: 0;
@@ -2211,7 +2479,7 @@ body.profile-open .daily-quest__panel {
   position: fixed;
   left: 14px;
   top: 86px;
-  z-index: 99992;
+  z-index: 9002;
   height: 50px; /* ~10% smaller */
   padding: 0 14px 0 12px; /* ~10% smaller */
   border-radius: 0;
@@ -2270,7 +2538,7 @@ body.profile-open .daily-quest__panel {
   opacity: 0;
   visibility: hidden;
   transition: opacity 160ms ease, visibility 160ms ease;
-  z-index: 99993;
+  z-index: 9003;
 }
 
 .daily-quest__panel::before {
@@ -2327,7 +2595,7 @@ body.profile-open .daily-quest__panel {
   inset: 0;
   background: rgba(0, 0, 0, 0.0);
   pointer-events: none;
-  z-index: 99991;
+  z-index: 9001;
 }
 
 .daily-quest__backdrop.is-open {

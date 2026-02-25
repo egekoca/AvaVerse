@@ -6,9 +6,11 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { gameRoutes } from './routes/game.js';
 import { voidrunRoutes } from './routes/voidrun.js';
+import { coinflipRoutes } from './routes/coinflip.js';
 import { defiRoutes } from './routes/defi.js';
 import { profileRoutes } from './routes/profile.js';
 import { questRoutes } from './routes/quest.js';
+import { costumeRoutes } from './routes/costume.js';
 import { authRoutes } from './routes/auth.js';
 import { globalLimiter, xpLimiter, profileLimiter, gameLimiter } from './middleware/rateLimiter.js';
 import { formatErrorResponse, logError } from './utils/errorMessages.js';
@@ -57,9 +59,11 @@ app.use('/api', (req, res, next) => {
 app.use('/api/auth', authRoutes); // Auth routes have their own rate limiters
 app.use('/api/game', gameLimiter, gameRoutes);
 app.use('/api/game/voidrun', gameLimiter, voidrunRoutes);
+app.use('/api/game/coinflip', gameLimiter, coinflipRoutes);
 app.use('/api/defi', defiRoutes);
 app.use('/api/profile', profileLimiter, profileRoutes);
 app.use('/api/quest', questRoutes);
+app.use('/api/costume', costumeRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

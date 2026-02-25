@@ -11,6 +11,9 @@ import {
   createGameConfig,
   createCommitmentHash,
   generateAllDeathTiles,
+  toCompactGameConfig,
+  parseGameConfigToRowConfigs,
+  calculateRowMultiplier,
 } from '../utils/voidrun/gameLogic.js';
 import {
   createGameCreationSignature,
@@ -18,6 +21,7 @@ import {
   createMarkGameAsLostSignature,
 } from '../utils/voidrun/signature.js';
 import { supabase } from '../config/supabase.js';
+import { QuestActivity } from '../models/QuestActivity.js';
 
 const VOIDRUN_TABLE = 'voidrun_games';
 const VOIDRUN_RESULTS_TABLE = 'voidrun_results';
@@ -46,6 +50,17 @@ if (process.env.VOIDRUN_ADMIN_PRIVATE_KEY) {
 }
 
 const games = new Map();
+
+/** Reservations for preview flow: path (seed + rowConfigs) reserved before launch. TTL 10 min. */
+const PREVIEW_RESERVATION_TTL_MS = 10 * 60 * 1000;
+const previewReservations = new Map();
+
+function clearExpiredReservations() {
+  const now = Date.now();
+  for (const [id, data] of previewReservations.entries()) {
+    if (now - (data.createdAt || 0) > PREVIEW_RESERVATION_TTL_MS) previewReservations.delete(id);
+  }
+}
 
 function gameToRow(game) {
   return {
@@ -243,9 +258,40 @@ function validatePlayerAddress(game, playerAddress) {
   return { valid: true };
 }
 
+/**
+ * Preview path (Death Fun style): returns a reserved path so user can see the board and shuffle
+ * before launching. When they launch, create() uses this reservation so the same path is played.
+ */
+export function preview(req, res) {
+  try {
+    clearExpiredReservations();
+    const { numRows = 25 } = req.body || {};
+    const preliminaryGameId = generateUuid();
+    const seed = generateGameSeed();
+    const finalRowConfigs = generateRandomRowConfigs(Number(numRows) || 25);
+    const baseGameConfig = createGameConfig(finalRowConfigs);
+    const gameConfigCompact = toCompactGameConfig(finalRowConfigs);
+    previewReservations.set(preliminaryGameId, {
+      seed,
+      rowConfigs: finalRowConfigs,
+      createdAt: Date.now(),
+    });
+    res.json({
+      preliminaryGameId,
+      seed,
+      rowConfigs: finalRowConfigs,
+      gameConfig: gameConfigCompact,
+      rows: baseGameConfig.rows,
+    });
+  } catch (error) {
+    console.error('VoidRun preview error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
 export async function create(req, res) {
   try {
-    const { playerAddress, betAmount, rowConfigs } = req.body;
+    const { playerAddress, betAmount, rowConfigs, preliminaryGameId: reservedPreliminaryGameId } = req.body;
     if (!playerAddress || !betAmount) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
@@ -264,28 +310,35 @@ export async function create(req, res) {
       });
     }
 
-    const preliminaryGameId = generateUuid();
-    const seed = generateGameSeed();
+    let preliminaryGameId;
+    let seed;
+    let finalRowConfigs;
+
+    const reservation = reservedPreliminaryGameId ? previewReservations.get(reservedPreliminaryGameId) : null;
+    if (reservation) {
+      preliminaryGameId = reservedPreliminaryGameId;
+      seed = reservation.seed;
+      finalRowConfigs = reservation.rowConfigs;
+      previewReservations.delete(reservedPreliminaryGameId);
+    } else {
+      preliminaryGameId = generateUuid();
+      seed = generateGameSeed();
+      finalRowConfigs = rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0
+        ? rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
+        : generateRandomRowConfigs(25);
+    }
+
     const algoVersion = 'v1';
-    const finalRowConfigs = rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0
-      ? rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
-      : generateRandomRowConfigs(25);
     const baseGameConfig = createGameConfig(finalRowConfigs);
     const deathTiles = generateAllDeathTiles(seed, finalRowConfigs);
-
-    const gameConfig = {
-      rows: baseGameConfig.rows.map(row => ({
-        tiles: row.tiles,
-        multiplier: row.multiplier,
-      })),
-    };
+    const gameConfigCompact = toCompactGameConfig(finalRowConfigs);
 
     const gameData = {
       version: algoVersion,
       rows: finalRowConfigs.map((config, index) => ({
         tiles: config.tiles,
         deathTileIndex: deathTiles[index].position,
-        multiplier: gameConfig.rows[index].multiplier,
+        multiplier: baseGameConfig.rows[index].multiplier,
       })),
       seed: seed,
     };
@@ -303,7 +356,7 @@ export async function create(req, res) {
         preliminaryGameId,
         gameSeedHash,
         algoVersion,
-        JSON.stringify(gameConfig),
+        gameConfigCompact,
         playerAddress,
         betAmount,
         deadline
@@ -314,7 +367,7 @@ export async function create(req, res) {
       preliminaryGameId,
       seed,
       algoVersion,
-      gameConfig: JSON.stringify(gameConfig),
+      gameConfig: gameConfigCompact,
       rowConfigs: finalRowConfigs,
       deathTiles,
       playerAddress: playerAddress.toLowerCase(),
@@ -330,7 +383,8 @@ export async function create(req, res) {
       preliminaryGameId,
       gameSeedHash,
       algoVersion,
-      gameConfig: JSON.stringify(gameConfig),
+      gameConfig: gameConfigCompact,
+      rows: baseGameConfig.rows,
       serverSignature,
       deadline,
       commitmentHash: createCommitmentHash(algoVersion, finalRowConfigs, seed),
@@ -376,8 +430,8 @@ export async function selectTile(req, res) {
       });
     }
 
-    const rowConfigs = game.rowConfigs;
-    if (!Array.isArray(rowConfigs) || rowIndex >= rowConfigs.length) {
+    const rowConfigs = parseGameConfigToRowConfigs(game.gameConfig);
+    if (!Array.isArray(rowConfigs) || rowConfigs.length === 0 || rowIndex >= rowConfigs.length) {
       return res.status(400).json({
         error: 'Invalid row index',
         reason: 'row_index',
@@ -400,11 +454,10 @@ export async function selectTile(req, res) {
     const isDeathTile = tileIndex === deathTileIndex;
 
     const betAmountWei = BigInt(game.betAmount);
-    const gameConfig = JSON.parse(game.gameConfig);
 
     let currentRowPayout = BigInt(0);
-    if (!isDeathTile && rowIndex < gameConfig.rows.length) {
-      const currentRowMultiplier = gameConfig.rows[rowIndex].multiplier;
+    if (!isDeathTile && rowIndex < rowConfigs.length) {
+      const currentRowMultiplier = calculateRowMultiplier(rowIndex, rowConfigs);
       const multiplierBigInt = BigInt(Math.floor(currentRowMultiplier * 10000));
       currentRowPayout = (betAmountWei * multiplierBigInt) / BigInt(10000);
     }
@@ -423,8 +476,8 @@ export async function selectTile(req, res) {
     let nextRowPayout = BigInt(0);
     if (!isDeathTile) {
       const nextRowIndex = rowIndex + 1;
-      if (nextRowIndex < gameConfig.rows.length) {
-        const nextRowMultiplier = gameConfig.rows[nextRowIndex].multiplier;
+      if (nextRowIndex < rowConfigs.length) {
+        const nextRowMultiplier = calculateRowMultiplier(nextRowIndex, rowConfigs);
         const multiplierBigInt = BigInt(Math.floor(nextRowMultiplier * 10000));
         nextRowPayout = (betAmountWei * multiplierBigInt) / BigInt(10000);
       }
@@ -482,27 +535,37 @@ export async function cashout(req, res) {
       });
     }
 
-    if (parsedGameState.selectedTiles.length !== game.selectedTiles.length) {
+    // Normalize selected tiles from client: support either [tileIndex, ...] or [{row, tile}, ...]
+    const clientSelectedRaw = Array.isArray(parsedGameState.selectedTiles) ? parsedGameState.selectedTiles : [];
+    const clientSelected = clientSelectedRaw.map((s, idx) => {
+      if (s !== null && typeof s === 'object' && 'tile' in s) {
+        return { row: Number(s.row ?? idx), tile: Number(s.tile ?? 0) };
+      }
+      return { row: idx, tile: Number(s ?? 0) };
+    }).filter(s => Number.isFinite(s.row) && Number.isFinite(s.tile));
+
+    if (clientSelected.length !== (Array.isArray(game.selectedTiles) ? game.selectedTiles.length : 0)) {
       return res.status(400).json({ error: 'Selected tiles mismatch' });
     }
 
     for (let i = 0; i < game.selectedTiles.length; i++) {
-      if (parsedGameState.selectedTiles[i] !== game.selectedTiles[i].tile) {
+      const expected = game.selectedTiles[i];
+      const provided = clientSelected[i];
+      if (!provided || Number(provided.tile) !== Number(expected.tile) || Number(provided.row) !== Number(expected.row)) {
         return res.status(400).json({ error: 'Selected tiles mismatch' });
-      }
-      if (i !== game.selectedTiles[i].row) {
-        return res.status(400).json({ error: 'Selected tiles row mismatch' });
       }
     }
 
     const betAmountWei = BigInt(game.betAmount);
+    const rowConfigs = parseGameConfigToRowConfigs(game.gameConfig);
     let calculatedMultiplier;
     if (game.currentRow === 0) {
       calculatedMultiplier = 1.0;
     } else {
-      const gameConfigParsed = JSON.parse(game.gameConfig);
       const lastCompletedRowIndex = game.currentRow - 1;
-      calculatedMultiplier = gameConfigParsed.rows[lastCompletedRowIndex].multiplier;
+      calculatedMultiplier = rowConfigs.length > lastCompletedRowIndex
+        ? calculateRowMultiplier(lastCompletedRowIndex, rowConfigs)
+        : 1.0;
     }
 
     const multiplierBigInt = BigInt(Math.floor(calculatedMultiplier * 10000));
@@ -550,6 +613,20 @@ export async function cashout(req, res) {
       preliminaryGameId,
       status: 'won',
     });
+
+    // Log quest activity for user (game play)
+    try {
+      await QuestActivity.logActivity(game.playerAddress, 'game_play', {
+        gameType: 'voidrun',
+        outcome: 'win',
+        multiplier: calculatedMultiplier,
+        payoutAmount: calculatedPayoutAmount.toString(),
+        onChainGameId: String(onChainGameId),
+        preliminaryGameId,
+      });
+    } catch (e) {
+      console.warn('[VoidRun] failed to log quest activity for cashout:', e?.message || e);
+    }
 
     res.json({
       serverSignature,
@@ -601,14 +678,10 @@ export async function lose(req, res) {
       );
     }
 
+    const rowConfigs = parseGameConfigToRowConfigs(game.gameConfig);
     let lostMultiplier = 0;
-    if (game.currentRow > 0) {
-      try {
-        const gameConfigParsed = JSON.parse(game.gameConfig);
-        if (gameConfigParsed.rows && gameConfigParsed.rows[game.currentRow - 1]) {
-          lostMultiplier = gameConfigParsed.rows[game.currentRow - 1].multiplier;
-        }
-      } catch (_) {}
+    if (game.currentRow > 0 && rowConfigs.length >= game.currentRow) {
+      lostMultiplier = calculateRowMultiplier(game.currentRow - 1, rowConfigs);
     }
     await saveResultToStore({
       playerAddress: game.playerAddress,
@@ -619,6 +692,23 @@ export async function lose(req, res) {
       preliminaryGameId,
       status: 'lost',
     });
+
+    game.isGameOver = true;
+    await saveGameToStore(preliminaryGameId, game);
+
+    // Log quest activity for user (game play - lost)
+    try {
+      await QuestActivity.logActivity(game.playerAddress, 'game_play', {
+        gameType: 'voidrun',
+        outcome: 'lose',
+        multiplier: lostMultiplier,
+        payoutAmount: '0',
+        onChainGameId: String(onChainGameId),
+        preliminaryGameId,
+      });
+    } catch (e) {
+      console.warn('[VoidRun] failed to log quest activity for lose:', e?.message || e);
+    }
 
     res.json({
       serverSignature,
@@ -678,24 +768,188 @@ export async function reshuffle(req, res) {
     const finalRowConfigs = generateRandomRowConfigs(numRows);
     const deathTiles = generateAllDeathTiles(game.seed, finalRowConfigs);
     const baseGameConfig = createGameConfig(finalRowConfigs);
-    const gameConfig = {
-      rows: baseGameConfig.rows.map(row => ({
-        tiles: row.tiles,
-        multiplier: row.multiplier,
-      })),
-    };
+    const gameConfigCompact = toCompactGameConfig(finalRowConfigs);
 
-    game.gameConfig = JSON.stringify(gameConfig);
+    game.gameConfig = gameConfigCompact;
     game.rowConfigs = finalRowConfigs;
     game.deathTiles = deathTiles;
     await saveGameToStore(preliminaryGameId, game);
 
     res.json({
-      gameConfig: JSON.stringify(gameConfig),
+      gameConfig: gameConfigCompact,
       rowConfigs: finalRowConfigs,
+      rows: baseGameConfig.rows,
     });
   } catch (error) {
     console.error('VoidRun reshuffle error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Get the most recent game for a player (for resume / last-game result).
+ * GET /last-game?playerAddress=0x...
+ * Returns { game: null } if none, or { game: { ...game, rows, outcome?, multiplier?, payoutAmount? } }.
+ */
+export async function getLastGame(req, res) {
+  try {
+    const playerAddress = (req.query.playerAddress || '').trim().toLowerCase();
+    if (!playerAddress) {
+      return res.status(400).json({ error: 'Missing playerAddress query' });
+    }
+
+    if (!USE_SUPABASE || !supabase) {
+      return res.json({ game: null });
+    }
+
+    const { data: row, error } = await supabase
+      .from(VOIDRUN_TABLE)
+      .select('*')
+      .eq('player_address', playerAddress)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.warn('[VoidRun] getLastGame query failed:', error.message);
+      return res.json({ game: null });
+    }
+    if (!row) {
+      return res.json({ game: null });
+    }
+
+    const game = rowToGame(row);
+    const baseGameConfig = createGameConfig(game.rowConfigs);
+    const payload = {
+      ...game,
+      rows: baseGameConfig.rows,
+    };
+
+    if (game.isGameOver) {
+      const { data: resultRow } = await supabase
+        .from(VOIDRUN_RESULTS_TABLE)
+        .select('status, multiplier, payout_amount')
+        .eq('preliminary_game_id', game.preliminaryGameId)
+        .limit(1)
+        .maybeSingle();
+      if (resultRow) {
+        payload.outcome = resultRow.status;
+        payload.multiplier = resultRow.multiplier != null ? Number(resultRow.multiplier) : undefined;
+        payload.payoutAmount = resultRow.payout_amount || undefined;
+      }
+    }
+
+    return res.json({ game: payload });
+  } catch (error) {
+    console.error('VoidRun getLastGame error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Get recent games for a player
+ * GET /api/game/voidrun/games?playerAddress=0x...&limit=20
+ */
+export async function getGamesByPlayer(req, res) {
+  try {
+    const playerAddress = (req.query.playerAddress || '').trim().toLowerCase();
+    const limit = Math.min(Number(req.query.limit) || 50, 500);
+    if (!playerAddress) {
+      return res.status(400).json({ error: 'Missing playerAddress query' });
+    }
+
+    if (!USE_SUPABASE || !supabase) {
+      return res.json({ games: [] });
+    }
+
+    const { data: rows, error } = await supabase
+      .from(VOIDRUN_TABLE)
+      .select('*')
+      .eq('player_address', playerAddress)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      console.warn('[VoidRun] getGamesByPlayer query failed:', error.message);
+      return res.status(500).json({ games: [] });
+    }
+
+    // Fetch related results in batch to attach payout/outcome where available
+    const prelimIds = (rows || []).map(r => r.preliminary_game_id).filter(Boolean);
+    let resultsMap = {};
+    if (prelimIds.length > 0 && USE_SUPABASE && supabase) {
+      try {
+        const { data: results } = await supabase
+          .from(VOIDRUN_RESULTS_TABLE)
+          .select('preliminary_game_id, status, multiplier, payout_amount, on_chain_game_id')
+          .in('preliminary_game_id', prelimIds);
+        (results || []).forEach(r => {
+          resultsMap[r.preliminary_game_id] = r;
+        });
+      } catch (e) {
+        console.warn('[VoidRun] getGamesByPlayer results fetch failed:', e.message);
+      }
+    }
+
+    const games = (rows || []).map((row) => {
+      const game = rowToGame(row);
+      const baseGameConfig = createGameConfig(game.rowConfigs || []);
+      const resRow = resultsMap[row.preliminary_game_id] || null;
+      return {
+        ...game,
+        rows: baseGameConfig.rows,
+        createdAt: row.created_at,
+        outcome: resRow ? resRow.status : undefined,
+        multiplier: resRow && resRow.multiplier != null ? Number(resRow.multiplier) : undefined,
+        payoutAmount: resRow ? resRow.payout_amount : undefined,
+        onChainGameId: resRow ? resRow.on_chain_game_id : undefined,
+      };
+    });
+
+    return res.json({ games, total: games.length });
+  } catch (error) {
+    console.error('VoidRun getGamesByPlayer error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * Get game by preliminaryGameId
+ * GET /api/game/voidrun/game/:id
+ */
+export async function getGameById(req, res) {
+  try {
+    const preliminaryGameId = req.params.id;
+    if (!preliminaryGameId) return res.status(400).json({ error: 'Missing game id' });
+
+    const gameRow = await getGameFromStore(preliminaryGameId);
+    if (!gameRow) return res.status(404).json({ error: 'Game not found' });
+
+    const baseGameConfig = createGameConfig(gameRow.rowConfigs);
+    const payload = {
+      ...gameRow,
+      rows: baseGameConfig.rows,
+    };
+
+    if (gameRow.isGameOver) {
+      if (USE_SUPABASE && supabase) {
+        const { data: resultRow } = await supabase
+          .from(VOIDRUN_RESULTS_TABLE)
+          .select('status, multiplier, payout_amount')
+          .eq('preliminary_game_id', gameRow.preliminaryGameId)
+          .limit(1)
+          .maybeSingle();
+        if (resultRow) {
+          payload.outcome = resultRow.status;
+          payload.multiplier = resultRow.multiplier != null ? Number(resultRow.multiplier) : undefined;
+          payload.payoutAmount = resultRow.payout_amount || undefined;
+        }
+      }
+    }
+
+    return res.json({ game: payload });
+  } catch (error) {
+    console.error('VoidRun getGameById error:', error);
     res.status(500).json({ error: error.message });
   }
 }
@@ -734,17 +988,41 @@ export async function getAllDeathTiles(req, res) {
 }
 
 /**
+ * Compute period date filter boundaries.
+ * Returns { startDate: ISO string, period, rangeLabel: human-readable } or null for 'all'.
+ */
+function getPeriodFilter(period) {
+  const now = new Date();
+  if (period === 'daily') {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    return { startDate: start.toISOString(), endDate: end.toISOString(), period, rangeLabel: `${start.toISOString().slice(0, 10)} 00:00 – 23:59 UTC` };
+  }
+  if (period === 'weekly') {
+    const dayOfWeek = now.getUTCDay();
+    const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((dayOfWeek + 6) % 7)));
+    const sunday = new Date(monday.getTime() + 7 * 24 * 60 * 60 * 1000);
+    return { startDate: monday.toISOString(), endDate: sunday.toISOString(), period, rangeLabel: `${monday.toISOString().slice(0, 10)} – ${new Date(sunday.getTime() - 1).toISOString().slice(0, 10)} UTC` };
+  }
+  return null;
+}
+
+/**
  * Leaderboard: top wins by payout amount, or by net profit per player (?by=player).
  * Net profit = total payout (won) - total bet lost (lost). Only players with net > 0 are listed.
- * period=daily: only results from current UTC day; period=all or omit: all time.
+ * period=daily|weekly|all (default: all).
  */
 export async function getLeaderboard(req, res) {
   try {
     const limit = Math.min(Number(req.query.limit) || 50, 100);
     const byPlayer = req.query.by === 'player';
-    const period = req.query.period === 'daily' ? 'daily' : 'all';
+    const rawPeriod = (req.query.period || 'all').toLowerCase();
+    const period = ['daily', 'weekly'].includes(rawPeriod) ? rawPeriod : 'all';
+    const pf = getPeriodFilter(period);
+    const rangeLabel = pf ? pf.rangeLabel : 'All time';
+
     if (!USE_SUPABASE || !supabase) {
-      return res.json({ entries: [], total: 0 });
+      return res.json({ entries: [], total: 0, period, rangeLabel });
     }
 
     if (byPlayer) {
@@ -753,15 +1031,11 @@ export async function getLeaderboard(req, res) {
         .select('player_address, status, payout_amount, bet_amount')
         .order('created_at', { ascending: false })
         .limit(5000);
-      if (period === 'daily') {
-        const now = new Date();
-        const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-        query = query.gte('created_at', startOfDay.toISOString());
-      }
+      if (pf) query = query.gte('created_at', pf.startDate);
       const { data: rows, error } = await query;
       if (error) {
         console.warn('[VoidRun] Leaderboard query failed:', error.message);
-        return res.json({ entries: [], total: 0, period });
+        return res.json({ entries: [], total: 0, period, rangeLabel });
       }
       const byAddress = {};
       for (const row of rows || []) {
@@ -786,7 +1060,7 @@ export async function getLeaderboard(req, res) {
         totalPayoutAmountEth: ethers.formatEther(row.netWei),
         gamesWon: row.gamesWon,
       }));
-      return res.json({ entries, total: entries.length, period });
+      return res.json({ entries, total: entries.length, period, rangeLabel });
     }
 
     let query = supabase
@@ -795,15 +1069,11 @@ export async function getLeaderboard(req, res) {
       .eq('status', 'won')
       .order('created_at', { ascending: false })
       .limit(500);
-    if (period === 'daily') {
-      const now = new Date();
-      const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-      query = query.gte('created_at', startOfDay.toISOString());
-    }
+    if (pf) query = query.gte('created_at', pf.startDate);
     const { data: rows, error } = await query;
     if (error) {
       console.warn('[VoidRun] Leaderboard query failed:', error.message);
-      return res.json({ entries: [], total: 0, period });
+      return res.json({ entries: [], total: 0, period, rangeLabel });
     }
 
     const sorted = (rows || []).sort((a, b) => {
@@ -820,7 +1090,7 @@ export async function getLeaderboard(req, res) {
       onChainGameId: row.on_chain_game_id,
       createdAt: row.created_at,
     }));
-    res.json({ entries, total: entries.length, period });
+    res.json({ entries, total: entries.length, period, rangeLabel });
   } catch (error) {
     console.error('VoidRun getLeaderboard error:', error);
     res.status(500).json({ error: error.message });

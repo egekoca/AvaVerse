@@ -1,3 +1,12 @@
+node_modules/
+dist/
+.env
+backend/.env
+frontend/.env
+.DS_Store
+coverage/
+/.cache
+/.vscode
 # Dependencies
 node_modules/
 .pnpm-store/
