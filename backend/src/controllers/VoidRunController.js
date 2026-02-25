@@ -99,6 +99,8 @@ function rowToGame(row) {
     currentRow: Number(row.current_row) || 0,
     selectedTiles,
     isGameOver: !!row.is_game_over,
+    confirmed: !!row.confirmed,
+    onChainGameId: row.on_chain_game_id || null,
     algoVersion: row.algo_version || 'v1',
   };
 }

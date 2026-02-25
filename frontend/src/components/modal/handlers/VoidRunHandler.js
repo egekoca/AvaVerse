@@ -92,6 +92,57 @@ function isUserRejectedError(e) {
   );
 }
 
+/** Format address for display (shorten with ellipsis). */
+function formatLeaderboardAddr(addr) {
+  if (!addr || typeof addr !== 'string') return '—';
+  const a = String(addr);
+  if (a.length < 12) return a;
+  return `${a.slice(0, 6)}…${a.slice(-4)}`;
+}
+
+/** Format SOMI amount for leaderboard. */
+function formatLeaderboardSomi(ethStr) {
+  const n = parseFloat(ethStr);
+  if (n >= 1000) return n.toFixed(0);
+  if (n >= 1) return n.toFixed(2);
+  if (n >= 0.01) return n.toFixed(4);
+  return n.toFixed(6);
+}
+
+/**
+ * Single source of truth: load leaderboard into given elements.
+ * Same API, same name display (domain or address), same --me highlight in all contexts.
+ */
+async function loadLeaderboardInto(leaderboardListEl, lbRangeEl, period) {
+  if (!leaderboardListEl) return;
+  leaderboardListEl.innerHTML = 'Loading…';
+  if (lbRangeEl) lbRangeEl.textContent = getLeaderboardRangeLabel(period);
+  try {
+    const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
+    if (!entries || entries.length === 0) {
+      leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>';
+      return;
+    }
+    let currentAddr = null;
+    try {
+      const { AuthService } = await import('../../../services/AuthService.js');
+      const u = AuthService.getUser();
+      if (u && u.wallet_address) currentAddr = String(u.wallet_address).toLowerCase();
+    } catch (err) {}
+
+    leaderboardListEl.innerHTML = entries.map((e) => {
+      const displayName = (e.domainName && String(e.domainName).trim())
+        ? `${String(e.domainName).trim()}.somi`
+        : formatLeaderboardAddr(e.playerAddress || '');
+      const isMe = currentAddr && e.playerAddress && (String(e.playerAddress).toLowerCase() === currentAddr);
+      const rowClass = isMe ? ' voidrun-lb-row--me' : '';
+      return `<div class="voidrun-lb-row${rowClass}"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${(e.playerAddress || '').replace(/"/g, '&quot;')}">${displayName.replace(/</g, '&lt;')}</span><span class="voidrun-lb-amount">+${formatLeaderboardSomi(e.totalPayoutAmountEth)} SOMI</span></div>`;
+    }).join('');
+  } catch (e) {
+    leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
+  }
+}
+
 export class VoidRunHandler {
   constructor(modal, gameHandler) {
     this.modal = modal;
@@ -162,24 +213,9 @@ export class VoidRunHandler {
         .voidrun-actions .voidrun-btn-launch:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(255,170,0,0.35); }
         .voidrun-actions .voidrun-btn-launch:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
         .voidrun-err { color: #f87171; font-size: 12px; margin-top: 8px; }
-        .voidrun-leaderboard { width: 340px; min-width: 300px; background: linear-gradient(165deg, rgba(18,22,28,0.95) 0%, rgba(12,14,18,0.98) 100%); border: 1px solid rgba(255,170,0,0.35); border-radius: 14px; padding: 20px 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04); }
-        .voidrun-leaderboard h4 { color: #ffaa00; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; margin: 0 0 6px 0; padding-bottom: 10px; border-bottom: 1px solid rgba(255,170,0,0.2); }
-        .voidrun-leaderboard-sub { color: rgba(255,255,255,0.4); font-size: 11px; margin: 0 0 14px 0; }
-        .voidrun-lb-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-        .voidrun-lb-tab { padding: 8px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: rgba(255,255,255,0.55); cursor: pointer; transition: all 0.2s; }
-        .voidrun-lb-tab:hover { color: rgba(255,255,255,0.9); border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.08); }
-        .voidrun-lb-tab.active { background: rgba(0,255,100,0.15); border-color: rgba(0,255,100,0.5); color: #00ff64; box-shadow: 0 0 12px rgba(0,255,100,0.2); }
-        #voidrun-leaderboard-list { max-height: 320px; overflow-y: auto; border-radius: 10px; background: rgba(0,0,0,0.25); padding: 6px 4px; }
-        #voidrun-leaderboard-list::-webkit-scrollbar { width: 6px; }
-        #voidrun-leaderboard-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 3px; }
-        #voidrun-leaderboard-list::-webkit-scrollbar-thumb { background: rgba(255,170,0,0.3); border-radius: 3px; }
-        .voidrun-lb-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 8px; font-size: 13px; transition: background 0.15s; }
-        .voidrun-lb-row:hover { background: rgba(255,255,255,0.05); }
-        .voidrun-lb-row:not(:last-child) { margin-bottom: 2px; }
-        .voidrun-lb-rank { color: rgba(255,255,255,0.45); font-weight: 600; margin-right: 12px; min-width: 28px; font-variant-numeric: tabular-nums; }
-        .voidrun-lb-addr { color: rgba(255,255,255,0.92); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 12px; }
-        .voidrun-lb-amount { color: #00ff64; font-weight: 700; white-space: nowrap; margin-left: 10px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+        /* Leaderboard: see styles/leaderboard.css (global) */
         /* Board rows when playing in same panel (scrollable; fixed max-height so scroll always works) */
+        
         #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 180px; max-height: 55vh; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px; align-items: stretch; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); justify-content: flex-start; }
         #voidrun-controls { flex-shrink: 0; margin-top: 12px; }
         .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; min-width: 0; padding: 8px 10px; margin-bottom: 0; border-radius: 10px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
@@ -264,48 +300,14 @@ export class VoidRunHandler {
     const launchBtn = this.modal.bodyEl.querySelector('#voidrun-launch');
     const messageEl = this.modal.bodyEl.querySelector('#voidrun-message');
     const leaderboardListEl = this.modal.bodyEl.querySelector('#voidrun-leaderboard-list');
-    const formatAddr = (addr) => {
-      if (!addr || addr.length < 12) return addr || '—';
-      return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-    };
-    const formatSomi = (ethStr) => {
-      const n = parseFloat(ethStr);
-      if (n >= 1000) return n.toFixed(0);
-      if (n >= 1) return n.toFixed(2);
-      if (n >= 0.01) return n.toFixed(4);
-      return n.toFixed(6);
-    };
     const lbRangeEl = this.modal.bodyEl.querySelector('#voidrun-lb-range');
-    const loadLeaderboard = async (period) => {
-      if (!leaderboardListEl) return;
-      leaderboardListEl.innerHTML = 'Loading…';
-      if (lbRangeEl) lbRangeEl.textContent = getLeaderboardRangeLabel(period);
-      try {
-        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
-        if (!entries || entries.length === 0) {
-          leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>';
-          return;
-        }
-        leaderboardListEl.innerHTML = entries.map((e) => {
-          const displayName = e.domainName ? `${e.domainName}.somi` : formatAddr(e.playerAddress);
-          return `
-          <div class="voidrun-lb-row">
-            <span class="voidrun-lb-rank">${e.rank}</span>
-            <span class="voidrun-lb-addr" title="${e.playerAddress}">${displayName}</span>
-            <span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span>
-          </div>`;
-        }).join('');
-      } catch (e) {
-        leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
-      }
-    };
+    const loadLeaderboard = (period) => loadLeaderboardInto(leaderboardListEl, lbRangeEl, period);
     loadLeaderboard('all');
     this.modal.bodyEl.querySelectorAll('.voidrun-lb-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
-        const period = tab.dataset.lbPeriod;
         this.modal.bodyEl.querySelectorAll('.voidrun-lb-tab').forEach((t) => t.classList.remove('active'));
         tab.classList.add('active');
-        loadLeaderboard(period);
+        loadLeaderboard(tab.dataset.lbPeriod || 'all');
       });
     });
 
@@ -672,20 +674,7 @@ export class VoidRunHandler {
     }
     const leaderboardListEl = this.modal.bodyEl.querySelector('#voidrun-leaderboard-list');
     const lbRangeEl2 = this.modal.bodyEl.querySelector('#voidrun-lb-range');
-    const formatAddr = (addr) => (!addr || addr.length < 12 ? addr || '—' : `${addr.slice(0, 6)}…${addr.slice(-4)}`);
-    const formatSomi = (ethStr) => { const n = parseFloat(ethStr); if (n >= 1000) return n.toFixed(0); if (n >= 1) return n.toFixed(2); if (n >= 0.01) return n.toFixed(4); return n.toFixed(6); };
-    const loadLeaderboard = async (period) => {
-      if (!leaderboardListEl) return;
-      leaderboardListEl.innerHTML = 'Loading…';
-      if (lbRangeEl2) lbRangeEl2.textContent = getLeaderboardRangeLabel(period);
-      try {
-        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
-        if (!entries || entries.length === 0) { leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>'; return; }
-        leaderboardListEl.innerHTML = entries.map((e) => { const dn = e.domainName ? `${e.domainName}.somi` : formatAddr(e.playerAddress); return `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${dn}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`; }).join('');
-      } catch (e) {
-        leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
-      }
-    };
+    const loadLeaderboard = (period) => loadLeaderboardInto(leaderboardListEl, lbRangeEl2, period);
     loadLeaderboard('all');
     this.modal.bodyEl.querySelectorAll('.voidrun-lb-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
@@ -763,20 +752,7 @@ export class VoidRunHandler {
 
     const leaderboardListEl = this.modal.bodyEl.querySelector('#voidrun-leaderboard-list');
     const lbRangeEl3 = this.modal.bodyEl.querySelector('#voidrun-lb-range');
-    const formatAddr = (addr) => (!addr || addr.length < 12 ? addr || '—' : `${addr.slice(0, 6)}…${addr.slice(-4)}`);
-    const formatSomi = (ethStr) => { const n = parseFloat(ethStr); if (n >= 1000) return n.toFixed(0); if (n >= 1) return n.toFixed(2); if (n >= 0.01) return n.toFixed(4); return n.toFixed(6); };
-    const loadLeaderboard = async (period) => {
-      if (!leaderboardListEl) return;
-      leaderboardListEl.innerHTML = 'Loading…';
-      if (lbRangeEl3) lbRangeEl3.textContent = getLeaderboardRangeLabel(period);
-      try {
-        const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
-        if (!entries || entries.length === 0) { leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>'; return; }
-        leaderboardListEl.innerHTML = entries.map((e) => { const dn = e.domainName ? `${e.domainName}.somi` : formatAddr(e.playerAddress); return `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${dn}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`; }).join('');
-      } catch (e) {
-        leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
-      }
-    };
+    const loadLeaderboard = (period) => loadLeaderboardInto(leaderboardListEl, lbRangeEl3, period);
     loadLeaderboard('all');
     this.modal.bodyEl.querySelectorAll('.voidrun-lb-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
@@ -836,15 +812,7 @@ export class VoidRunHandler {
         .voidrun-payout-display { font-size: 18px; font-weight: bold; color: #00ff64; margin-bottom: 10px; }
         .voidrun-cashout { width: 100%; padding: 12px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
         .voidrun-msg { color: #ff6b6b; font-size: 12px; margin-top: 8px; text-align: center; }
-        .voidrun-leaderboard { width: 340px; min-width: 300px; background: linear-gradient(165deg, rgba(18,22,28,0.95) 0%, rgba(12,14,18,0.98) 100%); border: 1px solid rgba(255,170,0,0.35); border-radius: 14px; padding: 20px 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04); }
-        .voidrun-leaderboard h4 { color: #ffaa00; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; margin: 0 0 6px 0; padding-bottom: 10px; border-bottom: 1px solid rgba(255,170,0,0.2); }
-        .voidrun-leaderboard-sub { color: rgba(255,255,255,0.4); font-size: 11px; margin: 0 0 14px 0; }
-        .voidrun-lb-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-        .voidrun-lb-tab { padding: 8px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: rgba(255,255,255,0.55); cursor: pointer; transition: all 0.2s; }
-        .voidrun-lb-tab.active { background: rgba(0,255,100,0.15); border-color: rgba(0,255,100,0.5); color: #00ff64; }
-        .voidrun-lb-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
-        .voidrun-lb-addr { color: rgba(255,255,255,0.92); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 12px; }
-        .voidrun-lb-amount { color: #00ff64; font-weight: 700; white-space: nowrap; margin-left: 10px; font-variant-numeric: tabular-nums; }
+        /* Leaderboard: see styles/leaderboard.css (global) */
         .voidrun-death-overlay { position: absolute; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.75); animation: voidrunDeathBg 0.4s ease-out; pointer-events: none; }
         .voidrun-death-overlay--fixed { position: fixed; inset: 0; z-index: 9999; }
         .voidrun-death-overlay .voidrun-death-skull { font-size: 72px; line-height: 1; margin-bottom: 12px; animation: voidrunDeathPop 0.35s ease-out; text-shadow: 0 0 30px rgba(255,50,50,0.9); }
@@ -878,15 +846,7 @@ export class VoidRunHandler {
         .voidrun-result-inpanel.lost h3 { color: #ff6b6b; }
         .voidrun-btn-new-inpanel { width: 100%; padding: 12px 18px; margin-top: 10px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
         .voidrun-btn-new-inpanel:hover { background: #33ff88; }
-        .voidrun-leaderboard { width: 340px; min-width: 300px; background: linear-gradient(165deg, rgba(18,22,28,0.95) 0%, rgba(12,14,18,0.98) 100%); border: 1px solid rgba(255,170,0,0.35); border-radius: 14px; padding: 20px 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04); }
-        .voidrun-leaderboard h4 { color: #ffaa00; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; margin: 0 0 6px 0; padding-bottom: 10px; border-bottom: 1px solid rgba(255,170,0,0.2); }
-        .voidrun-leaderboard-sub { color: rgba(255,255,255,0.4); font-size: 11px; margin: 0 0 14px 0; }
-        .voidrun-lb-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-        .voidrun-lb-tab { padding: 8px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: rgba(255,255,255,0.55); cursor: pointer; transition: all 0.2s; }
-        .voidrun-lb-tab.active { background: rgba(0,255,100,0.15); border-color: rgba(0,255,100,0.5); color: #00ff64; }
-        .voidrun-lb-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
-        .voidrun-lb-addr { color: rgba(255,255,255,0.92); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 12px; }
-        .voidrun-lb-amount { color: #00ff64; font-weight: 700; white-space: nowrap; margin-left: 10px; font-variant-numeric: tabular-nums; }
+        /* Leaderboard: see styles/leaderboard.css (global) */
       </style>
       <div class="voidrun-bet-layout">
         <div class="voidrun-panel">

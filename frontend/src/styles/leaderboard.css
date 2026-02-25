@@ -1,0 +1,150 @@
+/**
+ * Global leaderboard styles (VoidRun and any other leaderboard using .voidrun-leaderboard).
+ * Single source of truth: same design for bet panel, in-game, and past game views.
+ */
+
+.voidrun-leaderboard {
+  width: 340px;
+  min-width: 300px;
+  background: linear-gradient(165deg, rgba(18, 22, 28, 0.95) 0%, rgba(12, 14, 18, 0.98) 100%);
+  border: 1px solid rgba(255, 170, 0, 0.35);
+  border-radius: 14px;
+  padding: 20px 20px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.voidrun-leaderboard h4 {
+  color: #ffaa00;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin: 0 0 6px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 170, 0, 0.2);
+}
+
+.voidrun-leaderboard-sub {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 11px;
+  margin: 0 0 14px 0;
+}
+
+.voidrun-lb-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.voidrun-lb-tab {
+  padding: 8px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.voidrun-lb-tab:hover {
+  color: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.voidrun-lb-tab.active {
+  background: rgba(0, 255, 100, 0.15);
+  border-color: rgba(0, 255, 100, 0.5);
+  color: #00ff64;
+  box-shadow: 0 0 12px rgba(0, 255, 100, 0.2);
+}
+
+#voidrun-leaderboard-list {
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 6px 4px;
+}
+
+#voidrun-leaderboard-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+#voidrun-leaderboard-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 3px;
+}
+
+#voidrun-leaderboard-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 170, 0, 0.3);
+  border-radius: 3px;
+}
+
+.voidrun-lb-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+
+.voidrun-lb-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.voidrun-lb-row:not(:last-child) {
+  margin-bottom: 2px;
+}
+
+.voidrun-lb-rank {
+  color: rgba(255, 255, 255, 0.45);
+  font-weight: 700;
+  margin-right: 12px;
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 28px;
+}
+
+.voidrun-lb-addr {
+  color: rgba(255, 255, 255, 0.92);
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  padding-left: 8px;
+}
+
+.voidrun-lb-amount {
+  color: #00ff64;
+  font-weight: 700;
+  white-space: nowrap;
+  margin-left: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.voidrun-lb-row--me {
+  background: linear-gradient(90deg, rgba(255, 235, 180, 0.03), rgba(255, 235, 180, 0.02));
+  border: 1px solid rgba(255, 200, 70, 0.14);
+  box-shadow: 0 6px 20px rgba(255, 200, 70, 0.05);
+}
+
+.voidrun-lb-row--me .voidrun-lb-addr {
+  color: #ffd875;
+  font-weight: 700;
+}
+
+.voidrun-lb-row--me .voidrun-lb-rank {
+  color: #ffd875;
+  font-weight: 800;
+}
