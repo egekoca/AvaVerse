@@ -198,9 +198,16 @@ export class Building {
 
   update() {
     // ÖNEMLİ BİNALAR: Minimal update - sadece gerekli animasyonlar
-    // Render loop'tan çıkarılmış gibi davran, sadece kritik animasyonlar
     if (this.isImportant) {
-      // Sadece billboard scrolling (domain için) - diğer animasyonlar atlanır
+      // Rotate top logo/item if present
+      if (this.animItem) {
+        if (this.animType === 'float') {
+          this.animItem.position.y = 25 + Math.sin(Date.now() * 0.003) * 2;
+        } else {
+          this.animItem.rotation.y += 0.02;
+        }
+      }
+      // Billboard scrolling (domain)
       if (this.mesh.userData.billboardTexture && this.mesh.userData.billboardCanvas) {
         const canvas = this.mesh.userData.billboardCanvas;
         const ctx = canvas.getContext('2d', { alpha: true });

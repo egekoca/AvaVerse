@@ -625,76 +625,59 @@ export function buildGameHouse(group) {
   setAlwaysVisible(topRing);
   group.add(topRing);
 
-  // Rotating dollar coin on top center
-  const coinContainer = new THREE.Group();
-  coinContainer.position.y = towerHeight + middleHeight + topHeight + 8;
-  group.add(coinContainer);
-  
-  // Dollar coin (cylinder with $ symbol) - OPTIMIZED: reduced segments
-  const coinRadius = 5;
-  const coinThickness = 1;
-  
-  // Coin body (gold) - brighter - OPTIMIZED: 32 -> 16 segments
-  const coinBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(coinRadius, coinRadius, coinThickness, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffd700, fog: false })
-  );
-  coinBody.rotation.x = Math.PI / 2;
-  coinContainer.add(coinBody);
-  
-  // Coin edge (brighter gold) - thicker - OPTIMIZED: reduced segments
-  const coinEdge = new THREE.Mesh(
-    new THREE.TorusGeometry(coinRadius, 0.4, 8, 16),
-    goldBright
-  );
-  coinEdge.rotation.x = Math.PI / 2;
-  coinContainer.add(coinEdge);
-  
-  // Coin glow halo - more prominent - OPTIMIZED: 32 -> 16 segments
-  const coinGlow = new THREE.Mesh(
-    new THREE.RingGeometry(coinRadius + 0.8, coinRadius + 2.5, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.6, fog: false })
-  );
-  coinGlow.rotation.x = Math.PI / 2;
-  coinContainer.add(coinGlow);
-  
-  // $ symbol on coin - larger and more visible
-  const dollarSign = new THREE.Mesh(
-    new THREE.BoxGeometry(3.5, 5, 0.15),
-    new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })
-  );
-  dollarSign.position.z = coinThickness / 2 + 0.15;
-  coinContainer.add(dollarSign);
-  
-  // Additional $ symbol on back side (so it's visible from both sides when rotating)
-  const dollarSignBack = new THREE.Mesh(
-    new THREE.BoxGeometry(3.5, 5, 0.15),
-    new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })
-  );
-  dollarSignBack.position.z = -(coinThickness / 2 + 0.15);
-  dollarSignBack.rotation.y = Math.PI; // Flipped for back side
-  coinContainer.add(dollarSignBack);
-  
-  // Store coin container for animation
-  group.userData.animItem = coinContainer;
-  group.userData.animType = 'rotate'; // Rotate animation for coin
+  // Somnia Logo (3D GLB model) - Rotating, gold version
+  const logoContainer = new THREE.Group();
+  logoContainer.position.y = towerHeight + middleHeight + topHeight + 5;
+  group.add(logoContainer);
 
-  // Decorative poker chip elements (casino theme) - OPTIMIZED: 8 -> 4 chips
-  const chipMat = new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false });
-  for (let i = 0; i < 4; i++) {
-    const angle = (i / 4) * Math.PI * 2;
-    const chip = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5, 1.5, 0.3, 8), // Reduced segments: 16 -> 8
-      chipMat
+  gltfLoader.load('/base.glb', (gltf) => {
+    const model = gltf.scene;
+    model.scale.set(7, 7, 7);
+    model.traverse((child) => {
+      if (child.isMesh) {
+        child.material = new THREE.MeshBasicMaterial({
+          color: 0xffaa00,
+          fog: false
+        });
+        child.frustumCulled = false;
+      }
+    });
+    logoContainer.add(model);
+  }, undefined, (error) => {
+    console.error('Error loading Somnia logo for Game House:', error);
+    const fallback = new THREE.Mesh(
+      new THREE.TorusGeometry(5, 1, 16, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false })
     );
-    chip.rotation.x = Math.PI / 2;
-    chip.position.set(
+    logoContainer.add(fallback);
+  });
+
+  group.userData.animItem = logoContainer;
+
+  // Dollar signs around the base
+  const dollarCanvas = document.createElement('canvas');
+  dollarCanvas.width = 64;
+  dollarCanvas.height = 64;
+  const dCtx = dollarCanvas.getContext('2d');
+  dCtx.fillStyle = '#ffcc00';
+  dCtx.font = 'bold 56px Arial';
+  dCtx.textAlign = 'center';
+  dCtx.textBaseline = 'middle';
+  dCtx.fillText('$', 32, 32);
+  const dollarTex = new THREE.CanvasTexture(dollarCanvas);
+  const dollarMat = new THREE.MeshBasicMaterial({ map: dollarTex, transparent: true, side: THREE.DoubleSide, fog: false });
+
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), dollarMat);
+    sign.position.set(
       Math.cos(angle) * (baseRadius + 2),
-      2,
+      5,
       Math.sin(angle) * (baseRadius + 2)
     );
-    setAlwaysVisible(chip);
-    group.add(chip);
+    sign.lookAt(new THREE.Vector3(0, 5, 0));
+    setAlwaysVisible(sign);
+    group.add(sign);
   }
 
   // Point lights (golden illumination) - OPTIMIZED: reduced intensity and range
