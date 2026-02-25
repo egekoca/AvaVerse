@@ -851,7 +851,8 @@ export async function getLastGame(req, res) {
     const staleThreshold = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     let row = null;
     for (const r of (activeRows || [])) {
-      const hasMoves = r.selected_tiles && JSON.parse(r.selected_tiles || '[]').length > 0;
+      let hasMoves = false;
+      try { hasMoves = r.selected_tiles ? JSON.parse(r.selected_tiles).length > 0 : false; } catch { hasMoves = false; }
       const isAtRow0 = (r.current_row ?? 0) === 0;
       const isOld = r.created_at < staleThreshold;
       if (isAtRow0 && !hasMoves && isOld) {

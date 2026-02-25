@@ -186,22 +186,22 @@ export class VoidRunHandler {
         .voidrun-lb-addr { color: rgba(255,255,255,0.92); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 12px; }
         .voidrun-lb-amount { color: #00ff64; font-weight: 700; white-space: nowrap; margin-left: 10px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
         /* Board rows when playing in same panel (scrollable; fixed max-height so scroll always works) */
-        #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 180px; max-height: 55vh; overflow-x: visible; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 18px; align-items: stretch; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); justify-content: flex-start; }
+        #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 180px; max-height: 55vh; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px; align-items: stretch; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); justify-content: flex-start; }
         #voidrun-controls { flex-shrink: 0; margin-top: 12px; }
-        .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; min-width: 0; padding: 12px 16px; margin-bottom: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
+        .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; min-width: 0; padding: 8px 10px; margin-bottom: 0; border-radius: 10px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
         .voidrun-board-row.current { background: rgba(0,255,100,0.18); border-color: #00ff64; box-shadow: 0 0 24px rgba(0,255,100,0.3), inset 0 0 24px rgba(0,255,100,0.06); }
         .voidrun-board-row.won-at { background: rgba(255,170,0,0.15); border-color: #ffaa00; box-shadow: 0 0 16px rgba(255,170,0,0.2); }
         .voidrun-board-row.lost-at { background: rgba(255,80,80,0.15); border-color: #ff5050; box-shadow: 0 0 16px rgba(255,80,80,0.2); }
         .voidrun-board-row.past { background: rgba(50,58,68,0.7); border-color: rgba(255,255,255,0.2); }
         .voidrun-board-row.future { opacity: 0.55; border-color: rgba(255,255,255,0.08); background: rgba(25,28,34,0.7); }
-        .voidrun-row-mult { width: 64px; min-width: 64px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+        .voidrun-row-mult { width: 52px; min-width: 44px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
         .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 10px rgba(0,255,100,0.6); }
         .voidrun-board-row.won-at .voidrun-row-mult { color: #ffaa00; text-shadow: 0 0 8px rgba(255,170,0,0.5); }
         .voidrun-board-row.lost-at .voidrun-row-mult { color: #ff5050; text-shadow: 0 0 8px rgba(255,80,80,0.5); }
         .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.9); }
         .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.45); }
-        .voidrun-row-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
-        .voidrun-tile { width: 46px; height: 46px; min-width: 46px; min-height: 46px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+        .voidrun-row-tiles { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: center; align-items: center; min-width: 0; flex: 1; overflow: hidden; }
+        .voidrun-tile { flex: 0 1 46px; height: 46px; min-width: 28px; min-height: 28px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); aspect-ratio: 1; }
         .voidrun-tile.clickable { border-color: #00ff64; background: rgba(0,255,100,0.2); box-shadow: 0 0 12px rgba(0,255,100,0.4), inset 0 0 0 1px rgba(0,255,100,0.3); }
         .voidrun-tile.clickable:hover { background: rgba(0,255,100,0.4); border-color: #00ff64; box-shadow: 0 0 18px rgba(0,255,100,0.5); transform: scale(1.06); }
         .voidrun-tile.safe { background: rgba(0,255,100,0.5); border-color: #00ff64; box-shadow: 0 0 10px rgba(0,255,100,0.4); }
@@ -758,22 +758,22 @@ export class VoidRunHandler {
         .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; }
         .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
         .voidrun-game-area { min-width: 0; flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
-        #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 180px; max-height: 55vh; overflow-x: visible; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 18px; align-items: stretch; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); justify-content: flex-start; }
+        #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 180px; max-height: 55vh; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px; align-items: stretch; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); justify-content: flex-start; }
         #voidrun-controls { flex-shrink: 0; margin-top: 12px; }
-        .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; min-width: 0; padding: 12px 16px; margin-bottom: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
+        .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; min-width: 0; padding: 8px 10px; margin-bottom: 0; border-radius: 10px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
         .voidrun-board-row.current { background: rgba(0,255,100,0.18); border-color: #00ff64; box-shadow: 0 0 24px rgba(0,255,100,0.3), inset 0 0 24px rgba(0,255,100,0.06); }
         .voidrun-board-row.won-at { background: rgba(255,170,0,0.15); border-color: #ffaa00; box-shadow: 0 0 16px rgba(255,170,0,0.2); }
         .voidrun-board-row.lost-at { background: rgba(255,80,80,0.15); border-color: #ff5050; box-shadow: 0 0 16px rgba(255,80,80,0.2); }
         .voidrun-board-row.past { background: rgba(50,58,68,0.7); border-color: rgba(255,255,255,0.2); }
         .voidrun-board-row.future { opacity: 0.55; border-color: rgba(255,255,255,0.08); background: rgba(25,28,34,0.7); }
-        .voidrun-row-mult { width: 64px; min-width: 64px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+        .voidrun-row-mult { width: 52px; min-width: 44px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
         .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 10px rgba(0,255,100,0.6); }
         .voidrun-board-row.won-at .voidrun-row-mult { color: #ffaa00; text-shadow: 0 0 8px rgba(255,170,0,0.5); }
         .voidrun-board-row.lost-at .voidrun-row-mult { color: #ff5050; text-shadow: 0 0 8px rgba(255,80,80,0.5); }
         .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.9); }
         .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.45); }
-        .voidrun-row-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
-        .voidrun-tile { width: 46px; height: 46px; min-width: 46px; min-height: 46px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+        .voidrun-row-tiles { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: center; align-items: center; min-width: 0; flex: 1; overflow: hidden; }
+        .voidrun-tile { flex: 0 1 46px; height: 46px; min-width: 28px; min-height: 28px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); aspect-ratio: 1; }
         .voidrun-tile.clickable { border-color: #00ff64; background: rgba(0,255,100,0.2); box-shadow: 0 0 12px rgba(0,255,100,0.4), inset 0 0 0 1px rgba(0,255,100,0.3); }
         .voidrun-tile.safe { background: rgba(0,255,100,0.5); border-color: #00ff64; }
         .voidrun-tile.death { background: rgba(255,80,80,0.6); border-color: #ff5050; }
@@ -1179,22 +1179,22 @@ export class VoidRunHandler {
 
     this.modal.setContent(`
       <style>
-        .voidrun-board { padding: 20px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; box-sizing: border-box; }
-        #voidrun-board-rows { display: flex; flex-direction: column; gap: 8px; max-height: 58vh; min-height: 260px; overflow-x: visible; overflow-y: auto; padding: 16px 20px; align-items: stretch; width: 100%; max-width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.97) 0%, rgba(8,10,12,0.98) 100%); border: 1px solid rgba(0,255,100,0.2); border-radius: 14px; }
-        .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; min-width: 0; padding: 14px 20px; margin-bottom: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
+        .voidrun-board { padding: 16px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; box-sizing: border-box; }
+        #voidrun-board-rows { display: flex; flex-direction: column; gap: 6px; max-height: 58vh; min-height: 260px; overflow-x: hidden; overflow-y: auto; padding: 10px 12px; align-items: stretch; width: 100%; max-width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.97) 0%, rgba(8,10,12,0.98) 100%); border: 1px solid rgba(0,255,100,0.2); border-radius: 14px; }
+        .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; min-width: 0; padding: 8px 10px; margin-bottom: 0; border-radius: 10px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
         .voidrun-board-row.current { background: rgba(0,255,100,0.18); border-color: #00ff64; box-shadow: 0 0 24px rgba(0,255,100,0.3), inset 0 0 24px rgba(0,255,100,0.06); }
         .voidrun-board-row.won-at { background: rgba(255,170,0,0.15); border-color: #ffaa00; box-shadow: 0 0 16px rgba(255,170,0,0.2); }
         .voidrun-board-row.lost-at { background: rgba(255,80,80,0.15); border-color: #ff5050; box-shadow: 0 0 16px rgba(255,80,80,0.2); }
         .voidrun-board-row.past { background: rgba(50,58,68,0.7); border-color: rgba(255,255,255,0.2); }
         .voidrun-board-row.future { opacity: 0.55; border-color: rgba(255,255,255,0.08); background: rgba(25,28,34,0.7); }
-        .voidrun-row-mult { width: 64px; min-width: 64px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+        .voidrun-row-mult { width: 52px; min-width: 44px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
         .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 10px rgba(0,255,100,0.6); }
         .voidrun-board-row.won-at .voidrun-row-mult { color: #ffaa00; text-shadow: 0 0 8px rgba(255,170,0,0.5); }
         .voidrun-board-row.lost-at .voidrun-row-mult { color: #ff5050; text-shadow: 0 0 8px rgba(255,80,80,0.5); }
         .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.9); }
         .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.45); }
-        .voidrun-row-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
-        .voidrun-tile { width: 46px; height: 46px; min-width: 46px; min-height: 46px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+        .voidrun-row-tiles { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: center; align-items: center; min-width: 0; flex: 1; overflow: hidden; }
+        .voidrun-tile { flex: 0 1 46px; height: 46px; min-width: 28px; min-height: 28px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); aspect-ratio: 1; }
         .voidrun-tile.clickable { border-color: #00ff64; background: rgba(0,255,100,0.2); box-shadow: 0 0 12px rgba(0,255,100,0.4), inset 0 0 0 1px rgba(0,255,100,0.3); }
         .voidrun-tile.clickable:hover { background: rgba(0,255,100,0.4); border-color: #00ff64; box-shadow: 0 0 18px rgba(0,255,100,0.5); transform: scale(1.06); }
         .voidrun-tile.safe { background: rgba(0,255,100,0.5); border-color: #00ff64; box-shadow: 0 0 10px rgba(0,255,100,0.4); }
