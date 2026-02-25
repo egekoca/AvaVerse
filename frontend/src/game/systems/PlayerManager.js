@@ -31,8 +31,10 @@ export class PlayerManager {
       }
     });
 
-    window.addEventListener('legendaryPurchased', () => {
+    window.addEventListener('legendaryPurchased', (e) => {
       this.ownsLegendary = true;
+      const costumeId = e.detail?.costumeId;
+      if (costumeId) this.ownedCostumes[costumeId] = true;
       if (this.player && this.currentProfile) {
         this.updatePlayerLabel(this.currentProfile, this.currentSomName);
       }

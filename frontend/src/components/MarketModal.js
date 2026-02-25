@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { ethers } from 'ethers';
 import CostumeService from '../services/CostumeService.js';
+import { ProfileService } from '../services/ProfileService.js';
 
 const COSTUMES = [
   { id: 'legendary', name: 'Astral Sovereign', description: 'Legendary crystal costume with crown, aura and particle effects.' },
@@ -396,7 +397,22 @@ export class MarketModal {
       statusDiv.classList.add('success');
 
       window.dispatchEvent(new CustomEvent('legendaryPurchased', {
-        detail: { walletAddress: this.currentAddress },
+        detail: { walletAddress: this.currentAddress, costumeId: item.id },
+      }));
+
+      // Auto-select and equip the purchased costume so it's worn when market modal closes
+      const LEGENDARY_HEX = { legendary: 0xe8f4ff, legendary_red: 0xff0022, legendary_green: 0x22ff88, legendary_purple: 0xaa66ff };
+      const colorName = item.id;
+      const neonColor = LEGENDARY_HEX[colorName] ?? 0xe8f4ff;
+      const visualConfig = {
+        lightColor: '#' + neonColor.toString(16).padStart(6, '0'),
+        modelType: 'legendary',
+        aura: 'rainbow',
+      };
+      localStorage.setItem(`characterColor_${this.currentAddress}`, colorName);
+      ProfileService.updateVisualConfig(this.currentAddress, visualConfig).catch(() => {});
+      window.dispatchEvent(new CustomEvent('characterColorChanged', {
+        detail: { color: colorName, colorHex: neonColor },
       }));
     } catch (err) {
       this.purchasing = false;
