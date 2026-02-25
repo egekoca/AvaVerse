@@ -29,7 +29,8 @@ export class Player {
     this.currentLabelText = null; // Store label text for color updates
     this.currentLabelColor = '#00ffff'; // Store label color
     
-    // Legendary white/crystal materials and crown
+    // Legendary: current accent color (so Crimson = red, Astral = white-blue, etc.)
+    this.currentNeonHex = 0xe8f4ff; // Default legendary white-blue
     this.legendaryCrown = null; // Crown mesh for legendary skin
     this.legendaryGlowMat = null; // Animated glow material
     this.isLegendary = false; // Track if legendary skin is active
@@ -48,7 +49,8 @@ export class Player {
   }
 
   setNeonColor(hexColor) {
-    // Convert hex/string color to THREE.Color object
+    const hex = typeof hexColor === 'number' ? hexColor : parseInt(String(hexColor).replace('#', ''), 16);
+    if (!isNaN(hex)) this.currentNeonHex = hex;
     const color = new THREE.Color(hexColor);
 
     // Check if we are setting to the "High Level" orange color
@@ -94,8 +96,46 @@ export class Player {
     
     // Update label color if it exists - recreate label with new color
     if (this.nameLabel && this.currentLabelText) {
-      const colorHex = '#' + hexColor.toString(16).padStart(6, '0');
+      const colorHex = '#' + (typeof hexColor === 'number' ? hexColor : parseInt(String(hexColor).replace('#', ''), 16)).toString(16).padStart(6, '0');
       this.createNameLabel(this.currentLabelText, colorHex);
+    }
+
+    // When legendary is on, apply same color to crown, orbs, aura, particles, trail (Crimson = all red)
+    if (this.isLegendary) this.applyLegendaryColor();
+  }
+
+  /** Applies current neon color to all legendary parts (crown, orbs, aura, particles, trail) so Crimson is fully red. */
+  applyLegendaryColor() {
+    const hex = this.currentNeonHex ?? 0xe8f4ff;
+    const color = new THREE.Color(hex);
+
+    if (this.legendaryCrown) {
+      this.legendaryCrown.traverse((child) => {
+        if (child.isMesh && child.material) {
+          child.material.color.setHex(hex);
+          if (child.material.opacity !== undefined) child.material.opacity = 1.0;
+        }
+      });
+    }
+    if (this.legendaryGlowMat) this.legendaryGlowMat.color.setHex(hex);
+    if (this.legendaryAura && this.legendaryAura.material) this.legendaryAura.material.color.setHex(hex);
+    if (this.legendaryShoulderL && this.legendaryShoulderL.material) this.legendaryShoulderL.material.color.setHex(hex);
+    if (this.legendaryShoulderR && this.legendaryShoulderR.material) this.legendaryShoulderR.material.color.setHex(hex);
+
+    const r = color.r, g = color.g, b = color.b;
+    if (this.legendaryParticles && this.legendaryParticles.geometry.attributes.color) {
+      const colors = this.legendaryParticles.geometry.attributes.color.array;
+      for (let i = 0; i < colors.length; i += 3) {
+        colors[i] = r; colors[i + 1] = g; colors[i + 2] = b;
+      }
+      this.legendaryParticles.geometry.attributes.color.needsUpdate = true;
+    }
+    if (this.legendaryTrail && this.legendaryTrail.geometry.attributes.color) {
+      const colors = this.legendaryTrail.geometry.attributes.color.array;
+      for (let i = 0; i < colors.length; i += 3) {
+        colors[i] = r; colors[i + 1] = g; colors[i + 2] = b;
+      }
+      this.legendaryTrail.geometry.attributes.color.needsUpdate = true;
     }
   }
 
@@ -786,10 +826,13 @@ export class Player {
       const pulse = Math.sin(t * 2) * 0.05 + 1;
       this.legendaryCrown.scale.set(pulse, pulse, pulse);
 
+      const accentHex = this.currentNeonHex ?? 0xe8f4ff;
+      const isDarkRed = (accentHex & 0xffffff) === 0xff0022;
       this.legendaryCrown.traverse((child) => {
         if (child.isMesh && child.material) {
-          const baseColor = new THREE.Color(0xe8f4ff);
-          baseColor.multiplyScalar(0.9 + Math.sin(t * 3) * 0.2);
+          const baseColor = new THREE.Color(accentHex);
+          const pulse = isDarkRed ? (0.94 + Math.sin(t * 3) * 0.06) : (0.9 + Math.sin(t * 3) * 0.2);
+          baseColor.multiplyScalar(Math.min(pulse, 1.0));
           child.material.color.copy(baseColor);
         }
       });
@@ -840,15 +883,19 @@ export class Player {
       positions.needsUpdate = true;
     }
 
-    // Neon material shimmer
+    // Neon material shimmer (use current costume color; keep dark red from going light)
+    const accentHex = this.currentNeonHex ?? 0xe8f4ff;
+    const isDarkRed = (accentHex & 0xffffff) === 0xff0022;
+    const neonPulse = isDarkRed ? (0.96 + Math.sin(t * 2) * 0.04) : (0.95 + Math.sin(t * 2) * 0.05);
+    const visorPulse = isDarkRed ? (0.94 + Math.sin(t * 2.2) * 0.06) : (0.9 + Math.sin(t * 2.2) * 0.1);
     if (this.neonMaterial && this.isLegendary) {
-      const c = new THREE.Color(0xe8f4ff);
-      c.multiplyScalar(0.95 + Math.sin(t * 2) * 0.05);
+      const c = new THREE.Color(accentHex);
+      c.multiplyScalar(Math.min(neonPulse, 1.0));
       this.neonMaterial.color.copy(c);
     }
     if (this.visorMaterial && this.isLegendary) {
-      const c = new THREE.Color(0xd0e8ff);
-      c.multiplyScalar(0.95 + Math.sin(t * 2.2) * 0.05);
+      const c = new THREE.Color(accentHex);
+      c.multiplyScalar(Math.min(visorPulse, 1.0));
       this.visorMaterial.color.copy(c);
     }
   }
@@ -864,77 +911,37 @@ export class Player {
     if (this.legendaryShoulderR) this.legendaryShoulderR.visible = enabled;
 
     if (enabled) {
-      // Apply legendary white/crystal color
-      const legendaryColor = 0xe8f4ff; // Light blue-white crystal color
+      // Use current neon color (Crimson = red, Astral = white-blue, etc.) - do not force white
+      const legendaryColor = this.currentNeonHex ?? 0xe8f4ff;
       this.setNeonColor(legendaryColor);
-      
-      // Enhance materials for legendary look
-      // Note: MeshBasicMaterial doesn't support emissive, so we use bright colors instead
-      if (this.neonMaterial) {
-        this.neonMaterial.color.setHex(legendaryColor);
-        // Remove emissive for MeshBasicMaterial - it's not supported
-        // Use bright color values instead for elite look
-      }
-      
-      if (this.visorMaterial) {
-        this.visorMaterial.color.setHex(0xd0e8ff); // Slightly darker blue-white
-        // Remove emissive for MeshBasicMaterial
-      }
-      
-      // Update only neon materials (not accentMat - shoulders, chest stay black)
-      if (this.coreRingMat) {
-        this.coreRingMat.color.setHex(legendaryColor);
-        this.coreRingMat.opacity = 0.7;
-      }
-      
-      if (this.legStripeMat) {
-        this.legStripeMat.color.setHex(legendaryColor);
-      }
-      
-      if (this.neonGreenMaterial) {
-        this.neonGreenMaterial.color.setHex(legendaryColor);
-      }
-      
-      if (this.playerLight) {
-        this.playerLight.color.setHex(legendaryColor);
-        this.playerLight.intensity = 1.3; // Brighter light for elite feel
-      }
-      
-      // Note: accentMat (shoulders, chest, etc.) stays black - don't change it
-      
+      if (this.coreRingMat) this.coreRingMat.opacity = 0.7;
+      if (this.playerLight) this.playerLight.intensity = 1.3;
+      this.applyLegendaryColor();
+
       // Move sword to hand (right hand position)
       if (this.swordGroup && this.userData.rightArm) {
-        // Remove sword from root and attach to right arm
         if (this.swordGroup.parent) {
           this.swordGroup.parent.remove(this.swordGroup);
         }
         this.userData.rightArm.add(this.swordGroup);
-        
-        // Reset handle and blade positions relative to group (for hand position)
+
         if (this.swordHandle) {
-          this.swordHandle.position.set(0, 0, 0); // Handle at group origin
-          this.swordHandle.rotation.set(0, 0, 0); // Reset rotation
+          this.swordHandle.position.set(0, 0, 0);
+          this.swordHandle.rotation.set(0, 0, 0);
         }
         if (this.swordBlade) {
-          // Blade extends upward from handle
-          // Handle is at group origin (0,0,0), blade extends upward
-          this.swordBlade.position.set(0, 0.5, 0); // Blade extends upward (half of 1.0 length)
-          this.swordBlade.rotation.set(0, 0, 0); // Blade is straight up
-          this.swordBlade.renderOrder = 100; // Render on top
+          this.swordBlade.position.set(0, 0.5, 0);
+          this.swordBlade.rotation.set(0, 0, 0);
+          this.swordBlade.renderOrder = 100;
         }
-        
-        // Position and rotate the entire sword group at the end of the arm (hand position)
-        // Right arm extends from y=1.5 to y=0.75 (arm length ~0.75)
-        // Hand is at y=0.75, sword should point upward from there
-        // Natural sword grip: slightly forward and angled upward, pointing outward
-        this.swordGroup.position.set(0, -0.75, 0.1); // At the end of the arm (hand)
-        this.swordGroup.rotation.set(Math.PI, -Math.PI / 6, Math.PI / 8); // X-axis flipped (Math.PI) so sword points outward
-        
-        // Make sword blade bright legendary color and ensure it's visible
+
+        this.swordGroup.position.set(0, -0.75, 0.1);
+        this.swordGroup.rotation.set(Math.PI, -Math.PI / 6, Math.PI / 8);
+
         if (this.swordBlade && this.swordBlade.material) {
           this.swordBlade.material.color.setHex(legendaryColor);
-          this.swordBlade.material.opacity = 1.0; // Fully opaque for brightness
-          this.swordBlade.material.transparent = true; // Keep transparent for glow effect
+          this.swordBlade.material.opacity = 1.0;
+          this.swordBlade.material.transparent = true;
         }
         if (this.swordHandle && this.swordHandle.material) {
           // Handle stays dark (accentMat color) - don't change it
@@ -971,9 +978,9 @@ export class Player {
         if (this.swordBlade) {
           this.swordBlade.position.set(0.55, 2.0, -0.35);
           this.swordBlade.rotation.set(0, 0, -0.5);
-          // Reset sword color to default
+          // Sword blade matches current costume (red for LVL 7, orange for LVL 5, cyan default)
           if (this.swordBlade.material) {
-            this.swordBlade.material.color.setHex(0x00ffff); // Default cyan
+            this.swordBlade.material.color.setHex(this.currentNeonHex ?? 0x00ffff);
           }
         }
       }

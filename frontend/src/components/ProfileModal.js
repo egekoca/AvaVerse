@@ -9,6 +9,14 @@ import { NFTService } from '../services/NFTService.js';
 import { SomniaNameService } from '../services/SomniaNameService.js';
 import CostumeService from '../services/CostumeService.js';
 
+const LEGENDARY_COSTUME_IDS = ['legendary', 'legendary_red', 'legendary_green', 'legendary_purple'];
+const LEGENDARY_COSTUME_NAMES = {
+  legendary: 'Astral Sovereign',
+  legendary_red: 'Crimson Sovereign',
+  legendary_green: 'Verdant Sovereign',
+  legendary_purple: 'Violet Sovereign',
+};
+
 export class ProfileModal {
   constructor() {
     this.element = null;
@@ -29,7 +37,9 @@ export class ProfileModal {
     this.selectedColor = null; // Selected color (cyan, orange, red, legendary)
     this.legendaryCrown = null; // Crown for legendary skin
     this.legendaryAnimationTime = 0; // Animation time for legendary effects
-    this.ownsLegendary = false; // Whether user has purchased the legendary costume
+    this.currentLegendaryAccentHex = null; // Stored accent for animate (avoids reading black from material)
+    this.ownsLegendary = false; // Kept for backward compatibility
+    this.ownedCostumes = {}; // { legendary: true, legendary_red: true, ... }
     this.legendaryPurchasing = false; // Purchase in progress flag
     this.create();
   }
@@ -113,6 +123,11 @@ export class ProfileModal {
               </div>
             </div>
             
+            <div class="profile-section owned-costumes-section">
+              <div class="section-title">OWNED COSTUMES</div>
+              <div class="owned-costumes-list"></div>
+            </div>
+            
             <div class="profile-section nft-section">
               <div class="section-title">MY NFTs <span class="nft-count">(0)</span></div>
               <div class="nft-grid"></div>
@@ -168,32 +183,67 @@ export class ProfileModal {
         }
       }
     });
+
+    // When a costume is purchased (from profile or market), refresh ownership so it appears in profile
+    window.addEventListener('legendaryPurchased', async (e) => {
+      const walletAddress = e?.detail?.walletAddress;
+      if (!this.currentAddress || !walletAddress || walletAddress.toLowerCase() !== this.currentAddress.toLowerCase()) return;
+      await this.refreshOwnedCostumes();
+    });
   }
 
-  async open(walletAddress) {
+  async refreshOwnedCostumes() {
+    if (!this.currentAddress) return;
+    const results = await Promise.all(
+      LEGENDARY_COSTUME_IDS.map(id =>
+        CostumeService.checkOwnership(this.currentAddress, id).then(r => ({ id, owned: r.owned })).catch(() => ({ id, owned: false }))
+      )
+    );
+    results.forEach(({ id, owned }) => {
+      this.ownedCostumes[id] = owned;
+      if (id === 'legendary') this.ownsLegendary = owned;
+    });
+    this.updateOwnedCostumes();
+    this.updateColorSelector(this.currentLevel);
+  }
+
+  async open(walletAddress, options = {}) {
     this.currentAddress = walletAddress;
     this.currentSomName = null;
     this.ownsLegendary = false;
+    this.ownedCostumes = {};
     this.element.classList.add('active');
     this.isOpen = true;
     document.body.classList.add('profile-open');
 
     setTimeout(() => this.init3DViewer(), 100);
 
-    // Check legendary ownership + resolve domain in parallel
-    const [, ownershipResult] = await Promise.allSettled([
+    // Resolve domain + check ownership for all legendary costumes in parallel
+    const ownershipPromises = LEGENDARY_COSTUME_IDS.map(id =>
+      CostumeService.checkOwnership(walletAddress, id).then(r => ({ id, owned: r.owned })).catch(() => ({ id, owned: false }))
+    );
+    const [domainResult, ...ownershipResults] = await Promise.allSettled([
       SomniaNameService.getPrimarySomName(walletAddress).then(somName => {
         if (somName) { this.currentSomName = somName; this.updateSomniaDisplay(somName); }
         else { this.hideSomniaDisplay(); }
       }),
-      CostumeService.checkOwnership(walletAddress, 'legendary').catch(() => ({ owned: false })),
+      ...ownershipPromises,
     ]);
 
-    if (ownershipResult.status === 'fulfilled') {
-      this.ownsLegendary = ownershipResult.value.owned;
-    }
+    ownershipResults.forEach((result, i) => {
+      if (result.status === 'fulfilled' && result.value) {
+        const { id, owned } = result.value;
+        this.ownedCostumes[id] = owned;
+        if (id === 'legendary') this.ownsLegendary = owned;
+      }
+    });
 
     await this.refreshProfile();
+
+    // If opened from header market icon, show Astral Sovereign purchase overlay
+    if (options.openToCostumeMarket) {
+      setTimeout(() => this.showLegendaryPurchase(), 400);
+    }
   }
 
   updateSomniaDisplay(somName) {
@@ -221,27 +271,23 @@ export class ProfileModal {
     if (profile) {
       this.updateUI(profile);
       
-      // Load and apply saved costume from database
+      // Load and apply saved costume from database (so "Selected" shows what character actually wears)
+      const newLevel = parseInt(profile.level || 1);
+      const previousLevel = this.currentLevel || 1;
+      this.currentLevel = newLevel;
+
       if (profile.visual_config && profile.visual_config.lightColor) {
-        const savedColor = this.getColorNameFromHex(profile.visual_config.lightColor);
-        if (savedColor) {
+        const savedColor = this.getColorNameFromHex(profile.visual_config.lightColor, profile);
+        if (savedColor && this.isColorAvailable(savedColor, newLevel)) {
           this.selectedColor = savedColor;
-          // Apply color will be called after 3D character is created
-          // If character already exists, apply now
-          if (this.character) {
+          if (this.character && this.characterNeonMat) {
             this.applyColor(savedColor);
           }
         }
       }
-      
-      const previousLevel = this.currentLevel || 1;
-      const newLevel = parseInt(profile.level || 1);
-      
-      // Always update level and color selector
-      this.currentLevel = newLevel;
+
+      // UI and character must reflect selectedColor (from API above, or from getSelectedColor in updateCharacterVisuals)
       this.updateColorSelector(newLevel);
-      
-      // Update character visuals if materials exist
       this.updateCharacterVisuals(newLevel);
       
       // Auto-select new color if level increased
@@ -253,6 +299,29 @@ export class ProfileModal {
         }
       }
     }
+    this.updateOwnedCostumes();
+  }
+
+  /**
+   * Updates the OWNED COSTUMES section with costumes the user owns (e.g. Astral Sovereign).
+   */
+  updateOwnedCostumes() {
+    const listEl = this.element.querySelector('.owned-costumes-list');
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+    const owned = LEGENDARY_COSTUME_IDS
+      .filter(id => this.ownedCostumes[id])
+      .map(id => ({ id, name: LEGENDARY_COSTUME_NAMES[id] || id }));
+
+    owned.forEach(c => {
+      const card = document.createElement('div');
+      card.className = 'owned-costume-card';
+      card.dataset.costumeId = c.id;
+      card.innerHTML = `<span class="owned-costume-name">${c.name}</span>`;
+      card.addEventListener('click', () => this.selectColor(c.id));
+      listEl.appendChild(card);
+    });
   }
 
   updateCharacterVisuals(level) {
@@ -270,28 +339,33 @@ export class ProfileModal {
   }
 
   getSelectedColor(level) {
-    // Check localStorage for saved color preference
+    const lvl = parseInt(level || 1);
+    // Prefer already-set selection (e.g. from profile.visual_config when modal opened) so "Selected" matches what character actually wears
+    if (this.selectedColor && this.isColorAvailable(this.selectedColor, lvl)) {
+      return this.selectedColor;
+    }
+    // Then localStorage
     const savedColor = localStorage.getItem(`characterColor_${this.currentAddress}`);
-    if (savedColor && this.isColorAvailable(savedColor, level)) {
+    if (savedColor && this.isColorAvailable(savedColor, lvl)) {
       return savedColor;
     }
-    
-    // Auto-select based on level
-    if (level >= 7) return 'red';
-    if (level >= 3) return 'orange';
+    // Fallback by level
+    if (lvl >= 7) return 'red';
+    if (lvl >= 3) return 'orange';
     return 'cyan';
   }
 
-  getColorNameFromHex(hexColor) {
-    // Convert hex string to color name
-    const hex = hexColor.toLowerCase().replace('#', '');
+  getColorNameFromHex(hexColor, profile = null) {
+    const hex = (hexColor || '').toString().toLowerCase().replace('#', '');
+    // 0xff0022 = level 7 red and Crimson Sovereign; use modelType to distinguish
+    if (hex === 'ff0022' && profile?.visual_config?.modelType === 'legendary') return 'legendary_red';
     const colorMap = {
-      '00ffff': 'cyan',
-      '00ffcc': 'cyan',
-      'ffaa00': 'orange',
-      'ff0022': 'red',
-      'e8f4ff': 'legendary',
-      'd0e8ff': 'legendary'
+      '00ffff': 'cyan', '00ffcc': 'cyan',
+      'ffaa00': 'orange', 'ff0022': 'red',
+      'e8f4ff': 'legendary', 'd0e8ff': 'legendary',
+      'ff2244': 'legendary_red', 'dd1144': 'legendary_red',
+      '22ff88': 'legendary_green', '11dd66': 'legendary_green',
+      'aa66ff': 'legendary_purple', '8844dd': 'legendary_purple',
     };
     return colorMap[hex] || 'cyan';
   }
@@ -300,7 +374,7 @@ export class ProfileModal {
     if (color === 'cyan') return true;
     if (color === 'orange') return level >= 3;
     if (color === 'red') return level >= 7;
-    if (color === 'legendary') return this.ownsLegendary;
+    if (LEGENDARY_COSTUME_IDS.includes(color)) return !!this.ownedCostumes[color];
     return false;
   }
 
@@ -313,22 +387,28 @@ export class ProfileModal {
     
     switch (colorName) {
       case 'legendary':
-        // Legendary white-blue crystal color
         neonColor = 0xe8f4ff;
         visorColor = 0xd0e8ff;
         thrusterColor = 0xe8f4ff;
-        // Show crown
-        if (this.legendaryCrown) {
-          this.legendaryCrown.visible = true;
-        }
-        // Apply legendary effects
-        // Note: MeshBasicMaterial doesn't support emissive, so we use bright colors instead
-        if (this.characterNeonMat) {
-          // Use bright color for elite look (emissive not supported)
-        }
-        if (this.characterVisorMat) {
-          // Use bright color for elite look (emissive not supported)
-        }
+        if (this.legendaryCrown) this.legendaryCrown.visible = true;
+        break;
+      case 'legendary_red':
+        neonColor = 0xff0022; // Same neon dark red as level 7 (Crimson Sovereign)
+        visorColor = 0xff0022;
+        thrusterColor = 0xff0022;
+        if (this.legendaryCrown) this.legendaryCrown.visible = true;
+        break;
+      case 'legendary_green':
+        neonColor = 0x22ff88;
+        visorColor = 0x11dd66;
+        thrusterColor = 0x22ff88;
+        if (this.legendaryCrown) this.legendaryCrown.visible = true;
+        break;
+      case 'legendary_purple':
+        neonColor = 0xaa66ff;
+        visorColor = 0x8844dd;
+        thrusterColor = 0xaa66ff;
+        if (this.legendaryCrown) this.legendaryCrown.visible = true;
         break;
       case 'orange':
         neonColor = 0xffaa00;
@@ -369,14 +449,31 @@ export class ProfileModal {
     this.characterNeonMat.color.setHex(neonColor);
     if (this.characterVisorMat) this.characterVisorMat.color.setHex(visorColor);
     if (this.characterThrusterMat) this.characterThrusterMat.color.setHex(thrusterColor);
+
+    // Store accent for animate() so shimmer never reads stale/black from material
+    if (LEGENDARY_COSTUME_IDS.includes(colorName)) {
+      this.currentLegendaryAccentHex = neonColor;
+    } else {
+      this.currentLegendaryAccentHex = null;
+    }
+
+    // Update crown materials to match legendary variant (so crown is red/green/purple when applicable)
+    if (this.legendaryCrown && LEGENDARY_COSTUME_IDS.includes(colorName)) {
+      this.legendaryCrown.traverse((child) => {
+        if (child.isMesh && child.material) {
+          child.material.color.setHex(neonColor);
+          if (child.material.opacity !== undefined) child.material.opacity = 1.0;
+        }
+      });
+    }
     
     // Save to database (visual_config)
     if (this.currentAddress) {
-      // Build visual_config object
+      const isLegendaryVariant = LEGENDARY_COSTUME_IDS.includes(colorName);
       const visualConfig = {
         lightColor: '#' + neonColor.toString(16).padStart(6, '0'),
-        modelType: colorName === 'legendary' ? 'legendary' : 'standard',
-        aura: colorName === 'legendary' ? 'rainbow' : 'none'
+        modelType: isLegendaryVariant ? 'legendary' : 'standard',
+        aura: isLegendaryVariant ? 'rainbow' : 'none'
       };
       
       // Save to localStorage (fallback/cache)
@@ -443,67 +540,77 @@ export class ProfileModal {
       }
       
       const lockIcon = !isAvailable ? '<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>' : '';
-      
       colorBtn.innerHTML = `
         ${lockIcon}
         <div class="color-preview" style="background-color: #${color.hex.toString(16).padStart(6, '0')}"></div>
         <span class="color-label">${color.label}</span>
+        <span class="color-option-selected">Selected</span>
+        ${isAvailable ? '<button type="button" class="color-option-select-btn">Select</button>' : ''}
       `;
-      
       if (isAvailable) {
-        colorBtn.addEventListener('click', () => {
+        colorBtn.addEventListener('click', (e) => {
+          if (e.target.closest('.color-option-select-btn')) e.preventDefault();
           this.selectColor(color.name);
         });
+        const selectBtn = colorBtn.querySelector('.color-option-select-btn');
+        if (selectBtn) {
+          selectBtn.addEventListener('click', (e) => { e.stopPropagation(); this.selectColor(color.name); });
+        }
       }
       
       topRow.appendChild(colorBtn);
     });
     
     colorOptions.appendChild(topRow);
-    
-    // Legendary color (bottom row, centered)
-    const legendaryColor = { name: 'legendary', label: 'Astral Sovereign', hex: 0xe8f4ff };
-    const bottomRow = document.createElement('div');
-    bottomRow.className = 'color-row color-row-legendary';
-    
-    const legendaryBtn = document.createElement('button');
-    legendaryBtn.className = `color-option ${legendaryColor.name}`;
-    legendaryBtn.dataset.color = legendaryColor.name;
-    
-    const owned = this.ownsLegendary;
-    
-    if (!owned) {
-      legendaryBtn.classList.add('locked');
-    }
-    
-    if (this.selectedColor === legendaryColor.name && owned) {
-      legendaryBtn.classList.add('selected');
-    }
-    
-    const lockIcon = !owned ? '<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>' : '';
-    
-    legendaryBtn.innerHTML = `
-      ${lockIcon}
-      <div class="color-preview" style="background-color: #${legendaryColor.hex.toString(16).padStart(6, '0')}"></div>
-      <span class="color-label">${legendaryColor.label}</span>
-    `;
-    
-    legendaryBtn.addEventListener('click', () => {
-      if (this.ownsLegendary) {
-        this.selectColor(legendaryColor.name);
-      } else {
-        this.showLegendaryPurchase();
-      }
-    });
-    
-    bottomRow.appendChild(legendaryBtn);
-    colorOptions.appendChild(bottomRow);
 
-    // Separate BUY button below the legendary row
-    if (!owned) {
+    // Legendary variants (one row per variant or wrapped row)
+    const legendaryVariants = [
+      { name: 'legendary', label: 'Astral Sovereign', hex: 0xe8f4ff },
+      { name: 'legendary_red', label: 'Crimson Sovereign', hex: 0xff0022 },
+      { name: 'legendary_green', label: 'Verdant Sovereign', hex: 0x22ff88 },
+      { name: 'legendary_purple', label: 'Violet Sovereign', hex: 0xaa66ff },
+    ];
+
+    const legendaryRow = document.createElement('div');
+    legendaryRow.className = 'color-row color-row-legendary';
+
+    legendaryVariants.forEach(variant => {
+      const owned = !!this.ownedCostumes[variant.name];
+      const btn = document.createElement('button');
+      btn.className = `color-option ${variant.name}`;
+      btn.dataset.color = variant.name;
+      if (!owned) btn.classList.add('locked');
+      if (this.selectedColor === variant.name && owned) btn.classList.add('selected');
+
+      const lockIcon = !owned ? '<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>' : '';
+      btn.innerHTML = `
+        ${lockIcon}
+        <div class="color-preview" style="background-color: #${variant.hex.toString(16).padStart(6, '0')}"></div>
+        <span class="color-label">${variant.label}</span>
+        <span class="color-option-selected">Selected</span>
+        ${owned ? '<button type="button" class="color-option-select-btn">Select</button>' : ''}
+      `;
+      btn.addEventListener('click', (e) => {
+        if (e.target.closest('.color-option-select-btn')) e.preventDefault();
+        if (owned) {
+          this.selectColor(variant.name);
+        } else if (variant.name === 'legendary') {
+          this.showLegendaryPurchase();
+        }
+      });
+      const selectBtn = btn.querySelector('.color-option-select-btn');
+      if (selectBtn) {
+        selectBtn.addEventListener('click', (e) => { e.stopPropagation(); this.selectColor(variant.name); });
+      }
+      legendaryRow.appendChild(btn);
+    });
+
+    colorOptions.appendChild(legendaryRow);
+
+    // Single BUY button for Astral Sovereign when not owned (other variants bought from market)
+    if (!this.ownedCostumes.legendary) {
       const buyRow = document.createElement('div');
       buyRow.className = 'color-row color-row-buy';
-      
       const buyBtn = document.createElement('button');
       buyBtn.className = 'costume-buy-btn';
       buyBtn.innerHTML = `
@@ -511,7 +618,6 @@ export class ProfileModal {
         <img src="/SomniaNoBackGround.png" class="costume-buy-logo" alt="SOMI" onerror="this.style.display='none'" />
       `;
       buyBtn.addEventListener('click', () => this.showLegendaryPurchase());
-      
       buyRow.appendChild(buyBtn);
       colorOptions.appendChild(buyRow);
     }
@@ -820,11 +926,15 @@ export class ProfileModal {
       await CostumeService.verifyPurchase(this.currentAddress, tx.hash, 'legendary');
 
       this.ownsLegendary = true;
+      this.ownedCostumes.legendary = true;
       this.legendaryPurchasing = false;
 
       statusEl.textContent = 'Purchase successful!';
       statusEl.classList.add('success');
       buyBtn.textContent = 'Purchased ✓';
+
+      this.updateColorSelector(this.currentLevel);
+      this.updateOwnedCostumes();
 
       // Auto-apply legendary
       this.applyColor('legendary');
@@ -1211,40 +1321,34 @@ export class ProfileModal {
 
     this.animationId = requestAnimationFrame(() => this.animate());
     
-    // Update legendary animation
-    if (this.selectedColor === 'legendary' && this.legendaryCrown) {
+    // Legendary variant animation (crown rotation, pulse, shimmer) for all legendary costumes
+    if (this.legendaryCrown && LEGENDARY_COSTUME_IDS.includes(this.selectedColor)) {
       this.legendaryAnimationTime += 0.016; // ~60fps
       this.legendaryCrown.rotation.y = this.legendaryAnimationTime * 0.3; // Slow rotation
       const pulse = Math.sin(this.legendaryAnimationTime * 1.5) * 0.03 + 1;
       this.legendaryCrown.scale.set(pulse, pulse, pulse);
-      
-      // Make crown materials shimmer with brightness variation
+      // Use stored accent so we never overwrite with black (getHex() can be 0 in some frames)
+      const accentHex = this.currentLegendaryAccentHex ?? 0xe8f4ff;
+      const baseColor = new THREE.Color(accentHex);
+      const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.5) * 0.15;
+      baseColor.multiplyScalar(brightness);
       this.legendaryCrown.traverse((child) => {
         if (child.isMesh && child.material) {
-          const baseColor = new THREE.Color(0xe8f4ff);
-          // Brightness variation for diamond-like shimmer (more pronounced)
-          const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.5) * 0.15;
-          baseColor.multiplyScalar(brightness);
           child.material.color.copy(baseColor);
-          // Keep opacity at 1.0 for maximum brightness
           child.material.opacity = 1.0;
         }
       });
-      
-      // Animate materials for shimmer effect
       if (this.characterNeonMat) {
-        const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2) * 0.05;
-        const baseColor = new THREE.Color(0xe8f4ff);
-        baseColor.multiplyScalar(brightness);
-        this.characterNeonMat.color.copy(baseColor);
-        // Note: MeshBasicMaterial doesn't support emissiveIntensity
+        const neonBright = 0.95 + Math.sin(this.legendaryAnimationTime * 2) * 0.05;
+        const neonColor = new THREE.Color(accentHex);
+        neonColor.multiplyScalar(neonBright);
+        this.characterNeonMat.color.copy(neonColor);
       }
       if (this.characterVisorMat) {
-        const brightness = 0.95 + Math.sin(this.legendaryAnimationTime * 2.2) * 0.05;
-        const baseColor = new THREE.Color(0xd0e8ff);
-        baseColor.multiplyScalar(brightness);
-        this.characterVisorMat.color.copy(baseColor);
-        // Note: MeshBasicMaterial doesn't support emissiveIntensity
+        const visorBright = 0.95 + Math.sin(this.legendaryAnimationTime * 2.2) * 0.05;
+        const visorColor = new THREE.Color(accentHex);
+        visorColor.multiplyScalar(visorBright);
+        this.characterVisorMat.color.copy(visorColor);
       }
     }
     

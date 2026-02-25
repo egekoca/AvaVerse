@@ -310,8 +310,8 @@ body {
 }
 
 .profile-modal {
-  width: 800px;
-  max-width: 100%;
+  width: 1000px;
+  max-width: 96vw;
   max-height: 90vh;
   background: linear-gradient(135deg, rgba(15, 5, 25, 0.98), rgba(5, 0, 15, 0.98));
   border: 1px solid #aa00ff;
@@ -325,6 +325,278 @@ body {
 #profile-modal-overlay.active .profile-modal {
   transform: scale(1);
   opacity: 1;
+}
+
+/* === COSTUME MARKET MODAL === */
+.market-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(12px);
+  z-index: 1000;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.market-modal-overlay.active {
+  display: flex;
+}
+
+.market-modal {
+  width: 960px;
+  max-width: 96vw;
+  max-height: 90vh;
+  background: linear-gradient(135deg, rgba(15, 5, 25, 0.98), rgba(5, 0, 15, 0.98));
+  border: 1px solid #ff0066;
+  box-shadow: 0 0 40px rgba(255, 0, 102, 0.25), inset 0 0 60px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  transform: scale(0.95);
+  opacity: 0;
+  transition: all 0.3s ease;
+}
+
+.market-modal-overlay.active .market-modal {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.market-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 24px;
+  background: linear-gradient(90deg, rgba(255, 0, 102, 0.15), transparent);
+  border-bottom: 1px solid rgba(255, 0, 102, 0.5);
+}
+
+.market-modal-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #ff0066;
+  margin: 0;
+  text-shadow: 0 0 10px rgba(255, 0, 102, 0.5);
+}
+
+.market-modal-close {
+  background: transparent;
+  border: 1px solid rgba(255, 0, 102, 0.6);
+  color: #ff0066;
+  width: 36px;
+  height: 36px;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.market-modal-close:hover {
+  background: rgba(255, 0, 102, 0.2);
+}
+
+.market-modal-body {
+  padding: 24px;
+  overflow-y: auto;
+  max-height: calc(90vh - 80px);
+}
+
+.market-costumes-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.market-loading {
+  color: #aaa;
+  font-family: 'Share Tech Mono', monospace;
+  text-align: center;
+  padding: 24px;
+}
+
+.market-connect-hint {
+  color: #888;
+  font-family: 'Share Tech Mono', monospace;
+  text-align: center;
+  padding: 24px;
+}
+
+.market-connect-hint.hidden {
+  display: none;
+}
+
+.market-costume-card {
+  background: rgba(255, 0, 102, 0.06);
+  border: 1px solid rgba(255, 0, 102, 0.4);
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto auto;
+  gap: 0;
+  padding: 0;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.market-costume-owned-badge {
+  grid-column: 1;
+  background: rgba(0, 255, 153, 0.2);
+  border-bottom: 1px solid rgba(0, 255, 153, 0.5);
+  color: #00ff99;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 6px 12px;
+  text-align: center;
+}
+
+.market-costume-card:hover {
+  border-color: rgba(255, 0, 102, 0.6);
+  box-shadow: 0 0 20px rgba(255, 0, 102, 0.15);
+}
+
+.market-costume-preview {
+  width: 100%;
+  min-width: 0;
+  height: 200px;
+  min-height: 180px;
+  background: linear-gradient(180deg, #0a0612 0%, #050310 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.market-costume-preview-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.market-costume-info {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  min-height: 0;
+}
+
+.market-costume-info .market-costume-action {
+  margin-top: 6px;
+}
+
+.market-costume-name {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.1rem;
+  color: #e8f4ff;
+  margin: 0 0 4px 0;
+}
+
+.market-costume-desc {
+  font-size: 0.85rem;
+  color: #999;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.market-costume-price {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.market-costume-price span {
+  font-family: 'Share Tech Mono', monospace;
+  color: #ff0066;
+  font-size: 1rem;
+}
+
+.market-costume-somi-logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.market-costume-action {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.market-costume-buy-btn {
+  background: rgba(26, 35, 126, 0.5);
+  border: 1px solid #3949ab;
+  color: #c5cae9;
+  padding: 10px 24px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.95rem;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.market-costume-buy-btn:hover:not(:disabled) {
+  background: rgba(48, 63, 159, 0.7);
+  border-color: #5c6bc0;
+  box-shadow: 0 0 12px rgba(57, 73, 171, 0.4);
+}
+
+.market-costume-buy-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.market-costume-purchased {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.95rem;
+  color: #00ff99;
+  font-weight: 600;
+}
+
+.market-costume-status {
+  font-size: 0.85rem;
+  color: #aaa;
+  width: 100%;
+}
+
+.market-costume-status.success {
+  color: #00ff99;
+}
+
+.market-costume-status.error {
+  color: #ff4444;
+}
+
+@media (max-width: 560px) {
+  .market-costumes-list {
+    grid-template-columns: 1fr;
+  }
+  .market-costume-card {
+    grid-template-columns: 1fr;
+  }
+  .market-costume-preview {
+    height: 200px;
+    min-height: 180px;
+  }
+  .market-costume-info {
+    padding: 12px 14px;
+  }
 }
 
 .profile-header {
@@ -458,8 +730,10 @@ body {
 }
 
 .color-row-legendary {
-  /* Bottom row for legendary color */
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
 }
 
 .color-option {
@@ -510,6 +784,69 @@ body {
 
 .color-option.locked::after {
   display: none; /* Use lock-icon instead */
+}
+
+/* "Selected" label on current costume (overlay on card, dark bg, small so it fits) */
+.color-option-selected {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.5rem;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  color: #00ffcc;
+  text-transform: uppercase;
+  background: rgba(0, 0, 0, 0.88);
+  padding: 3px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 255, 204, 0.5);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 255, 204, 0.3);
+  text-shadow: 0 0 8px rgba(0, 255, 204, 0.9), 0 1px 2px rgba(0, 0, 0, 1);
+  white-space: nowrap;
+  z-index: 2;
+  pointer-events: none;
+}
+.color-option.selected .color-option-selected {
+  display: block;
+}
+
+/* "Select" button on hover (clearly visible, not faint) */
+.color-option-select-btn {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.9);
+  color: #00ffcc;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.75rem;
+  font-weight: bold;
+  letter-spacing: 2px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease;
+  border: 1px solid rgba(0, 255, 204, 0.4);
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5), 0 0 12px rgba(0, 255, 204, 0.2);
+  text-shadow: 0 0 10px rgba(0, 255, 204, 0.8), 0 1px 3px rgba(0, 0, 0, 1);
+  z-index: 1;
+}
+.color-option:hover:not(.locked):not(.selected) .color-option-select-btn {
+  display: flex;
+}
+.color-option-select-btn:hover {
+  background: rgba(0, 255, 204, 0.2);
+  color: #fff;
+  border-color: rgba(0, 255, 204, 0.7);
+  text-shadow: 0 0 14px rgba(255, 255, 255, 0.9), 0 0 8px rgba(0, 255, 204, 0.6);
 }
 
 .color-preview {
@@ -946,6 +1283,34 @@ body {
   transform: translateY(-2px);
   border-color: #ffaa00;
   box-shadow: 0 0 15px rgba(255, 170, 0, 0.3);
+}
+
+.owned-costumes-section .section-title {
+  margin-bottom: 8px;
+}
+
+.owned-costumes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.owned-costume-card {
+  padding: 10px 14px;
+  background: rgba(255, 0, 102, 0.1);
+  border: 1px solid rgba(255, 0, 102, 0.5);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.owned-costume-card:hover {
+  background: rgba(255, 0, 102, 0.2);
+  box-shadow: 0 0 10px rgba(255, 0, 102, 0.3);
+}
+.owned-costume-name {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.9rem;
+  color: #e8f4ff;
 }
 
 .nft-section {
@@ -1745,6 +2110,35 @@ body {
 .header-right {
   display: flex;
   align-items: center;
+  gap: 12px;
+}
+
+/* Market icon (costume shop) - left of XP */
+.header-market-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: rgba(255, 0, 102, 0.1);
+  border: 1px solid #ff0066;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+.header-market-btn:hover {
+  background: rgba(255, 0, 102, 0.25);
+  box-shadow: 0 0 12px rgba(255, 0, 102, 0.4);
+}
+.header-market-btn.hidden {
+  display: none;
+}
+.header-market-icon {
+  width: 22px;
+  height: 22px;
+  color: #ff0066;
 }
 
 .wallet-section {

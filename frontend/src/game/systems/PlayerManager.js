@@ -13,11 +13,20 @@ export class PlayerManager {
     this.currentSomName = null;
     this.currentProfile = null;
     this.ownsLegendary = false;
-    
+    this.ownedCostumes = {};
+
     window.addEventListener('characterColorChanged', (e) => {
       if (this.player && this.currentProfile) {
-        const { colorHex } = e.detail;
+        const { color, colorHex } = e.detail;
+        const isLegendary = color === 'legendary' || color === 'legendary_red' || color === 'legendary_green' || color === 'legendary_purple';
+        // Update in-memory profile so updatePlayerLabel uses new color (no delay when closing modal)
+        this.currentProfile.visual_config = {
+          ...this.currentProfile.visual_config,
+          lightColor: '#' + (typeof colorHex === 'number' ? colorHex : parseInt(String(colorHex).replace('#', ''), 16)).toString(16).padStart(6, '0'),
+          modelType: isLegendary ? 'legendary' : 'standard'
+        };
         this.player.setNeonColor(colorHex);
+        this.player.setLegendaryMode(!!isLegendary);
         this.updatePlayerLabel(this.currentProfile, this.currentSomName);
       }
     });
@@ -84,16 +93,34 @@ export class PlayerManager {
       
       this.resetPlayerState(profile);
 
-      // Check legendary ownership
+      // Check ownership for all legendary variants (so we can show correct appearance)
       try {
-        const { owned } = await CostumeService.checkOwnership(profile.wallet_address, 'legendary');
-        this.ownsLegendary = owned;
-      } catch { this.ownsLegendary = false; }
+        const [r0, r1, r2, r3] = await Promise.all([
+          CostumeService.checkOwnership(profile.wallet_address, 'legendary'),
+          CostumeService.checkOwnership(profile.wallet_address, 'legendary_red'),
+          CostumeService.checkOwnership(profile.wallet_address, 'legendary_green'),
+          CostumeService.checkOwnership(profile.wallet_address, 'legendary_purple'),
+        ]);
+        this.ownsLegendary = r0.owned;
+        this.ownedCostumes = {
+          legendary: r0.owned,
+          legendary_red: r1.owned,
+          legendary_green: r2.owned,
+          legendary_purple: r3.owned,
+        };
+      } catch {
+        this.ownsLegendary = false;
+        this.ownedCostumes = {};
+      }
 
       if (profile.visual_config && profile.visual_config.lightColor) {
-        const hexColor = profile.visual_config.lightColor.replace('#', '');
+        const hexColor = profile.visual_config.lightColor.replace('#', '').trim();
         const colorInt = parseInt(hexColor, 16);
-        this.player.setNeonColor(colorInt);
+        if (!isNaN(colorInt)) {
+          this.player.setNeonColor(colorInt);
+          const isLegendaryHex = [0xe8f4ff, 0xd0e8ff, 0xff0022, 0x22ff88, 0xaa66ff].some(h => (colorInt & 0xffffff) === (h & 0xffffff));
+          if (isLegendaryHex) this.player.setLegendaryMode(true);
+        }
       }
 
       // Only use somName if it's actually a primary domain (set primary)
@@ -123,6 +150,19 @@ export class PlayerManager {
     }
   }
 
+  getColorNameFromHex(hexColor, profile = null) {
+    const hex = (hexColor || '').toString().toLowerCase().replace('#', '');
+    if (hex === 'ff0022' && profile?.visual_config?.modelType === 'legendary') return 'legendary_red';
+    const colorMap = {
+      '00ffff': 'cyan', '00ffcc': 'cyan',
+      'ffaa00': 'orange', 'ff0022': 'red',
+      'e8f4ff': 'legendary', 'd0e8ff': 'legendary',
+      '22ff88': 'legendary_green', '11dd66': 'legendary_green',
+      'aa66ff': 'legendary_purple', '8844dd': 'legendary_purple',
+    };
+    return colorMap[hex] || null;
+  }
+
   updatePlayerLabel(profile, somName = null) {
     if (!this.player || !profile) return;
 
@@ -131,48 +171,67 @@ export class PlayerManager {
 
     const level = parseInt(profile.level || 1);
     const addr = profile.wallet_address;
-    
-    // Get selected color from localStorage or use level-based default
-    const savedColor = addr ? localStorage.getItem(`characterColor_${addr}`) : null;
+
+    // Prefer visual_config from profile (saved on server), then localStorage
+    let savedColor = (profile.visual_config && profile.visual_config.lightColor)
+      ? this.getColorNameFromHex(profile.visual_config.lightColor, profile)
+      : (addr ? localStorage.getItem(`characterColor_${addr}`) : null);
     let colorName = savedColor;
-    
+
+    const owned = (id) => this.ownedCostumes[id] || (id === 'legendary' && this.ownsLegendary);
+    const legendaryIds = ['legendary', 'legendary_red', 'legendary_green', 'legendary_purple'];
+    const hasOwnershipData = this.ownedCostumes && Object.keys(this.ownedCostumes).length > 0;
+
     // Validate saved color is available for current level + ownership
     if (!colorName ||
         (colorName === 'orange' && level < 3) ||
         (colorName === 'red' && level < 7) ||
-        (colorName === 'legendary' && !this.ownsLegendary)) {
+        (legendaryIds.includes(colorName) && hasOwnershipData && !owned(colorName))) {
       if (level >= 7) colorName = 'red';
       else if (level >= 3) colorName = 'orange';
       else colorName = 'cyan';
     }
-    
-    // Map color name to hex values
-    let labelColor, neonColor;
+
+    // Map color name to hex values and legendary mode
+    let labelColor, neonColor, isLegendary = false;
     switch (colorName) {
       case 'legendary':
-        labelColor = '#e8f4ff'; // Legendary white-blue crystal
+        labelColor = '#e8f4ff';
         neonColor = 0xe8f4ff;
-        this.player.setLegendaryMode(true);
+        isLegendary = true;
+        break;
+      case 'legendary_red':
+        labelColor = '#ff0022';
+        neonColor = 0xff0022;
+        isLegendary = true;
+        break;
+      case 'legendary_green':
+        labelColor = '#22ff88';
+        neonColor = 0x22ff88;
+        isLegendary = true;
+        break;
+      case 'legendary_purple':
+        labelColor = '#aa66ff';
+        neonColor = 0xaa66ff;
+        isLegendary = true;
         break;
       case 'orange':
         labelColor = '#ffaa00';
         neonColor = 0xffaa00;
-        this.player.setLegendaryMode(false);
         break;
       case 'red':
-        labelColor = '#ff0000'; // Pure red for text visibility
-        neonColor = 0xff0022; // Bridge red for character
-        this.player.setLegendaryMode(false);
+        labelColor = '#ff0000';
+        neonColor = 0xff0022;
         break;
       case 'cyan':
       default:
         labelColor = '#00ffff';
         neonColor = 0x00ffff;
-        this.player.setLegendaryMode(false);
         break;
     }
-    
-    this.player.setNeonColor(neonColor);
+
+    this.player.setNeonColor(neonColor); // Set color first so Crimson = full neon red on crown/orbs/aura
+    this.player.setLegendaryMode(isLegendary);
     
     // Show label for all levels
     if (addr) {

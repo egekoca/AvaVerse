@@ -18,9 +18,10 @@ import { SomniaNameService } from '../services/SomniaNameService.js';
 import { DomainService } from '../services/DomainService.js';
 
 export class Header {
-  constructor(profileModal = null) {
+  constructor(profileModal = null, marketModal = null) {
     this.element = null;
     this.profileModal = profileModal;
+    this.marketModal = marketModal;
     this.isConnected = false;
     this.account = null;
     this.somName = null; // Somnia domain name (.somi)
@@ -58,6 +59,13 @@ export class Header {
       </div>
       
       <div class="header-right">
+        <button type="button" class="header-market-btn hidden" id="header-market" title="Costume Market" aria-label="Costume Market">
+          <svg class="header-market-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="21" r="1"/>
+            <circle cx="20" cy="21" r="1"/>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+          </svg>
+        </button>
         <div class="xp-display hidden" id="header-xp">
           <div class="level-badge">
             <span class="level-num">LEVEL 1</span>
@@ -104,6 +112,9 @@ export class Header {
     
     // My Profile (in dropdown)
     this.element.querySelector('#header-profile-item').addEventListener('click', () => this.openProfile());
+
+    // Market icon: open profile with costume purchase (Astral Sovereign)
+    this.element.querySelector('#header-market').addEventListener('click', () => this.openCostumeMarket());
     
     // Close dropdown on outside click
     document.addEventListener('click', (e) => {
@@ -253,6 +264,8 @@ export class Header {
             this.element.querySelector('#header-connect').classList.add('hidden');
             const xpDisplay = this.element.querySelector('#header-xp');
             if (xpDisplay) xpDisplay.classList.remove('hidden');
+            const marketBtn = this.element.querySelector('#header-market');
+            if (marketBtn) marketBtn.classList.remove('hidden');
             this.element.querySelector('#header-wallet-info').classList.remove('hidden');
             
             const shortAddr = `${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`;
@@ -569,6 +582,8 @@ export class Header {
       this.element.querySelector('#header-connect').classList.add('hidden');
       const xpDisplay = this.element.querySelector('#header-xp');
       if (xpDisplay) xpDisplay.classList.remove('hidden');
+      const marketBtn = this.element.querySelector('#header-market');
+      if (marketBtn) marketBtn.classList.remove('hidden');
       this.element.querySelector('#header-wallet-info').classList.remove('hidden');
       
       const shortAddr = `${account.slice(0, 6)}...${account.slice(-4)}`;
@@ -627,6 +642,8 @@ export class Header {
       
       const xpDisplay = this.element.querySelector('#header-xp');
       if (xpDisplay) xpDisplay.classList.remove('hidden');
+      const marketBtn = this.element.querySelector('#header-market');
+      if (marketBtn) marketBtn.classList.remove('hidden');
 
       this.element.querySelector('#header-wallet-info').classList.remove('hidden');
       
@@ -705,7 +722,7 @@ export class Header {
     // Update UI
     this.element.querySelector('#header-connect').classList.remove('hidden');
     
-    // Ensure XP display is hidden and cleaned up
+    // Ensure XP display and market button are hidden and cleaned up
     const xpDisplay = this.element.querySelector('#header-xp');
     if (xpDisplay) {
       xpDisplay.classList.add('hidden');
@@ -717,6 +734,8 @@ export class Header {
       if (xpText) xpText.textContent = '0 / 100 XP';
       if (xpBar) xpBar.style.width = '0%';
     }
+    const marketBtn = this.element.querySelector('#header-market');
+    if (marketBtn) marketBtn.classList.add('hidden');
     
     this.element.querySelector('#header-wallet-info').classList.add('hidden');
 
@@ -757,6 +776,15 @@ export class Header {
     if (this.profileModal && this.account) {
       this.profileModal.open(this.account);
     }
+  }
+
+  /**
+   * Opens costume market modal (marketplace screen). No profile redirect.
+   * Only when wallet is connected.
+   */
+  openCostumeMarket() {
+    if (!this.marketModal || !this.account) return;
+    this.marketModal.open(this.account);
   }
 
   updateXP(xp, level) {

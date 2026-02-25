@@ -16,6 +16,9 @@ const COSTUME_PRICE = ethers.parseEther('0.1'); // 0.1 SOMI (native) — test pr
 
 const COSTUMES = {
   legendary: { id: 'legendary', name: 'Astral Sovereign', price: '0.1' },
+  legendary_red: { id: 'legendary_red', name: 'Crimson Sovereign', price: '0.1' },
+  legendary_green: { id: 'legendary_green', name: 'Verdant Sovereign', price: '0.1' },
+  legendary_purple: { id: 'legendary_purple', name: 'Violet Sovereign', price: '0.1' },
 };
 
 /**
@@ -113,10 +116,11 @@ export async function purchaseCostume(req, res) {
       return res.status(400).json({ error: 'Transaction recipient is not the treasury address' });
     }
 
-    // Verify amount (must be >= 5 SOMI)
-    if (tx.value < COSTUME_PRICE) {
+    // Verify amount (must be >= costume price, e.g. 0.1 SOMI)
+    const requiredAmount = ethers.parseEther(costume.price || '0.1');
+    if (tx.value < requiredAmount) {
       return res.status(400).json({
-        error: `Insufficient payment. Required: ${COSTUMES[costumeId].price} SOMI, sent: ${ethers.formatEther(tx.value)} SOMI`,
+        error: `Insufficient payment. Required: ${costume.price} SOMI, sent: ${ethers.formatEther(tx.value)} SOMI`,
       });
     }
 
