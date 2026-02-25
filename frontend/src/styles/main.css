@@ -369,9 +369,41 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   padding: 18px 24px;
   background: linear-gradient(90deg, rgba(255, 0, 102, 0.15), transparent);
   border-bottom: 1px solid rgba(255, 0, 102, 0.5);
+}
+
+.market-modal-balance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 0, 102, 0.4);
+  border-radius: 8px;
+}
+
+.market-modal-balance-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.market-modal-balance-label {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.market-modal-balance-value {
+  font-family: 'Share Tech Mono', 'Orbitron', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ff0066;
+  text-shadow: 0 0 8px rgba(255, 0, 102, 0.5);
 }
 
 .market-modal-title {
@@ -2860,6 +2892,13 @@ body.profile-open .daily-quest__button,
 body.profile-open .daily-quest__panel {
   pointer-events: none !important;
   opacity: 0.35;
+}
+
+/* When costume market modal is open, hide quests completely */
+body.market-modal-open .daily-quest {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
 }
 
 /* When panel is open, hide the parchment button (user request) */

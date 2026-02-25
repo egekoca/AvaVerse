@@ -280,16 +280,19 @@ export class ProfileModal {
         const savedColor = this.getColorNameFromHex(profile.visual_config.lightColor, profile);
         if (savedColor && this.isColorAvailable(savedColor, newLevel)) {
           this.selectedColor = savedColor;
-          if (this.character && this.characterNeonMat) {
-            this.applyColor(savedColor);
-          }
         }
       }
+      // If no saved costume from API (or not available), use localStorage / level so we never show wrong selection
+      if (!this.selectedColor) {
+        this.selectedColor = this.getSelectedColor(newLevel);
+      }
 
-      // UI and character must reflect selectedColor (from API above, or from getSelectedColor in updateCharacterVisuals)
+      if (this.character && this.characterNeonMat) {
+        this.applyColor(this.selectedColor);
+      }
       this.updateColorSelector(newLevel);
       this.updateCharacterVisuals(newLevel);
-      
+
       // Auto-select new color if level increased
       if (newLevel > previousLevel) {
         const newColor = this.getSelectedColor(newLevel);

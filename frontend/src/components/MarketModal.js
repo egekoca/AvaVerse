@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { ethers } from 'ethers';
 import CostumeService from '../services/CostumeService.js';
 import { ProfileService } from '../services/ProfileService.js';
+import SwapService from '../services/SwapService.js';
 
 const COSTUMES = [
   { id: 'legendary', name: 'Astral Sovereign', description: 'Legendary crystal costume with crown, aura and particle effects.' },
@@ -33,6 +34,11 @@ export class MarketModal {
       <div class="market-modal">
         <div class="market-modal-header">
           <h2 class="market-modal-title">COSTUME MARKET</h2>
+          <div class="market-modal-balance">
+            <img src="/SomniaNoBackGround.png" class="market-modal-balance-logo" alt="SOMI" onerror="this.style.display='none'" />
+            <span class="market-modal-balance-label">Balance</span>
+            <span class="market-modal-balance-value">— SOMI</span>
+          </div>
           <button type="button" class="market-modal-close" aria-label="Close">&times;</button>
         </div>
         <div class="market-modal-body">
@@ -57,6 +63,16 @@ export class MarketModal {
 
     const listEl = this.element.querySelector('.market-costumes-list');
     const hintEl = this.element.querySelector('.market-connect-hint');
+    const balanceEl = this.element.querySelector('.market-modal-balance-value');
+
+    if (balanceEl) {
+      if (!walletAddress) {
+        balanceEl.textContent = '— SOMI';
+      } else {
+        balanceEl.textContent = '… SOMI';
+        this.updateHeaderBalance(walletAddress, balanceEl);
+      }
+    }
 
     if (!walletAddress) {
       listEl.innerHTML = '';
@@ -69,6 +85,18 @@ export class MarketModal {
 
     const items = await this.loadCostumeItems(walletAddress);
     this.renderCostumeList(listEl, items);
+  }
+
+  async updateHeaderBalance(walletAddress, balanceEl) {
+    if (!balanceEl || !walletAddress) return;
+    try {
+      const balance = await SwapService.getTokenBalance('SOMI', walletAddress);
+      const num = parseFloat(balance || '0');
+      const text = num >= 1000 ? num.toFixed(0) : num >= 1 ? num.toFixed(2) : num >= 0.01 ? num.toFixed(4) : num.toFixed(6);
+      balanceEl.textContent = `${text} SOMI`;
+    } catch {
+      balanceEl.textContent = '— SOMI';
+    }
   }
 
   async loadCostumeItems(walletAddress) {
