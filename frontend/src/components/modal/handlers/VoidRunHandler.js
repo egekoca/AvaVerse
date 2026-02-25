@@ -286,13 +286,15 @@ export class VoidRunHandler {
           leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>';
           return;
         }
-        leaderboardListEl.innerHTML = entries.map((e) => `
+        leaderboardListEl.innerHTML = entries.map((e) => {
+          const displayName = e.domainName ? `${e.domainName}.somi` : formatAddr(e.playerAddress);
+          return `
           <div class="voidrun-lb-row">
             <span class="voidrun-lb-rank">${e.rank}</span>
-            <span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span>
+            <span class="voidrun-lb-addr" title="${e.playerAddress}">${displayName}</span>
             <span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span>
-          </div>
-        `).join('');
+          </div>`;
+        }).join('');
       } catch (e) {
         leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
       }
@@ -679,7 +681,7 @@ export class VoidRunHandler {
       try {
         const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
         if (!entries || entries.length === 0) { leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>'; return; }
-        leaderboardListEl.innerHTML = entries.map((e) => `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`).join('');
+        leaderboardListEl.innerHTML = entries.map((e) => { const dn = e.domainName ? `${e.domainName}.somi` : formatAddr(e.playerAddress); return `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${dn}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`; }).join('');
       } catch (e) {
         leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
       }
@@ -770,7 +772,7 @@ export class VoidRunHandler {
       try {
         const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
         if (!entries || entries.length === 0) { leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>'; return; }
-        leaderboardListEl.innerHTML = entries.map((e) => `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`).join('');
+        leaderboardListEl.innerHTML = entries.map((e) => { const dn = e.domainName ? `${e.domainName}.somi` : formatAddr(e.playerAddress); return `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${dn}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`; }).join('');
       } catch (e) {
         leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
       }

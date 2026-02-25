@@ -22,6 +22,7 @@ import {
 } from '../utils/voidrun/signature.js';
 import { supabase } from '../config/supabase.js';
 import { QuestActivity } from '../models/QuestActivity.js';
+import { User } from '../models/User.js';
 
 const VOIDRUN_TABLE = 'voidrun_games';
 const VOIDRUN_RESULTS_TABLE = 'voidrun_results';
@@ -1189,9 +1190,12 @@ export async function getLeaderboard(req, res) {
         .map((r) => ({ ...r, netWei: r.totalWon - r.totalLost }))
         .filter((r) => r.netWei > 0n);
       const sorted = withNet.sort((a, b) => (a.netWei > b.netWei ? -1 : a.netWei < b.netWei ? 1 : 0));
-      const entries = sorted.slice(0, limit).map((row, i) => ({
+      const topEntries = sorted.slice(0, limit);
+      const domainMap = await User.getDomainsByAddresses(topEntries.map(r => r.playerAddress));
+      const entries = topEntries.map((row, i) => ({
         rank: i + 1,
         playerAddress: row.playerAddress,
+        domainName: domainMap[row.playerAddress] || null,
         totalPayoutAmount: row.netWei.toString(),
         totalPayoutAmountEth: ethers.formatEther(row.netWei),
         gamesWon: row.gamesWon,
@@ -1217,9 +1221,12 @@ export async function getLeaderboard(req, res) {
       const pb = BigInt(b.payout_amount || '0');
       return pa > pb ? -1 : pa < pb ? 1 : 0;
     });
-    const entries = sorted.slice(0, limit).map((row, i) => ({
+    const topRows = sorted.slice(0, limit);
+    const domainMap2 = await User.getDomainsByAddresses(topRows.map(r => r.player_address));
+    const entries = topRows.map((row, i) => ({
       rank: i + 1,
       playerAddress: row.player_address,
+      domainName: domainMap2[(row.player_address || '').toLowerCase()] || null,
       payoutAmount: row.payout_amount,
       payoutAmountEth: ethers.formatEther(row.payout_amount || '0'),
       multiplier: Number(row.multiplier),

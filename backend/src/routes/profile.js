@@ -41,6 +41,14 @@ router.put(
   ProfileController.createOrUpdateProfile
 );
 
+// Re-resolve and persist the user's .somi domain from Somnia API
+router.post(
+  '/me/refresh-domain',
+  authenticateToken,
+  ProfileController.refreshDomain
+);
+
+
 // Add XP (with rate limiting and validation)
 router.post(
   '/:address/xp', 

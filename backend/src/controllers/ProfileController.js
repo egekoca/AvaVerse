@@ -14,6 +14,7 @@
  */
 import { User } from '../models/User.js';
 import { formatErrorResponse, logError } from '../utils/errorMessages.js';
+import { resolvePrimaryDomain } from '../utils/domainResolver.js';
 
 export class ProfileController {
   /**
@@ -370,6 +371,30 @@ export class ProfileController {
    * GET /api/profile/domain/0x1234...
    * Response: { wallet: '0x1234...', primaryDomain: 'mydomain.somi', hasPrimary: true }
    */
+  /**
+   * POST /api/profile/me/refresh-domain
+   * Re-resolve the authenticated user's .somi domain from Somnia API and persist it.
+   */
+  static async refreshDomain(req, res) {
+    try {
+      const walletAddress = req.user.walletAddress;
+      if (!walletAddress) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const domain = await resolvePrimaryDomain(walletAddress);
+      await User.updateDomainByAddress(walletAddress, domain);
+
+      return res.json({
+        domainName: domain || null,
+        updated: true,
+      });
+    } catch (error) {
+      logError(error, 'ProfileController.refreshDomain');
+      res.status(500).json(formatErrorResponse('Failed to refresh domain', error.message));
+    }
+  }
+
   static async getSomniaDomain(req, res) {
     // SECURITY: Get address from POST body, not URL params
     // This prevents wallet addresses from appearing in server logs, browser history, and referrer headers

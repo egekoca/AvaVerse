@@ -258,12 +258,14 @@ export class Header {
             const shortAddr = `${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`;
             this.setWalletLabel(shortAddr);
             
-            // Try to resolve domain
+            // Try to resolve domain and sync to backend
             try {
               const primaryDomain = await this.domainService.getPrimaryDomain(accounts[0]);
               if (primaryDomain) {
                 this.somName = `${primaryDomain}.somi`;
                 this.setWalletLabel(this.somName);
+                // Sync discovered domain to backend (non-blocking)
+                this.domainService.syncDomainToBackend().catch((e) => console.warn('Failed to sync domain on checkConnection:', e?.message || e));
               }
             } catch (err) {
               console.warn('Failed to resolve domain name:', err);
@@ -572,12 +574,14 @@ export class Header {
       const shortAddr = `${account.slice(0, 6)}...${account.slice(-4)}`;
       this.setWalletLabel(shortAddr);
       
-      // Try to resolve domain
+      // Try to resolve domain and sync to backend
       try {
         const primaryDomain = await this.domainService.getPrimaryDomain(account);
         if (primaryDomain) {
           this.somName = `${primaryDomain}.somi`;
           this.setWalletLabel(this.somName);
+          // Sync discovered domain to backend (non-blocking)
+          this.domainService.syncDomainToBackend().catch((e) => console.warn('Failed to sync domain on setConnected (no-auth):', e?.message || e));
         }
       } catch (err) {
         console.warn('Failed to resolve domain name:', err);
@@ -630,19 +634,23 @@ export class Header {
       const shortAddr = `${account.slice(0, 6)}...${account.slice(-4)}`;
       this.setWalletLabel(shortAddr);
 
-      // Resolve Somnia domain name (.somi)
+      // Resolve Somnia domain name (.somi) and sync to backend
       try {
         // Try DomainService first (new service)
         const primaryDomain = await this.domainService.getPrimaryDomain(account);
         if (primaryDomain) {
           this.somName = `${primaryDomain}.somi`;
           this.setWalletLabel(this.somName);
+          // Sync discovered domain to backend (non-blocking)
+          this.domainService.syncDomainToBackend().catch((e) => console.warn('Failed to sync domain on setConnected:', e?.message || e));
         } else {
           // Fallback to SomniaNameService
           const somName = await SomniaNameService.getPrimarySomName(account);
           if (somName) {
             this.somName = somName;
             this.setWalletLabel(somName);
+            // Sync fallback primary name as well
+            this.domainService.syncDomainToBackend().catch(() => {});
           }
         }
       } catch (err) {

@@ -8,6 +8,7 @@ export class User {
   constructor(data) {
     this.id = data.id;
     this.wallet_address = data.wallet_address;
+    this.domain_name = data.domain_name || null;
     this.xp = data.xp || 0;
     this.level = data.level || 1;
     this.avatar = data.avatar || 'titan-mech';
@@ -175,12 +176,69 @@ export class User {
   }
 
   /**
+   * Update the user's .somi domain name
+   */
+  async updateDomainName(domainName) {
+    const cleanDomain = domainName ? domainName.replace(/\.somi$/i, '').toLowerCase() : null;
+    this.domain_name = cleanDomain;
+
+    const { error } = await supabase
+      .from('users')
+      .update({ domain_name: cleanDomain })
+      .eq('id', this.id);
+
+    if (error) {
+      console.warn('Failed to update domain_name:', error.message);
+    }
+    return this;
+  }
+
+  /**
+   * Static: update domain by wallet address (used in auth flow)
+   */
+  static async updateDomainByAddress(walletAddress, domainName) {
+    const cleanDomain = domainName ? domainName.replace(/\.somi$/i, '').toLowerCase() : null;
+    const { error } = await supabase
+      .from('users')
+      .update({ domain_name: cleanDomain })
+      .eq('wallet_address', walletAddress.toLowerCase());
+    if (error) {
+      console.warn('Failed to update domain by address:', error.message);
+    }
+  }
+
+  /**
+   * Get domain names for a batch of wallet addresses (for leaderboard enrichment)
+   */
+  static async getDomainsByAddresses(addresses) {
+    if (!addresses || addresses.length === 0) return {};
+    const normalized = addresses.map(a => a.toLowerCase());
+    const { data, error } = await supabase
+      .from('users')
+      .select('wallet_address, domain_name')
+      .in('wallet_address', normalized)
+      .not('domain_name', 'is', null);
+
+    if (error) {
+      console.warn('getDomainsByAddresses error:', error.message);
+      return {};
+    }
+    const map = {};
+    (data || []).forEach(u => {
+      if (u.domain_name) {
+        map[u.wallet_address.toLowerCase()] = u.domain_name;
+      }
+    });
+    return map;
+  }
+
+  /**
    * Get Leaderboard
    */
   static async getLeaderboard(limit = 10) {
     const { data, error } = await supabase
       .from('users')
-      .select('wallet_address, xp, level')
+      .select('wallet_address, domain_name, xp, level')
       .order('xp', { ascending: false })
       .limit(limit);
 
@@ -192,6 +250,8 @@ export class User {
     return data.map((u, i) => ({
       rank: i + 1,
       address: `${u.wallet_address.slice(0, 6)}...${u.wallet_address.slice(-4)}`,
+      fullAddress: u.wallet_address,
+      domainName: u.domain_name || null,
       level: u.level,
       xp: u.xp
     }));

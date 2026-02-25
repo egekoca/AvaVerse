@@ -17,6 +17,7 @@ import { ethers } from 'ethers';
 import { DOMAIN_CONFIG, DOMAIN_REGISTRY_ABI } from '../config/domain.config.js';
 import { SwapService } from './SwapService.js';
 import { QuestService } from './QuestService.js';
+import { AuthService } from './AuthService.js';
 
 export class DomainService {
   /**
@@ -454,6 +455,11 @@ export class DomainService {
         txHash: tx.hash
       });
 
+      // Sync domain to backend user table (non-blocking)
+      this.syncDomainToBackend().catch((e) =>
+        console.warn('[DomainService] Failed to sync domain to backend:', e.message)
+      );
+
       return {
         success: true,
         txHash: tx.hash,
@@ -538,6 +544,11 @@ export class DomainService {
       const key = `primary_${signerAddress.toLowerCase()}`;
       localStorage.setItem(key, cleanName);
 
+      // Sync to backend (non-blocking)
+      this.syncDomainToBackend().catch((e) =>
+        console.warn('[DomainService] Failed to sync primary domain to backend:', e.message)
+      );
+
       return {
         success: true,
         txHash: tx.hash,
@@ -609,6 +620,11 @@ export class DomainService {
       const key = `primary_${signerAddress}`;
       localStorage.removeItem(key);
 
+      // Sync to backend (domain will be resolved as null)
+      this.syncDomainToBackend().catch((e) =>
+        console.warn('[DomainService] Failed to sync cleared domain to backend:', e.message)
+      );
+
       return {
         success: true,
         txHash: tx.hash,
@@ -618,6 +634,28 @@ export class DomainService {
       console.error('DomainService clearPrimary error:', error);
       throw error;
     }
+  }
+
+  /**
+   * Tell the backend to re-resolve and persist the user's .somi domain.
+   * Called after registration or setPrimary so the DB stays in sync.
+   */
+  async syncDomainToBackend() {
+    const token = AuthService.getToken();
+    if (!token) return;
+    const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+    const res = await fetch(`${apiBase}/profile/me/refresh-domain`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || res.statusText);
+    }
+    return res.json();
   }
 
   /**

@@ -11,6 +11,7 @@ import { ethers } from 'ethers';
 import { AuthNonce } from '../models/AuthNonce.js';
 import { User } from '../models/User.js';
 import { formatErrorResponse, logError } from '../utils/errorMessages.js';
+import { resolvePrimaryDomain } from '../utils/domainResolver.js';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
@@ -142,6 +143,17 @@ Timestamp: ${timestamp}`;
       // Find or create user using RECOVERED address (not body address)
       const user = await User.findOrCreate(verifiedAddress);
 
+      // Resolve .somi domain in background (non-blocking so login stays fast)
+      resolvePrimaryDomain(verifiedAddress).then(async (domain) => {
+        if (domain && domain !== user.domain_name) {
+          try {
+            await User.updateDomainByAddress(verifiedAddress, domain);
+          } catch (e) {
+            console.warn('[Auth] Failed to save domain:', e.message);
+          }
+        }
+      }).catch(() => {});
+
       // Generate JWT access token
       const accessToken = jwt.sign(
         {
@@ -178,6 +190,7 @@ Timestamp: ${timestamp}`;
         user: {
           id: user.id,
           wallet_address: user.wallet_address,
+          domain_name: user.domain_name || null,
           xp: user.xp,
           level: user.level,
           avatar: user.avatar,
