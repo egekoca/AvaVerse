@@ -1032,22 +1032,42 @@ export function generateGameHouseContent(walletAddress = null) {
       <div class="casino-welcome">
         ⚡ WELCOME TO THE GAME HOUSE ⚡
       </div>
-      <div class="game-selection">
-        <div class="game-card" data-game="dice">
-          <div class="game-icon">🎲</div>
-          <div class="game-title">DICE ROLL</div>
-          <div class="game-description">Roll the dice!<br/>Predict the number</div>
-          <button class="game-play-btn" data-action="play-dice" ${!isConnected ? 'disabled class="disabled"' : ''}>
-            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
-          </button>
+      <div class="game-house-wrapper" style="display:grid;grid-template-columns: 1fr 320px; gap:20px; align-items:start;">
+        <div class="game-selection" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="game-card" data-game="voidrun" style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px;">
+            <div style="font-size:40px;">⚡</div>
+            <div style="flex:1;">
+              <div class="game-title">VOID RUN</div>
+              <div class="game-description" style="text-align:left;margin-top:6px;">Step through tiles. Multiplier grows — cash out or hit the void.</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="game-play-btn" data-action="play-voidrun" ${!isConnected ? 'disabled class="disabled"' : ''}>
+                ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+              </button>
+            </div>
+          </div>
+          <div class="game-card" data-game="coinflip" style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px;">
+            <div style="font-size:40px;">🪙</div>
+            <div style="flex:1;">
+              <div class="game-title">HEADS OR TAILS</div>
+              <div class="game-description" style="text-align:left;margin-top:6px;">Pick heads or tails! Flip the coin and win SOMI.</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="game-play-btn" data-action="play-coinflip" ${!isConnected ? 'disabled class="disabled"' : ''}>
+                ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="game-card" data-game="voidrun">
-          <div class="game-icon">⚡</div>
-          <div class="game-title">VOID RUN</div>
-          <div class="game-description">Step through tiles. Multiplier grows — cash out or hit the void.</div>
-          <button class="game-play-btn" data-action="play-voidrun" ${!isConnected ? 'disabled class="disabled"' : ''}>
-            ${isConnected ? 'PLAY NOW' : 'CONNECT WALLET'}
-          </button>
+
+        <div class="previous-games-panel" style="background: rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <div style="font-weight:700;color:#ffaa00;font-family:'Courier New',monospace;">PREVIOUS GAMES</div>
+            <button id="prev-games-refresh" style="background:transparent;border:1px solid rgba(255,255,255,0.08);padding:6px 8px;border-radius:8px;color:rgba(255,255,255,0.8);cursor:pointer;">↻</button>
+          </div>
+          <div id="previous-games-list" style="display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;padding-right:6px;">
+            <div style="color:rgba(255,255,255,0.6);font-size:13px;">No games yet. Play to see history.</div>
+          </div>
         </div>
       </div>
     </div>
@@ -1196,20 +1216,22 @@ export async function generateDomainContent(walletAddress = null) {
       .domain-list {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
       }
       .domain-item {
-        background: rgba(0, 0, 0, 0.3);
-        border: 1px solid rgba(var(--theme-rgb), 0.3);
-        padding: 20px;
-        border-radius: 8px;
-        margin-bottom: 15px;
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(var(--theme-rgb), 0.2);
+        border-radius: 10px;
+        padding: 16px 18px;
+        transition: border-color 0.2s;
+      }
+      .domain-item:hover {
+        border-color: rgba(var(--theme-rgb), 0.45);
       }
       .domain-item-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 12px;
       }
       .domain-name-wrapper {
         display: flex;
@@ -1217,96 +1239,63 @@ export async function generateDomainContent(walletAddress = null) {
         gap: 10px;
       }
       .domain-name {
-        font-size: 1.3em;
+        font-size: 1.15em;
         font-weight: bold;
-        color: var(--theme-color, #aa00ff);
+        color: #fff;
         font-family: 'Courier New', monospace;
       }
       .domain-name.primary {
         color: var(--theme-color, #aa00ff);
       }
       .domain-primary-badge {
-        background: transparent;
+        background: rgba(var(--theme-rgb, 170, 0, 255), 0.15);
         color: var(--theme-color, #aa00ff);
-        padding: 0;
-        font-size: 0.9em;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.75em;
         font-family: 'Courier New', monospace;
-        font-weight: normal;
-      }
-      .domain-expiry {
-        font-size: 0.9em;
-        color: rgba(255, 255, 255, 0.7);
-        margin-bottom: 15px;
-        font-family: 'Courier New', monospace;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .domain-expiry::before {
-        content: '📅';
-        font-size: 1em;
+        font-weight: 600;
+        border: 1px solid rgba(var(--theme-rgb, 170, 0, 255), 0.3);
       }
       .domain-actions-row {
-        display: flex;
-        gap: 12px;
+        margin-top: 12px;
       }
       .domain-action-btn {
-        flex: 1;
-        padding: 13px 20px;
-        font-size: 0.95em;
-        border-radius: 10px;
+        width: 100%;
+        padding: 10px 16px;
+        font-size: 0.85em;
+        border-radius: 8px;
         font-family: 'Courier New', monospace;
-        font-weight: 700;
-        letter-spacing: 0.6px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
         text-transform: uppercase;
         cursor: pointer;
-        transition: all 0.25s ease;
-        border: 1px solid rgba(var(--theme-rgb, 170, 0, 255), 0.5);
-        background: rgba(0,0,0,0.35);
-        box-shadow: 0 0 14px rgba(0,0,0,0.4), 0 0 12px rgba(var(--theme-rgb, 170, 0, 255), 0.25) inset;
-        color: #fff;
+        transition: all 0.2s ease;
+        border: 1px solid rgba(var(--theme-rgb, 170, 0, 255), 0.35);
+        background: rgba(var(--theme-rgb, 170, 0, 255), 0.08);
+        color: rgba(255, 255, 255, 0.85);
       }
-      .domain-action-btn.set-primary {
-        background: linear-gradient(135deg, rgba(var(--theme-rgb, 170, 0, 255), 0.9), rgba(0, 255, 204, 0.75));
-        color: #0b0b0f;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        box-shadow: 0 0 18px rgba(var(--theme-rgb, 170, 0, 255), 0.45), 0 0 12px rgba(0, 255, 204, 0.35);
-        border-color: rgba(0, 255, 204, 0.6);
-      }
-      .domain-action-btn.set-primary:hover:not(:disabled) {
-        filter: brightness(1.08);
-        transform: translateY(-1px);
-        box-shadow: 0 0 22px rgba(var(--theme-rgb, 170, 0, 255), 0.6), 0 0 14px rgba(0, 255, 204, 0.45);
+      .domain-action-btn:hover:not(:disabled) {
+        background: rgba(var(--theme-rgb, 170, 0, 255), 0.2);
+        border-color: rgba(var(--theme-rgb, 170, 0, 255), 0.6);
       }
       .domain-action-btn.set-primary:disabled {
-        background: rgba(255, 255, 255, 0.08);
-        color: rgba(255, 255, 255, 0.55);
-        border-color: rgba(255, 255, 255, 0.2);
-        box-shadow: none;
+        background: rgba(255, 255, 255, 0.04);
+        color: rgba(255, 255, 255, 0.35);
+        border-color: rgba(255, 255, 255, 0.1);
         cursor: not-allowed;
       }
-      .domain-action-btn.renew {
-        background: linear-gradient(135deg, rgba(0, 255, 170, 0.75), rgba(var(--theme-rgb, 170, 0, 255), 0.9));
-        color: #0b0b0f;
-        border-color: rgba(0, 255, 170, 0.5);
-      }
-      .domain-action-btn.renew:hover {
-        filter: brightness(1.06);
-        transform: translateY(-1px);
-      }
       .domain-action-btn.secondary {
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(0, 255, 204, 0.35);
-        color: #e2faff;
-        box-shadow: 0 0 12px rgba(0, 255, 204, 0.25) inset;
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 0.8em;
+        padding: 7px 14px;
       }
       .domain-action-btn.secondary:hover:not(:disabled) {
-        background: rgba(0, 255, 204, 0.1);
-        border-color: rgba(0, 255, 204, 0.55);
-        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.3);
+        color: #fff;
       }
       .domain-action-btn:disabled {
         opacity: 0.5;
@@ -1314,23 +1303,100 @@ export async function generateDomainContent(walletAddress = null) {
       }
       .domain-refresh-btn {
         background: transparent;
-        border: 1px solid rgba(var(--theme-rgb), 0.3);
+        border: 1px solid rgba(var(--theme-rgb), 0.25);
         color: var(--theme-color, #aa00ff);
-        padding: 8px 15px;
-        border-radius: 4px;
+        padding: 6px 12px;
+        border-radius: 6px;
         cursor: pointer;
         font-family: 'Courier New', monospace;
-        font-size: 0.85em;
-        transition: all 0.3s;
+        font-size: 0.8em;
+        transition: all 0.2s;
       }
       .domain-refresh-btn:hover {
-        background: rgba(var(--theme-rgb), 0.2);
+        background: rgba(var(--theme-rgb), 0.12);
         border-color: var(--theme-color, #aa00ff);
       }
       .domain-empty {
         text-align: center;
         padding: 40px 20px;
+        color: rgba(255, 255, 255, 0.45);
+        font-family: 'Courier New', monospace;
+        font-size: 0.9em;
+      }
+      .domain-mgmt-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+      .domain-mgmt-title {
+        margin: 0;
+        color: #fff;
+        font-family: 'Courier New', monospace;
+        font-size: 1em;
+        font-weight: 600;
+      }
+      .domain-primary-card {
+        background: rgba(var(--theme-rgb, 170, 0, 255), 0.06);
+        padding: 14px 16px;
+        border-radius: 10px;
+        margin-bottom: 16px;
+        border: 1px solid rgba(var(--theme-rgb, 170, 0, 255), 0.2);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .domain-primary-info {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .domain-primary-star {
+        color: var(--theme-color, #aa00ff);
+        font-size: 1em;
+        flex-shrink: 0;
+      }
+      .domain-primary-label {
+        color: rgba(255, 255, 255, 0.55);
+        font-family: 'Courier New', monospace;
+        font-size: 0.85em;
+        flex-shrink: 0;
+      }
+      .domain-primary-value {
+        color: var(--theme-color, #aa00ff);
+        font-weight: bold;
+        font-family: 'Courier New', monospace;
+        font-size: 0.95em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .domain-xp-row {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .domain-xp-card {
+        flex: 1;
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(var(--theme-rgb), 0.15);
+        border-radius: 8px;
+        padding: 10px;
+        text-align: center;
+      }
+      .domain-xp-label {
+        font-size: 0.75em;
         color: rgba(255, 255, 255, 0.5);
+        margin-bottom: 4px;
+        font-family: 'Courier New', monospace;
+      }
+      .domain-xp-value {
+        font-size: 0.9em;
+        color: var(--theme-color, #aa00ff);
+        font-weight: bold;
         font-family: 'Courier New', monospace;
       }
     </style>
@@ -1395,37 +1461,32 @@ export async function generateDomainContent(walletAddress = null) {
 
       <!-- Management Tab -->
       <div class="domain-tab-content" data-content="management">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-          <h3 style="margin: 0; color: #fff; font-family: 'Courier New', monospace;">Domain Management</h3>
+        <div class="domain-mgmt-header">
+          <h3 class="domain-mgmt-title">Your Domains</h3>
           <button class="domain-refresh-btn" id="domain-refresh-btn" data-action="domain-refresh">
             ↻ Refresh
           </button>
         </div>
 
-        <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(var(--theme-rgb), 0.3);">
-          <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Rewards</div>
-          <div style="display: flex; justify-content: space-around; gap: 15px; font-size: 0.9em;">
-            <div>
-              <div style="color: rgba(255, 255, 255, 0.6); margin-bottom: 2px;">Set Primary</div>
-              <div style="color: var(--theme-color, #aa00ff); font-weight: bold; font-family: 'Courier New', monospace;">+50 XP</div>
-            </div>
-            <div>
-              <div style="color: rgba(255, 255, 255, 0.6); margin-bottom: 2px;">Renew Domain</div>
-              <div style="color: var(--theme-color, #aa00ff); font-weight: bold; font-family: 'Courier New', monospace;">+75 XP</div>
-            </div>
+        <div id="domain-primary-section" class="domain-primary-card" style="display: none;">
+          <div class="domain-primary-info">
+            <span class="domain-primary-star">★</span>
+            <span class="domain-primary-label">Primary:</span>
+            <span id="domain-primary-name" class="domain-primary-value"></span>
           </div>
+          <button class="domain-action-btn secondary" id="domain-clear-primary-btn" data-action="domain-clear-primary">
+            Clear
+          </button>
         </div>
 
-        <div id="domain-primary-section" style="display: none; background: rgba(0,0,0,0.4); padding: 18px; border-radius: 8px; margin-bottom: 20px; border: 1px solid rgba(var(--theme-rgb), 0.4);">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="color: var(--theme-color, #aa00ff); font-size: 1.2em;">★</span>
-              <span style="color: rgba(255,255,255,0.8); font-family: 'Courier New', monospace; font-size: 0.95em;">Primary Domain: </span>
-              <span id="domain-primary-name" style="color: var(--theme-color, #aa00ff); font-weight: bold; font-family: 'Courier New', monospace; font-size: 1.05em;"></span>
-            </div>
-            <button class="domain-action-btn secondary" id="domain-clear-primary-btn" data-action="domain-clear-primary" style="padding: 8px 16px; font-size: 0.85em; white-space: nowrap;">
-              Clear Primary
-            </button>
+        <div class="domain-xp-row">
+          <div class="domain-xp-card">
+            <div class="domain-xp-label">Set Primary</div>
+            <div class="domain-xp-value">+50 XP</div>
+          </div>
+          <div class="domain-xp-card">
+            <div class="domain-xp-label">Renew Domain</div>
+            <div class="domain-xp-value">+75 XP</div>
           </div>
         </div>
 

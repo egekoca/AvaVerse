@@ -1,4 +1,5 @@
 import { ProfileService } from '../../services/ProfileService.js';
+import CostumeService from '../../services/CostumeService.js';
 
 /**
  * PlayerManager
@@ -10,14 +11,20 @@ export class PlayerManager {
     this.cameraManager = cameraManager;
     this.modal = modal;
     this.currentSomName = null;
-    this.currentProfile = null; // Store current profile for color updates
+    this.currentProfile = null;
+    this.ownsLegendary = false;
     
-    // Listen for color changes from profile modal
     window.addEventListener('characterColorChanged', (e) => {
       if (this.player && this.currentProfile) {
         const { colorHex } = e.detail;
         this.player.setNeonColor(colorHex);
-        // Update label color too
+        this.updatePlayerLabel(this.currentProfile, this.currentSomName);
+      }
+    });
+
+    window.addEventListener('legendaryPurchased', () => {
+      this.ownsLegendary = true;
+      if (this.player && this.currentProfile) {
         this.updatePlayerLabel(this.currentProfile, this.currentSomName);
       }
     });
@@ -73,12 +80,16 @@ export class PlayerManager {
     const { profile, somName } = detail;
     
     if (this.player && profile) {
-      this.currentProfile = profile; // Store profile for color updates
+      this.currentProfile = profile;
       
-      // Always start at spawn point (0, 0, 0)
       this.resetPlayerState(profile);
 
-      // Apply saved costume from database
+      // Check legendary ownership
+      try {
+        const { owned } = await CostumeService.checkOwnership(profile.wallet_address, 'legendary');
+        this.ownsLegendary = owned;
+      } catch { this.ownsLegendary = false; }
+
       if (profile.visual_config && profile.visual_config.lightColor) {
         const hexColor = profile.visual_config.lightColor.replace('#', '');
         const colorInt = parseInt(hexColor, 16);
@@ -125,10 +136,11 @@ export class PlayerManager {
     const savedColor = addr ? localStorage.getItem(`characterColor_${addr}`) : null;
     let colorName = savedColor;
     
-    // Validate saved color is available for current level
-    // Legendary is always available (will be purchasable with SOMI later)
-    if (!colorName || (colorName === 'orange' && level < 3) || (colorName === 'red' && level < 7)) {
-      // Auto-select based on level (legendary not auto-selected)
+    // Validate saved color is available for current level + ownership
+    if (!colorName ||
+        (colorName === 'orange' && level < 3) ||
+        (colorName === 'red' && level < 7) ||
+        (colorName === 'legendary' && !this.ownsLegendary)) {
       if (level >= 7) colorName = 'red';
       else if (level >= 3) colorName = 'orange';
       else colorName = 'cyan';

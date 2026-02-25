@@ -217,6 +217,27 @@ export class QuestController {
   }
 
   /**
+   * Get recent activities for a user
+   * GET /api/quest/activities/:address
+   */
+  static async getUserActivities(req, res) {
+    const { address } = req.params;
+    const limit = Math.min(Number(req.query.limit) || 50, 500);
+
+    if (!address) {
+      return res.status(400).json({ error: 'Wallet address required' });
+    }
+
+    try {
+      const activities = await QuestActivity.getUserActivities(address, null, limit);
+      res.json({ activities });
+    } catch (error) {
+      logError(error, 'QuestController.getUserActivities');
+      res.status(500).json(formatErrorResponse('Unable to fetch user activities', error.message));
+    }
+  }
+
+  /**
    * Log a quest activity
    * 
    * @param {Object} req - Express request object

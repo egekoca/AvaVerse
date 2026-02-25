@@ -65,6 +65,8 @@ export class Modal {
         <div>
           <h2 class="modal-title" id="m-title">TITLE</h2>
         </div>
+        <div class="modal-header-center" id="modal-header-center"></div>
+        <div class="modal-header-actions" id="modal-header-actions"></div>
         <button class="close-btn" id="modal-close">×</button>
       </div>
       <div class="modal-body" id="m-body"></div>
@@ -185,7 +187,8 @@ export class Modal {
 
     // Initialize game house UI if needed
     if (type === 'GAME') {
-      setTimeout(() => this.gameHandler.initUI(), 100);
+      // Show game selection and load latest games when modal opens
+      setTimeout(() => this.gameHandler.showGameSelection(), 100);
     }
 
     // Initialize swap UI if needed
@@ -801,6 +804,44 @@ export class Modal {
 
   setTitle(title) {
     this.titleEl.textContent = title;
+  }
+
+  /**
+   * Set optional content in the header center (e.g. SOMI balance for Game House).
+   * @param {string} htmlOrText - HTML string or plain text. Pass empty string to clear.
+   */
+  setHeaderCenter(htmlOrText) {
+    const el = this.modal?.querySelector('#modal-header-center');
+    if (!el) return;
+    el.innerHTML = htmlOrText || '';
+    el.style.display = htmlOrText ? '' : 'none';
+  }
+
+  /** Add or remove a class on the modal DOM element (e.g. for layout variants). */
+  setModalClass(className, add = true) {
+    if (!this.modal) return;
+    if (add) this.modal.classList.add(className);
+    else this.modal.classList.remove(className);
+  }
+
+  /**
+   * Show or hide Back button in modal header (right side, before close).
+   * @param {boolean} show
+   * @param {() => void} [onClick] - callback when Back is clicked (used only when show is true)
+   */
+  setHeaderBack(show, onClick) {
+    const actionsEl = this.modal.querySelector('#modal-header-actions');
+    if (!actionsEl) return;
+    actionsEl.innerHTML = '';
+    if (show && typeof onClick === 'function') {
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'modal-header-back';
+      backBtn.setAttribute('data-action', 'modal-header-back');
+      backBtn.textContent = '← Back';
+      backBtn.addEventListener('click', onClick);
+      actionsEl.appendChild(backBtn);
+    }
   }
 
   setOnClose(callback) {

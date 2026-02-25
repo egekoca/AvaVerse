@@ -118,6 +118,23 @@ class QuestServiceClass {
       return null;
     }
   }
+
+  /**
+   * Get recent activities for a user
+   * @param {string} walletAddress
+   * @param {number} limit
+   */
+  async getUserActivities(walletAddress, limit = 50) {
+    if (!walletAddress) return [];
+    try {
+      const url = `/quest/activities/${walletAddress}?limit=${encodeURIComponent(limit)}`;
+      const result = await this.request(url, { method: 'GET' });
+      return result?.activities || [];
+    } catch (error) {
+      console.error('Error getting user activities:', error);
+      return [];
+    }
+  }
 }
 
 // Singleton instance

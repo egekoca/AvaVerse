@@ -33,7 +33,50 @@ export async function getPotLimits() {
 }
 
 /**
- * Generate new row configurations (shuffle) - for use before creating a game
+ * Get the most recent game for a player (for resume or last-game result screen).
+ * Returns { game: null } if no game, or { game: { preliminaryGameId, gameConfig, rows, currentRow, selectedTiles, isGameOver, outcome?, ... } }.
+ * @param {string} playerAddress - Wallet address (will be normalized by backend)
+ */
+export async function getLastGame(playerAddress) {
+  if (!playerAddress) return { game: null };
+  const qs = `playerAddress=${encodeURIComponent(playerAddress)}`;
+  return request(`/last-game?${qs}`);
+}
+
+/**
+ * Get games list for a player
+ * @param {string} playerAddress
+ * @param {number} limit
+ */
+export async function getGamesByPlayer(playerAddress, limit = 50) {
+  if (!playerAddress) return { games: [] };
+  const qs = `playerAddress=${encodeURIComponent(playerAddress)}&limit=${encodeURIComponent(limit)}`;
+  return request(`/games?${qs}`);
+}
+
+/**
+ * Get a stored game by preliminaryGameId
+ * @param {string} preliminaryGameId
+ */
+export async function getGameById(preliminaryGameId) {
+  if (!preliminaryGameId) return { game: null };
+  return request(`/game/${encodeURIComponent(preliminaryGameId)}`);
+}
+
+/**
+ * Get a preview path (Death Fun style). Board is shown before launch; same path is used when user launches.
+ * @param {number} numRows - Number of rows (default 25)
+ * @returns {Promise<{ preliminaryGameId: string, seed: string, rowConfigs: Array<{tiles:number}>, gameConfig: string, rows: Array<{tiles:number, multiplier:number}> }>}
+ */
+export async function preview(numRows = 25) {
+  return request('/preview', {
+    method: 'POST',
+    body: JSON.stringify({ numRows }),
+  });
+}
+
+/**
+ * Generate new row configurations (shuffle) - for use before creating a game (legacy; prefer preview() for bet screen)
  * @param {number} numRows - Number of rows (default 25)
  */
 export async function shuffle(numRows = 25) {
@@ -56,18 +99,21 @@ export async function reshuffle(preliminaryGameId, playerAddress) {
 }
 
 /**
- * Create a new game (backend only; frontend then calls contract createGame)
+ * Create a new game (backend only; frontend then calls contract createGame).
+ * If preliminaryGameId is from a preview, the same path (seed + rowConfigs) is used.
  * @param {string} playerAddress
  * @param {string} betAmount - Wei as string
  * @param {Array<{tiles: number}>} rowConfigs
+ * @param {string} [preliminaryGameId] - From preview() to play the path user saw
  */
-export async function createGame(playerAddress, betAmount, rowConfigs) {
+export async function createGame(playerAddress, betAmount, rowConfigs, preliminaryGameId) {
   return request('/create', {
     method: 'POST',
     body: JSON.stringify({
       playerAddress,
       betAmount,
       rowConfigs: rowConfigs || [],
+      preliminaryGameId: preliminaryGameId || undefined,
     }),
   });
 }
@@ -133,14 +179,14 @@ export async function getAllDeathTiles(preliminaryGameId, playerAddress) {
 
 /**
  * Get leaderboard. By default top single-game wins; with byPlayer=true, top wallets by total SOMI won.
- * period: 'daily' | 'all' (default 'all').
- * @param {{ byPlayer?: boolean, limit?: number, period?: 'daily' | 'all' }} options
+ * period: 'daily' | 'weekly' | 'all' (default 'all').
+ * @param {{ byPlayer?: boolean, limit?: number, period?: 'daily' | 'weekly' | 'all' }} options
  */
 export async function getLeaderboard(options = {}) {
   const params = new URLSearchParams();
   if (options.byPlayer) params.set('by', 'player');
   if (options.limit) params.set('limit', String(options.limit));
-  if (options.period === 'daily') params.set('period', 'daily');
+  if (options.period && options.period !== 'all') params.set('period', options.period);
   const qs = params.toString();
   return request(`/leaderboard${qs ? `?${qs}` : ''}`);
 }

@@ -5,7 +5,13 @@
 import { ProfileService } from '../../../services/ProfileService.js';
 import { QuestService } from '../../../services/QuestService.js';
 import { SoundManager } from '../utils/SoundManager.js';
+import * as VoidRunService from '../../../services/VoidRunService.js';
+import { SwapService } from '../../../services/SwapService.js';
 import { VoidRunHandler } from './VoidRunHandler.js';
+import { ethers } from 'ethers';
+import COINFLIP_SERVICE from '../../../services/CoinflipService.js';
+import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../../../config/voidrun.config.js';
+import { NETWORK_CONFIG } from '../../../config/network.config.js';
 
 export class GameHandler {
   constructor(modal) {
@@ -41,10 +47,31 @@ export class GameHandler {
         } else if (action === 'play-dice') {
           this.startGame('dice');
         } else if (action === 'play-voidrun') {
-          this.startGame('voidrun');
+          // "Play Now" should always start a NEW VoidRun game.
+          if (!this.voidrunHandler) this.voidrunHandler = new VoidRunHandler(this.modal, this);
+          this.voidrunHandler.showBetPanel();
         }
       });
     });
+
+    // Load SOMI balance into header center (connected wallet)
+    (async () => {
+      const addr = this.modal.walletAddress;
+      if (!addr) {
+        this.modal.setHeaderCenter('');
+        return;
+      }
+      try {
+        const balance = await SwapService.getTokenBalance('SOMI', addr);
+        const num = parseFloat(balance || '0');
+        const text = num >= 1000 ? num.toFixed(0) : num >= 1 ? num.toFixed(2) : num >= 0.01 ? num.toFixed(4) : num.toFixed(6);
+        this.modal.setHeaderCenter(
+          `<span class="modal-header-balance-wrap"><img src="/SomniaNoBackGround.png" alt="Somnia" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span class="somi-balance">${text} SOMI</span></span>`
+        );
+      } catch (e) {
+        this.modal.setHeaderCenter('');
+      }
+    })();
   }
 
   /**
@@ -61,6 +88,32 @@ export class GameHandler {
       if (!this.voidrunHandler) {
         this.voidrunHandler = new VoidRunHandler(this.modal, this);
       }
+      this.openVoidRun();
+    }
+  }
+
+  /**
+   * Open Void Run: check last game first (when wallet connected), then show new game / last result / resume.
+   */
+  async openVoidRun() {
+    const walletAddress = this.modal.walletAddress || null;
+    if (!walletAddress) {
+      this.voidrunHandler.showBetPanel();
+      return;
+    }
+    try {
+      const { game } = await VoidRunService.getLastGame(walletAddress);
+      if (!game) {
+        this.voidrunHandler.showBetPanel();
+        return;
+      }
+      if (game.isGameOver) {
+        await this.voidrunHandler.showLastGameResult(game);
+        return;
+      }
+      await this.voidrunHandler.resumeGame(game, walletAddress);
+    } catch (e) {
+      console.warn('VoidRun getLastGame failed, showing bet panel', e);
       this.voidrunHandler.showBetPanel();
     }
   }
@@ -140,11 +193,34 @@ export class GameHandler {
           font-size: 12px;
           cursor: pointer;
         }
+        .coin-bet-section { display:flex; flex-direction:column; gap:8px; align-items:center; margin-bottom:8px; }
+        .coin-bet-label-wrap { display:flex; align-items:center; gap:6px; justify-content:center; }
+        .coin-bet-logo { width:20px; height:20px; border-radius:50%; }
+        .coin-bet-row { display:flex; gap:8px; align-items:center; }
+        .coin-bet-input { padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.35); color:#fff; width:120px; text-align:center; }
+        .coin-bet-btn { padding:8px 10px; border-radius:8px; background: rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ffaa00; cursor:pointer; display:flex; align-items:center; gap:4px; }
+        .coin-bet-btn.active { background: rgba(255,170,0,0.2); border-color:#ffaa00; color:#fff; }
+        .coin-bet-btn-logo { width:14px; height:14px; border-radius:50%; }
       </style>
       <button class="back-btn" data-action="back-to-games">← BACK</button>
+      <div class="coin-bet-section">
+        <div class="coin-bet-label-wrap">
+          <img src="/SomniaNoBackGround.png" class="coin-bet-logo" alt="SOMI" />
+          <label class="coin-bet-label">Bet (SOMI)</label>
+        </div>
+        <div class="coin-bet-row">
+          <input id="coin-bet-amount" class="coin-bet-input" value="0.01" placeholder="0.01" />
+          <button type="button" class="coin-bet-btn" data-bet="0.001"><span>0.001</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <button type="button" class="coin-bet-btn active" data-bet="0.01"><span>0.01</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <button type="button" class="coin-bet-btn" data-bet="0.1"><span>0.1</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <button type="button" class="coin-bet-btn" data-bet="1"><span>1</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+        </div>
+        <div id="coin-payout" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;">Win payout: — SOMI</div>
+      </div>
       <div class="coin-game-container">
         <div class="coin-display" id="coin-display">🪙</div>
         <div class="coin-result" id="coin-result">Choose Heads or Tails</div>
+        <div id="coin-tx" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;"></div>
         <div class="coin-buttons">
           <button class="coin-btn" data-action="flip-heads">HEADS</button>
           <button class="coin-btn" data-action="flip-tails">TAILS</button>
@@ -158,6 +234,66 @@ export class GameHandler {
     const backBtn = this.modal.bodyEl.querySelector('[data-action="back-to-games"]');
     const coinDisplay = this.modal.bodyEl.querySelector('#coin-display');
     const coinResult = this.modal.bodyEl.querySelector('#coin-result');
+    const betInput = this.modal.bodyEl.querySelector('#coin-bet-amount');
+    const betButtons = this.modal.bodyEl.querySelectorAll('.coin-bet-btn');
+
+    const housePercent = Number(import.meta.env.VITE_COINFLIP_HOUSE_PERCENT || '5');
+    const payoutNumerator = 200 - 2 * housePercent;
+
+    const updatePayoutDisplay = () => {
+      const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
+      if (!payoutEl) return;
+      const betStr = (betInput && betInput.value) ? betInput.value.trim() : '0.01';
+      try {
+        const betWei = ethers.parseEther(betStr);
+        const payoutWei = (BigInt(betWei) * BigInt(payoutNumerator)) / 100n;
+        payoutEl.textContent = `Win payout: ${ethers.formatUnits(payoutWei, 18)} SOMI (house ${housePercent}%)`;
+      } catch (e) {
+        payoutEl.textContent = 'Win payout: — SOMI';
+      }
+    };
+
+    const updateBalanceCheck = async () => {
+      try {
+        const walletAddress = this.modal.walletAddress;
+        if (!walletAddress) return;
+        const balanceStr = await SwapService.getTokenBalance('SOMI', walletAddress);
+        const betStr = (betInput && betInput.value) ? betInput.value.trim() : '0.01';
+        try {
+          const betWei = ethers.parseEther(betStr);
+          const balanceWei = ethers.parseEther(balanceStr || '0');
+          const hasEnough = BigInt(balanceWei) >= BigInt(betWei);
+          headsBtn.disabled = !hasEnough;
+          tailsBtn.disabled = !hasEnough;
+        } catch (e) {
+          headsBtn.disabled = true;
+          tailsBtn.disabled = true;
+        }
+      } catch (e) {
+        console.warn('Balance check failed', e);
+      }
+    };
+
+    betButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        betButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (betInput) betInput.value = btn.dataset.bet;
+        updatePayoutDisplay();
+        updateBalanceCheck();
+      });
+    });
+
+    if (betInput) {
+      betInput.addEventListener('input', () => {
+        updatePayoutDisplay();
+        if (betInput._debounce) clearTimeout(betInput._debounce);
+        betInput._debounce = setTimeout(() => updateBalanceCheck(), 300);
+      });
+    }
+
+    updatePayoutDisplay();
+    updateBalanceCheck();
 
     let isFlipping = false;
 
@@ -170,48 +306,165 @@ export class GameHandler {
       coinDisplay.classList.add('flipping');
       coinResult.textContent = 'Flipping...';
 
-      setTimeout(async () => {
-        const result = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
-        const won = result === choice.toUpperCase();
-        
-        coinDisplay.textContent = result === 'HEADS' ? '🪙' : '🪙';
-        coinDisplay.classList.remove('flipping');
-        
-        if (won) {
-          coinResult.textContent = `YOU WIN! Result: ${result}`;
-          coinResult.style.color = '#00ff00';
-          // Play success sound for winning
-          SoundManager.playActionSuccessSound('game');
-        } else {
-          coinResult.textContent = `YOU LOSE! Result: ${result}`;
-          coinResult.style.color = '#ff0000';
-        }
-
-        // Update games played stat
-        const walletAddress = this.modal.walletAddress;
-        if (walletAddress) {
-          await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
-          
-          // Log quest activity for SomniaQuest (any game played counts)
-          console.log('Game played! Logging quest activity for coinflip...', { walletAddress, result, won });
-          const activityResult = await QuestService.logActivity(walletAddress, 'game_play', {
-            gameType: 'coinflip',
-            outcome: won ? 'win' : 'lose',
-            result: result
-          });
-          if (activityResult) {
-            console.log('Quest activity logged successfully:', activityResult);
-          } else {
-            console.error('Failed to log quest activity for coinflip');
+      (async () => {
+        try {
+          const walletAddress = this.modal.walletAddress;
+          if (!walletAddress) {
+            coinResult.textContent = 'Connect your wallet first.';
+            coinResult.style.color = '#ffcc00';
+            isFlipping = false;
+            headsBtn.disabled = false;
+            tailsBtn.disabled = false;
+            coinDisplay.classList.remove('flipping');
+            return;
           }
-        } else {
-          console.warn('No wallet address found, cannot log quest activity');
-        }
 
-        isFlipping = false;
-        headsBtn.disabled = false;
-        tailsBtn.disabled = false;
-      }, 1000);
+          // Read bet amount from input (default 0.01 SOMI)
+          let betStr = '0.01';
+          if (betInput) betStr = (betInput.value || betStr).trim();
+          let betWei;
+          try {
+            betWei = ethers.parseEther(betStr);
+          } catch (err) {
+            coinResult.textContent = 'Invalid bet amount.';
+            coinResult.style.color = '#ffcc00';
+            isFlipping = false;
+            headsBtn.disabled = false;
+            tailsBtn.disabled = false;
+            coinDisplay.classList.remove('flipping');
+            return;
+          }
+
+          if (betWei < ethers.parseEther('0.0001')) {
+            coinResult.textContent = 'Minimum bet is 0.0001 SOMI.';
+            coinResult.style.color = '#ffcc00';
+            isFlipping = false;
+            headsBtn.disabled = false;
+            tailsBtn.disabled = false;
+            coinDisplay.classList.remove('flipping');
+            return;
+          }
+
+          // 1) Create game on backend (get server signature for createGame)
+          const createData = await COINFLIP_SERVICE.createGame(walletAddress, betWei.toString(), choice.toUpperCase());
+
+          // 2) Call contract.createGame with value
+          const provider = new ethers.BrowserProvider(window.ethereum);
+          const signer = await provider.getSigner();
+          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
+
+          const tx = await contract.createGame(
+            createData.preliminaryGameId,
+            createData.gameSeedHash,
+            createData.algoVersion,
+            createData.gameConfig,
+            BigInt(createData.deadline),
+            createData.serverSignature,
+            { value: betWei }
+          );
+          // show tx link immediately
+          const txEl = this.modal.bodyEl.querySelector('#coin-tx');
+          if (txEl) {
+            const short = `${tx.hash.slice(0,10)}...`;
+            txEl.innerHTML = `Create tx: <a href="${NETWORK_CONFIG.blockExplorer}/tx/${tx.hash}" target="_blank" rel="noopener noreferrer">${short}</a>`;
+          }
+          coinResult.textContent = 'Confirming transaction...';
+          const receipt = await tx.wait();
+          if (!receipt || receipt.status !== 1) {
+            coinResult.textContent = 'Transaction failed.';
+            if (txEl) txEl.innerHTML += ' — failed';
+            isFlipping = false;
+            headsBtn.disabled = false;
+            tailsBtn.disabled = false;
+            coinDisplay.classList.remove('flipping');
+            return;
+          } else {
+            if (txEl) txEl.innerHTML += ' — confirmed';
+          }
+
+          // 3) Get onChainGameId
+          let onChainGameId = await contract.getOnChainGameId(createData.preliminaryGameId);
+          if (!onChainGameId || onChainGameId === 0n) {
+            await new Promise(r => setTimeout(r, 2000));
+            onChainGameId = await contract.getOnChainGameId(createData.preliminaryGameId);
+          }
+
+          // 4) Ask backend to resolve (deterministic result, server will sign cashOut or lost)
+          const resolveData = await COINFLIP_SERVICE.resolveGame(createData.preliminaryGameId, walletAddress, onChainGameId.toString());
+
+          const txEl2 = this.modal.bodyEl.querySelector('#coin-tx');
+          if (resolveData.won) {
+            // call cashOut on contract
+            coinResult.textContent = `You win! Finalizing payout...`;
+            const cashTx = await contract.cashOut(
+              BigInt(onChainGameId),
+              BigInt(resolveData.payoutAmount),
+              resolveData.gameState,
+              resolveData.gameSeed,
+              BigInt(resolveData.deadline),
+              resolveData.serverSignature
+            );
+            if (txEl2) {
+              const short2 = `${cashTx.hash.slice(0,10)}...`;
+              txEl2.innerHTML += `<br/>Cashout tx: <a href="${NETWORK_CONFIG.blockExplorer}/tx/${cashTx.hash}" target="_blank" rel="noopener noreferrer">${short2}</a>`;
+            }
+            const cashRec = await cashTx.wait();
+            if (cashRec && cashRec.status === 1) {
+              coinResult.textContent = `YOU WIN! Result: ${JSON.parse(resolveData.gameState).result}`;
+              coinResult.style.color = '#00ff00';
+              SoundManager.playActionSuccessSound('game');
+            } else {
+              coinResult.textContent = 'Payout transaction failed.';
+              coinResult.style.color = '#ffcc00';
+            }
+          } else {
+            // call markGameAsLost on contract
+            coinResult.textContent = `You lose. Finalizing...`;
+            const lostTx = await contract.markGameAsLost(
+              BigInt(onChainGameId),
+              resolveData.gameState,
+              resolveData.gameSeed,
+              BigInt(resolveData.deadline),
+              resolveData.serverSignature
+            );
+            if (txEl2) {
+              const short3 = `${lostTx.hash.slice(0,10)}...`;
+              txEl2.innerHTML += `<br/>Lose tx: <a href="${NETWORK_CONFIG.blockExplorer}/tx/${lostTx.hash}" target="_blank" rel="noopener noreferrer">${short3}</a>`;
+            }
+            const lostRec = await lostTx.wait();
+            if (lostRec && lostRec.status === 1) {
+              coinResult.textContent = `YOU LOSE! Result: ${JSON.parse(resolveData.gameState).result}`;
+              coinResult.style.color = '#ff0000';
+            } else {
+              coinResult.textContent = 'Finalize transaction failed.';
+              coinResult.style.color = '#ffcc00';
+            }
+          }
+
+          // Update stats & quests
+          try {
+            await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
+            await QuestService.logActivity(walletAddress, 'game_play', {
+              gameType: 'coinflip',
+              outcome: resolveData.won ? 'win' : 'lose',
+              result: JSON.parse(resolveData.gameState).result,
+            });
+          } catch (e) {
+            console.warn('Failed to update stats/quest for coinflip', e);
+          }
+
+        } catch (e) {
+          console.error('Coinflip error:', e);
+          const isUserRejected = e?.code === 4001 || (e?.data && e.data.code === 4001);
+          coinResult.textContent = isUserRejected ? 'User rejected' : (e?.message || 'Coin flip failed');
+          coinResult.style.color = '#ffcc00';
+        } finally {
+          isFlipping = false;
+          headsBtn.disabled = false;
+          tailsBtn.disabled = false;
+          coinDisplay.classList.remove('flipping');
+        }
+      })();
     };
 
     headsBtn.addEventListener('click', () => flipCoin('HEADS'));
@@ -431,6 +684,219 @@ export class GameHandler {
     const walletAddress = this.modal.walletAddress;
     this.modal.setContent(generateGameHouseContent(walletAddress));
     this.initUI();
+
+    // Load last games and activities when modal opens
+    try {
+      const listEl = this.modal.bodyEl.querySelector('#previous-games-list');
+      if (!listEl) return;
+
+      const [voidrunRes, coinflipRes] = await Promise.all([
+        walletAddress ? VoidRunService.getGamesByPlayer(walletAddress, 7) : { games: [] },
+        walletAddress ? COINFLIP_SERVICE.getGamesByPlayer(walletAddress, 7).catch(e => { console.warn('getGamesByPlayer coinflip failed', e); return { games: [] }; }) : { games: [] },
+      ]);
+
+      const voidrunGames = (voidrunRes && voidrunRes.games) || [];
+      const coinflipGames = (coinflipRes && coinflipRes.games) || [];
+
+      const gameRows = [];
+
+      // VoidRun games
+      voidrunGames.forEach((g) => {
+        const dateVal = g.createdAt || g.created_at || '';
+        const dateObj = new Date(dateVal);
+        const payout = g.payoutAmount || null;
+        const outcome = g.outcome || (g.isGameOver ? 'unknown' : null);
+        const betWei = g.betAmount || null;
+        let display = '—';
+        let color = '#00ff88';
+        if (outcome === 'won' && payout) {
+          const v = Number(payout) ? (Number(payout) / 1e18) : 0;
+          display = `+${v.toFixed(3)} SOMI`;
+        } else if (outcome === 'lost') {
+          if (betWei) {
+            const bv = Number(betWei) ? (Number(betWei) / 1e18) : 0;
+            display = `-${bv.toFixed(3)} SOMI`;
+          } else {
+            display = 'LOSE';
+          }
+          color = '#ff6b6b';
+        } else if (payout) {
+          const v = Number(payout) ? (Number(payout) / 1e18) : 0;
+          display = `${v.toFixed(3)} SOMI`;
+        }
+        gameRows.push({
+          ts: dateObj.getTime() || 0,
+          html: `
+            <button type="button" class="prev-game-row" data-game="voidrun" data-prelim="${g.preliminaryGameId || ''}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);border-radius:8px;color:#fff;cursor:pointer;">
+              <div style="text-align:left;">
+                <div style="font-weight:700;color:#ffaa00;font-family:'Courier New',monospace;">Void Run</div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.6);">${dateObj.toLocaleString()}</div>
+              </div>
+              <div style="text-align:right;min-width:110px;">
+                <div style="font-weight:700;color:${color};">${display}</div>
+              </div>
+            </button>`
+        });
+      });
+
+      // Coinflip games (already merged with results from backend)
+      coinflipGames.forEach((g) => {
+        const dateVal = g.createdAt || g.created_at || '';
+        const dateObj = typeof dateVal === 'number' ? new Date(dateVal) : new Date(dateVal);
+        const prelim = g.preliminaryGameId || '';
+        let display = '—';
+        let color = '#00ff88';
+        try {
+          const payoutWei = g.payoutAmount || null;
+          const betWei = g.betAmount || null;
+          if (g.outcome === 'won' && payoutWei && String(payoutWei) !== '0') {
+            const vStr = ethers.formatUnits(String(payoutWei), 18);
+            display = `+${(Number(vStr) || 0).toFixed(3)} SOMI`;
+            color = '#00ff88';
+          } else if (g.outcome === 'lost') {
+            if (betWei && String(betWei) !== '0') {
+              const bvStr = ethers.formatUnits(String(betWei), 18);
+              display = `-${(Number(bvStr) || 0).toFixed(3)} SOMI`;
+            } else {
+              display = 'LOSE';
+            }
+            color = '#ff6b6b';
+          } else if (!g.outcome && !g.result) {
+            display = 'PENDING';
+            color = '#ffaa00';
+          }
+        } catch (e) {
+          display = g.outcome === 'won' ? 'WIN' : g.outcome === 'lost' ? 'LOSE' : '—';
+          color = g.outcome === 'won' ? '#00ff88' : '#ff6b6b';
+        }
+        gameRows.push({
+          ts: dateObj.getTime() || 0,
+          html: `
+            <button type="button" class="prev-game-row" data-game="coinflip" data-prelim="${prelim}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);border-radius:8px;color:#fff;cursor:pointer;">
+              <div style="text-align:left;">
+                <div style="font-weight:700;color:#ffaa00;font-family:'Courier New',monospace;">Heads/Tails</div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.6);">${dateObj.toLocaleString()}</div>
+              </div>
+              <div style="text-align:right;min-width:110px;">
+                <div style="font-weight:700;color:${color};">${display}</div>
+              </div>
+            </button>`
+        });
+      });
+
+      // Sort by timestamp desc and limit to 7 entries total
+      gameRows.sort((a, b) => b.ts - a.ts);
+      const limited = gameRows.slice(0, 7).map(r => r.html).join('');
+      listEl.innerHTML = limited || '<div style="color:rgba(255,255,255,0.6);font-size:13px;">No games yet. Play to see history.</div>';
+
+      // Attach click handlers for the new list items
+      Array.from(listEl.querySelectorAll('.prev-game-row')).forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const gameType = btn.dataset.game;
+          const prelim = btn.dataset.prelim;
+          if (gameType === 'voidrun' && prelim) {
+            try {
+              // ensure voidrunHandler exists
+              if (!this.voidrunHandler) {
+                this.voidrunHandler = new VoidRunHandler(this.modal, this);
+              }
+              const res = await VoidRunService.getGameById(prelim);
+              if (res && res.game) {
+                const game = res.game;
+                if (game.isGameOver) {
+                  this.voidrunHandler.showLastGameResult(game, { allowNew: false });
+                } else {
+                  await this.voidrunHandler.resumeGame(game, this.modal.walletAddress);
+                }
+              } else {
+                this.modal.showMessage('Game details not available', 'warning');
+              }
+            } catch (err) {
+              console.error('Failed to load voidrun game by id', err);
+              this.modal.showMessage('Failed to load game details', 'error');
+            }
+            return;
+          }
+          if (gameType === 'coinflip') {
+            // Show a full game view by fetching authoritative game row (like VoidRun)
+            try {
+              const res = await COINFLIP_SERVICE.getGameById(prelim);
+              const gameObj = res && res.game ? res.game : null;
+              // Open coinflip UI
+              this.showCoinFlipGame();
+              const betInput = this.modal.bodyEl.querySelector('#coin-bet-amount');
+              const resultEl = this.modal.bodyEl.querySelector('#coin-result');
+              const txEl = this.modal.bodyEl.querySelector('#coin-tx');
+              if (gameObj) {
+                // Populate UI with stored game details
+                if (betInput && gameObj.betAmount) {
+                  try {
+                    const betDisplay = ethers.formatUnits(String(gameObj.betAmount), 18);
+                    betInput.value = Number(betDisplay).toString();
+                  } catch (e) {
+                    // fallback leave input as-is
+                  }
+                }
+                if (resultEl) {
+                  const resText = gameObj.result || '—';
+                  const payout = gameObj.payoutAmount ?? null;
+                  const payoutDisplay = payout ? ethers.formatUnits(String(payout), 18) : '—';
+                  resultEl.textContent = `Result: ${resText} · Payout: ${payoutDisplay === '—' ? '—' : Number(payoutDisplay).toFixed(6)}`;
+                  resultEl.style.color = payout && String(payout) !== '0' ? '#00ff00' : '#ff6b6b';
+                }
+                // Show createdAt
+                if (txEl && gameObj.createdAt) {
+                  try {
+                    const dateStr = new Date(Number(gameObj.createdAt)).toLocaleString();
+                    txEl.innerHTML = `Game created: ${dateStr}`;
+                  } catch (e) {}
+                }
+              } else {
+                // Fallback: use activity metadata if present on button (show win/lose)
+                if (resultEl) {
+                  const outcome = (btn.dataset.outcome || '').toString().toLowerCase();
+                  const fallbackResult = (btn.dataset.result || '').toString() || '—';
+                  if (outcome === 'win' || outcome === 'won') {
+                    resultEl.textContent = 'YOU WIN!';
+                    resultEl.style.color = '#00ff00';
+                  } else if (outcome === 'lose' || outcome === 'lost') {
+                    resultEl.textContent = 'YOU LOSE';
+                    resultEl.style.color = '#ff0000';
+                  } else {
+                    resultEl.textContent = `Result: ${fallbackResult} · Payout: —`;
+                  }
+                }
+              }
+            } catch (err) {
+              // If game fetch fails, fallback to previous behavior (try to match results)
+              try {
+                const r = await COINFLIP_SERVICE.getResultsByAddress(this.modal.walletAddress, 50);
+                const match = (r.results || []).find(x => x.preliminary_game_id === prelim || x.preliminaryGameId === prelim);
+                if (match) {
+                  this.showCoinFlipGame();
+                  const resultEl2 = this.modal.bodyEl.querySelector('#coin-result');
+                  if (resultEl2) {
+                    try {
+                      const payoutWei = match.payout_amount ?? match.payoutAmount ?? null;
+                      const payoutDisplay = payoutWei ? ethers.formatUnits(String(payoutWei), 18) : '—';
+                      resultEl2.textContent = `Result: ${match.result || '—'} · Payout: ${payoutDisplay === '—' ? '—' : Number(payoutDisplay).toFixed(6)}`;
+                    } catch (e) {
+                      resultEl2.textContent = `Result: ${match.result || '—'} · Payout: —`;
+                    }
+                  }
+                }
+              } catch (e2) {
+                // ignore
+              }
+            }
+            return;
+          }
+          this.modal.showMessage('Opening selected game...', 'info');
+        });
+      });
+    } catch (e) {
+      console.warn('Failed to load previous games:', e);
+    }
   }
 
   /**
