@@ -1,10 +1,12 @@
 /**
  * SwapService
- * Handles token swaps via Uniswap V2 Router on Somnia Network
+ * Handles token swaps via Uniswap V2 Router (testnet) and QuickSwap Algebra V4 (mainnet)
  * 
  * @class SwapServiceClass
  * @description Service for executing token swaps, getting quotes, and managing swap-related operations
- * on the Somnia blockchain network using Uniswap V2 protocol.
+ * on the Somnia blockchain network.
+ * - Testnet: Uniswap V2 protocol (STT ↔ USDT)
+ * - Mainnet: QuickSwap Algebra V4 (multi-pair swaps) + WETH9 wrap/unwrap (SOMI ↔ WSOMI)
  * 
  * @example
  * ```javascript
@@ -15,7 +17,17 @@
  */
 import { ethers } from 'ethers';
 import { NETWORK_CONFIG } from '../config/network.config.js';
-import { SWAP_CONFIG, ERC20_ABI, UNISWAP_ROUTER_ABI, UNISWAP_FACTORY_ABI, UNISWAP_PAIR_ABI, WETH9_ABI } from '../config/swap.config.js';
+import { 
+  SWAP_CONFIG, 
+  ERC20_ABI, 
+  UNISWAP_ROUTER_ABI, 
+  UNISWAP_FACTORY_ABI, 
+  UNISWAP_PAIR_ABI, 
+  WETH9_ABI,
+  ALGEBRA_SWAP_ROUTER_ABI,
+  ALGEBRA_QUOTER_V2_ABI,
+  ALGEBRA_FACTORY_ABI
+} from '../config/swap.config.js';
 import { ProfileService } from './ProfileService.js';
 import { QuestService } from './QuestService.js';
 
@@ -77,6 +89,14 @@ class SwapServiceClass {
   getProvider() {
     // Always use Somnia RPC for read operations to ensure correct network
     return new ethers.JsonRpcProvider(NETWORK_CONFIG.rpcUrl);
+  }
+
+  /**
+   * Get Somnia Mainnet provider for QuickSwap operations
+   * @returns {ethers.JsonRpcProvider} Read-only JSON-RPC provider for Somnia Mainnet
+   */
+  getMainnetProvider() {
+    return new ethers.JsonRpcProvider('https://api.infra.mainnet.somnia.network');
   }
   
   /**
@@ -200,6 +220,16 @@ class SwapServiceClass {
   }
 
   /**
+   * Get token decimals from config
+   * @param {string} symbol - Token symbol
+   * @returns {number} Token decimals (default 18)
+   */
+  getDecimals(symbol) {
+    const info = SWAP_CONFIG.tokenInfo[symbol];
+    return info?.decimals ?? 18;
+  }
+
+  /**
    * Get user's token balance
    * 
    * @param {string} tokenSymbol - Token symbol (STT, USDT, SOMI, WSOMI, etc.)
@@ -219,24 +249,15 @@ class SwapServiceClass {
     if (!userAddress) return '0';
 
     try {
-      // Determine which network/provider to use based on token
-      const isMainnet = await this.isMainnet();
+      // Determine which network/provider to use based on token config
+      const tokenInfo = SWAP_CONFIG.tokenInfo[tokenSymbol];
+      const isMainnetToken = tokenInfo?.network === 'mainnet';
       let provider;
       
-      // Mainnet tokens (SOMI, WSOMI) use mainnet RPC
-      if (tokenSymbol === 'SOMI' || tokenSymbol === 'WSOMI') {
-        provider = new ethers.JsonRpcProvider('https://api.infra.mainnet.somnia.network');
-      } 
-      // Testnet tokens (STT, USDT) use testnet RPC
-      else if (tokenSymbol === 'STT' || tokenSymbol === 'USDT') {
-        provider = this.getProvider(); // Testnet RPC
+      if (isMainnetToken) {
+        provider = this.getMainnetProvider();
       } else {
-        // Unknown token, try to determine from network
-        if (isMainnet) {
-          provider = new ethers.JsonRpcProvider('https://api.infra.mainnet.somnia.network');
-        } else {
-          provider = this.getProvider();
-        }
+        provider = this.getProvider(); // Testnet RPC
       }
 
       // Native tokens (STT on testnet, SOMI on mainnet)
@@ -264,7 +285,7 @@ class SwapServiceClass {
         }
         
         const balance = await tokenContract.balanceOf(userAddress);
-        return ethers.formatUnits(balance, 18);
+        return ethers.formatUnits(balance, this.getDecimals(tokenSymbol));
       }
     } catch (error) {
       // Silently return 0 for any balance errors
@@ -273,7 +294,268 @@ class SwapServiceClass {
   }
 
   /**
-   * Get exchange rate from Uniswap pool reserves
+   * Get swap quote from QuickSwap Algebra V4 QuoterV2 (Mainnet)
+   * 
+   * @param {string} tokenInAddress - Input token contract address (use WSOMI for native SOMI)
+   * @param {string} tokenOutAddress - Output token contract address
+   * @param {string|number} amount - Input amount to swap
+   * @returns {Promise<Object>} Quote result with amountOut and fee
+   * @description Uses QuoterV2.quoteExactInputSingle via staticCall (no gas cost).
+   */
+  async getQuickSwapQuote(tokenInAddress, tokenOutAddress, amount, fromDecimals = 18) {
+    const provider = this.getMainnetProvider();
+    const quoterAddress = ethers.getAddress(SWAP_CONFIG.quickswap.quoterV2);
+    const quoterContract = new ethers.Contract(quoterAddress, ALGEBRA_QUOTER_V2_ABI, provider);
+    
+    const amountIn = ethers.parseUnits(amount.toString(), fromDecimals);
+    
+    // quoteExactInputSingle is not a view function in Algebra V4,
+    // so we must use staticCall to simulate without sending a tx
+    const result = await quoterContract.quoteExactInputSingle.staticCall({
+      tokenIn: tokenInAddress,
+      tokenOut: tokenOutAddress,
+      deployer: SWAP_CONFIG.quickswap.poolDeployer,
+      amountIn: amountIn,
+      limitSqrtPrice: 0n // 0 = no price limit
+    });
+    
+    return {
+      amountOut: result.amountOut,
+      amountIn: result.amountIn,
+      sqrtPriceAfter: result.sqrtPriceX96After,
+      fee: result.fee // fee in hundredths of a bip (e.g. 3000 = 0.3%)
+    };
+  }
+
+  /**
+   * Check if a QuickSwap pool exists for a token pair (Mainnet)
+   * 
+   * @param {string} tokenA - Token A address
+   * @param {string} tokenB - Token B address
+   * @returns {Promise<boolean>} True if pool exists
+   */
+  async quickSwapPoolExists(tokenA, tokenB) {
+    try {
+      const provider = this.getMainnetProvider();
+      const factoryAddress = ethers.getAddress(SWAP_CONFIG.quickswap.factory);
+      const factoryContract = new ethers.Contract(factoryAddress, ALGEBRA_FACTORY_ABI, provider);
+      
+      const poolAddress = await factoryContract.poolByPair(tokenA, tokenB);
+      return poolAddress !== '0x0000000000000000000000000000000000000000';
+    } catch (error) {
+      console.error('Pool check error:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Execute a swap via QuickSwap Algebra V4 SwapRouter (Mainnet)
+   * 
+   * @param {string} fromToken - Source token symbol
+   * @param {string} toToken - Destination token symbol
+   * @param {string|number} amount - Amount to swap
+   * @returns {Promise<Object>} Swap result
+   */
+  async quickSwapTokens(fromToken, toToken, amount) {
+    const userAddress = await this.getWalletAddress();
+    if (!userAddress) {
+      throw new Error('Please connect your wallet first');
+    }
+
+    // Ensure on Somnia Mainnet
+    await this.ensureMainnet();
+
+    const signer = await this.getSigner();
+    
+    // Resolve token addresses - use WSOMI for native SOMI in router calls
+    const isFromNative = (fromToken === 'SOMI');
+    const isToNative = (toToken === 'SOMI');
+    const tokenInAddress = isFromNative 
+      ? ethers.getAddress(SWAP_CONFIG.tokens.WSOMI) 
+      : ethers.getAddress(this.getTokenAddress(fromToken));
+    const tokenOutAddress = isToNative 
+      ? ethers.getAddress(SWAP_CONFIG.tokens.WSOMI) 
+      : ethers.getAddress(this.getTokenAddress(toToken));
+
+    if (!tokenInAddress || !tokenOutAddress) {
+      throw new Error('Token not supported');
+    }
+
+    const fromDecimals = this.getDecimals(isFromNative ? 'SOMI' : fromToken);
+    const toDecimals = this.getDecimals(isToNative ? 'SOMI' : toToken);
+    const amountIn = ethers.parseUnits(amount.toString(), fromDecimals);
+    const routerAddress = ethers.getAddress(SWAP_CONFIG.quickswap.swapRouter);
+
+    // Check balance
+    const mainnetProvider = this.getMainnetProvider();
+    if (isFromNative) {
+      const balance = await mainnetProvider.getBalance(userAddress);
+      if (balance < amountIn) {
+        throw new Error('Insufficient SOMI balance');
+      }
+    } else {
+      const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, mainnetProvider);
+      const balance = await tokenContract.balanceOf(userAddress);
+      if (balance < amountIn) {
+        throw new Error(`Insufficient ${fromToken} balance`);
+      }
+    }
+
+    // Get quote for minimum output
+    let quoteResult;
+    try {
+      quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, amount, fromDecimals);
+    } catch (quoteErr) {
+      console.error('QuickSwap quote error, using fallback:', quoteErr);
+      // Cannot proceed without a quote for slippage protection
+      throw new Error('Could not get price quote. Pool may not exist for this pair.');
+    }
+
+    const minAmountOut = quoteResult.amountOut * BigInt(Math.floor((1 - SWAP_CONFIG.settings.slippageTolerance) * 10000)) / 10000n;
+    const deadline = Math.floor(Date.now() / 1000) + SWAP_CONFIG.settings.deadline;
+
+    // Approve token if not native
+    if (!isFromNative) {
+      const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, signer);
+      const currentAllowance = await tokenContract.allowance(userAddress, routerAddress);
+      if (currentAllowance < amountIn) {
+        const approveTx = await tokenContract.approve(routerAddress, amountIn);
+        await approveTx.wait();
+      }
+    }
+
+    const routerContract = new ethers.Contract(routerAddress, ALGEBRA_SWAP_ROUTER_ABI, signer);
+
+    let swapTx;
+    try {
+      const swapParams = {
+        tokenIn: tokenInAddress,
+        tokenOut: tokenOutAddress,
+        deployer: SWAP_CONFIG.quickswap.poolDeployer,
+        recipient: isToNative ? ethers.ZeroAddress : userAddress, // address(0) for native out → router unwraps
+        deadline: deadline,
+        amountIn: amountIn,
+        amountOutMinimum: minAmountOut,
+        limitSqrtPrice: 0n // 0 = no price limit
+      };
+
+      if (isFromNative) {
+        // Native SOMI in → SwapRouter wraps automatically
+        if (isToNative) {
+          throw new Error('Cannot swap SOMI to SOMI');
+        }
+        swapTx = await routerContract.exactInputSingle(swapParams, { value: amountIn });
+      } else if (isToNative) {
+        // ERC20 → native SOMI: use multicall to swap + unwrap
+        const swapData = routerContract.interface.encodeFunctionData('exactInputSingle', [swapParams]);
+        const unwrapData = routerContract.interface.encodeFunctionData('unwrapWNativeToken', [minAmountOut, userAddress]);
+        swapTx = await routerContract.multicall([swapData, unwrapData]);
+      } else {
+        // ERC20 → ERC20
+        swapTx = await routerContract.exactInputSingle(swapParams);
+      }
+
+      const receipt = await swapTx.wait();
+      if (receipt.status !== 1) {
+        throw new Error('Transaction failed');
+      }
+
+      const outputAmount = ethers.formatUnits(quoteResult.amountOut, toDecimals);
+
+      // Add XP reward
+      const xpReward = SWAP_CONFIG.settings.xpReward;
+      ProfileService.addXP(userAddress, xpReward);
+      ProfileService.updateStats(userAddress, 'swapsCompleted');
+
+      // Log quest activity
+      QuestService.logActivity(userAddress, `swap_${fromToken.toLowerCase()}_${toToken.toLowerCase()}`, {
+        amount: amount.toString(),
+        txHash: swapTx.hash,
+        fromToken,
+        toToken
+      });
+
+      // Dispatch success event
+      window.dispatchEvent(new CustomEvent('swapCompleted', {
+        detail: {
+          fromToken,
+          toToken,
+          amount,
+          outputAmount,
+          txHash: swapTx.hash,
+          xpReward
+        }
+      }));
+
+      return {
+        success: true,
+        message: `Successfully swapped ${amount} ${fromToken} to ${parseFloat(outputAmount).toFixed(4)} ${toToken}!`,
+        txHash: swapTx.hash,
+        outputAmount
+      };
+
+    } catch (error) {
+      console.error('QuickSwap swap error:', error);
+
+      let message = error.message;
+      if (message.includes('insufficient funds')) {
+        message = 'Insufficient funds for gas';
+      } else if (message.includes('user rejected')) {
+        message = 'Transaction rejected by user';
+      } else if (message.includes('Too little received')) {
+        message = 'Price changed too much. Try increasing slippage.';
+      } else if (message.includes('SPL')) {
+        message = 'Price limit exceeded. Try a smaller amount.';
+      }
+
+      throw new Error(message);
+    }
+  }
+
+  /**
+   * Ensure MetaMask is on Somnia Mainnet, switch if needed
+   * @returns {Promise<void>}
+   */
+  async ensureMainnet() {
+    const targetChainId = 5031;
+    if (!window.ethereum) {
+      throw new Error('No wallet detected');
+    }
+
+    const chainIdHex = await window.ethereum.request({ method: 'eth_chainId' });
+    const currentChainId = parseInt(chainIdHex, 16);
+
+    if (currentChainId !== targetChainId) {
+      try {
+        await window.ethereum.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: '0x' + targetChainId.toString(16) }]
+        });
+      } catch (switchError) {
+        if (switchError.code === 4902) {
+          await window.ethereum.request({
+            method: 'wallet_addEthereumChain',
+            params: [{
+              chainId: '0x' + targetChainId.toString(16),
+              chainName: 'Somnia Mainnet',
+              rpcUrls: ['https://api.infra.mainnet.somnia.network'],
+              nativeCurrency: {
+                name: 'Somnia Token',
+                symbol: 'SOMI',
+                decimals: 18
+              },
+              blockExplorerUrls: ['https://explorer.somnia.network']
+            }]
+          });
+        } else {
+          throw new Error('Please switch to Somnia Mainnet in your wallet');
+        }
+      }
+    }
+  }
+
+  /**
+   * Get exchange rate from Uniswap pool reserves (Testnet only)
    * 
    * @param {string} tokenInAddress - Input token contract address
    * @param {string} tokenOutAddress - Output token contract address
@@ -391,6 +673,89 @@ class SwapServiceClass {
   async getSwapQuote(fromToken, toToken, amount) {
     await this.init();
 
+    // ─── Mainnet QuickSwap Algebra V4 quotes ───
+    const isMainnet = await this.isMainnet();
+    const isMainnetToken = (sym) => sym === 'SOMI' || sym === 'WSOMI' || 
+      (SWAP_CONFIG.tokenInfo[sym] && SWAP_CONFIG.tokenInfo[sym].network === 'mainnet');
+    
+    if (isMainnet || (isMainnetToken(fromToken) && isMainnetToken(toToken))) {
+      // SOMI ↔ WSOMI wrapping is 1:1, handled separately by wrapSOMI/unwrapWSOMI
+      if ((fromToken === 'SOMI' && toToken === 'WSOMI') || (fromToken === 'WSOMI' && toToken === 'SOMI')) {
+        return {
+          fromToken,
+          toToken,
+          inputAmount: amount,
+          outputAmount: parseFloat(amount).toFixed(4),
+          rate: '1.0000',
+          priceImpact: '0%',
+          fee: '0',
+          estimated: false
+        };
+      }
+
+      // Use WSOMI address for native SOMI in QuickSwap
+      const tokenInAddress = (fromToken === 'SOMI') 
+        ? ethers.getAddress(SWAP_CONFIG.tokens.WSOMI)
+        : ethers.getAddress(this.getTokenAddress(fromToken));
+      const tokenOutAddress = (toToken === 'SOMI')
+        ? ethers.getAddress(SWAP_CONFIG.tokens.WSOMI)
+        : ethers.getAddress(this.getTokenAddress(toToken));
+
+      if (!tokenInAddress || !tokenOutAddress) {
+        throw new Error('Token not supported');
+      }
+      if (tokenInAddress === tokenOutAddress) {
+        throw new Error('Cannot swap same token');
+      }
+
+      try {
+        const fromDecimals = this.getDecimals(fromToken === 'SOMI' ? 'SOMI' : fromToken);
+        const toDecimals = this.getDecimals(toToken === 'SOMI' ? 'SOMI' : toToken);
+        const quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, amount, fromDecimals);
+        const outputAmount = ethers.formatUnits(quoteResult.amountOut, toDecimals);
+        const rate = (parseFloat(outputAmount) / parseFloat(amount)).toFixed(4);
+        // Fee from Algebra is in hundredths of a bip: 3000 = 0.3%
+        const feePercent = Number(quoteResult.fee) / 1000000;
+        const feeAmount = (parseFloat(amount) * feePercent).toFixed(4);
+
+        return {
+          fromToken,
+          toToken,
+          inputAmount: amount,
+          outputAmount: parseFloat(outputAmount).toFixed(4),
+          rate,
+          priceImpact: '< 0.5%',
+          fee: feeAmount,
+          estimated: false
+        };
+      } catch (quoteError) {
+        console.error('QuickSwap quote failed:', quoteError);
+        // Fallback
+        const pairKey = `${fromToken}-${toToken}`;
+        const reversePairKey = `${toToken}-${fromToken}`;
+        let estimatedRate = SWAP_CONFIG.fallbackRates[pairKey];
+        if (!estimatedRate && SWAP_CONFIG.fallbackRates[reversePairKey]) {
+          estimatedRate = 1 / SWAP_CONFIG.fallbackRates[reversePairKey];
+        }
+        estimatedRate = estimatedRate || 1.0;
+
+        const outputAmount = (parseFloat(amount) * estimatedRate * (1 - SWAP_CONFIG.settings.fee)).toFixed(4);
+        const feeAmount = (parseFloat(amount) * SWAP_CONFIG.settings.fee).toFixed(4);
+
+        return {
+          fromToken,
+          toToken,
+          inputAmount: amount,
+          outputAmount,
+          rate: estimatedRate.toFixed(4),
+          priceImpact: '< 10%',
+          fee: feeAmount,
+          estimated: true
+        };
+      }
+    }
+
+    // ─── Testnet Uniswap V2 quotes (legacy) ───
     const tokenInAddress = this.getTokenAddress(fromToken === 'STT' ? 'WSTT' : fromToken);
     const tokenOutAddress = this.getTokenAddress(toToken === 'STT' ? 'WSTT' : toToken);
 
@@ -556,6 +921,24 @@ class SwapServiceClass {
       throw new Error('Please connect your wallet first');
     }
 
+    // ─── Mainnet: route to QuickSwap Algebra V4 ───
+    const isMainnet = await this.isMainnet();
+    const isMainnetToken = (sym) => sym === 'SOMI' || sym === 'WSOMI' ||
+      (SWAP_CONFIG.tokenInfo[sym] && SWAP_CONFIG.tokenInfo[sym].network === 'mainnet');
+
+    if (isMainnet || (isMainnetToken(fromToken) && isMainnetToken(toToken))) {
+      // SOMI ↔ WSOMI wrapping is still handled by wrapSOMI/unwrapWSOMI
+      if (fromToken === 'SOMI' && toToken === 'WSOMI') {
+        return this.wrapSOMI(amount);
+      }
+      if (fromToken === 'WSOMI' && toToken === 'SOMI') {
+        return this.unwrapWSOMI(amount);
+      }
+      // All other mainnet swaps via QuickSwap
+      return this.quickSwapTokens(fromToken, toToken, amount);
+    }
+
+    // ─── Testnet: Uniswap V2 (legacy) ───
     // Ensure MetaMask is on Somnia network
     await this.checkNetwork();
 
@@ -723,7 +1106,7 @@ class SwapServiceClass {
    */
   async getSupportedTokens() {
     // Return all tokens (mainnet and testnet) - user will select in popup
-    const tokens = ['SOMI', 'WSOMI', 'STT', 'USDT'];
+    const tokens = SWAP_CONFIG.supportedTokens;
     
     return tokens.map(symbol => ({
       symbol,

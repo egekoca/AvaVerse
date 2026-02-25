@@ -154,12 +154,15 @@ export class SwapHandler {
     let overlay = document.getElementById('swap-selector-overlay');
     let closeBtn;
     
-    // Token listesi - hem mainnet hem testnet
+    // Token listesi - hem mainnet hem testnet (QuickSwap official Somnia list)
     const tokens = [
       { symbol: 'SOMI', network: 'mainnet', logo: '/somniablack.png', chainLogo: '/somniablack.png', name: 'Somnia Token' },
       { symbol: 'WSOMI', network: 'mainnet', logo: '/somniablack.png', chainLogo: '/somniablack.png', name: 'Wrapped Somnia Token' },
+      { symbol: 'USDC', network: 'mainnet', logo: 'https://raw.githubusercontent.com/QuickSwap/quickswap-default-token-list/main/assets/USDC.png', chainLogo: '/somniablack.png', name: 'USD Coin' },
+      { symbol: 'USDT', network: 'mainnet', logo: 'https://raw.githubusercontent.com/QuickSwap/quickswap-default-token-list/main/assets/USDT.webp', chainLogo: '/somniablack.png', name: 'Tether USD' },
+      { symbol: 'WETH', network: 'mainnet', logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2/logo.png', chainLogo: '/somniablack.png', name: 'Wrapped Ether' },
       { symbol: 'STT', network: 'testnet', logo: '/somniablack.png', chainLogo: '/somniablack.png', name: 'Somnia Token', icon: 'S' },
-      { symbol: 'USDT', network: 'testnet', logo: '/somniablack.png', chainLogo: '/somniablack.png', name: 'Tether USD', icon: 'U' }
+      { symbol: 'tUSDT', network: 'testnet', logo: '/somniablack.png', chainLogo: '/somniablack.png', name: 'Tether USD (Testnet)', icon: 'U' }
     ];
     
     if (!overlay) {

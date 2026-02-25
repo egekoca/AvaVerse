@@ -1,23 +1,39 @@
 /**
  * Swap Configuration
  * Token addresses, router address, and ABIs for Somnia Network
+ * 
+ * Testnet: Uniswap V2 Router (STT ↔ USDT)
+ * Mainnet: QuickSwap Algebra V4 (multi-pair via SwapRouter) + WETH9 wrap/unwrap
  */
 
 export const SWAP_CONFIG = {
-  // Uniswap V2 Router address on Somnia Testnet
-  // Factory address is fetched dynamically from router.factory()
+  // ──────────────────────────────────────────
+  // Testnet - Uniswap V2 Router (legacy)
+  // ──────────────────────────────────────────
   router: '0x8779b407ab9B91901df322B7d4226a3a059ABe76',
   
-  // Token addresses (Somnia Testnet)
+  // ──────────────────────────────────────────
+  // Mainnet - QuickSwap Algebra V4 Contracts
+  // ──────────────────────────────────────────
+  quickswap: {
+    swapRouter: '0x1582f6f3D26658F7208A799Be46e34b1f366CE44',
+    quoterV2: '0xcB68373404a835268D3ED76255C8148578A82b77',
+    factory: '0x0ccff3D02A3a200263eC4e0Fdb5E60a56721B8Ae',
+    poolDeployer: '0x0000000000000000000000000000000000000000', // Algebra V4 uses zero address for deployer in quote/swap params
+  },
+  
+  // Token addresses
   tokens: {
+    // ── Testnet tokens ──
     STT: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', // Native token placeholder (Testnet)
     WSTT: '0xF22eF0085f6511f70b01a68F360dCc56261F768a', // Wrapped STT (Testnet)
-    USDT: '0xDa4FDE38bE7a2b959BF46E032ECfA21e64019b76', // USDT on Somnia (Testnet)
-    USDC: '0x0000000000000000000000000000000000000000', // USDC placeholder
-    WETH: '0x0000000000000000000000000000000000000000', // WETH placeholder
-    // Mainnet tokens
+    tUSDT: '0xDa4FDE38bE7a2b959BF46E032ECfA21e64019b76', // USDT on Somnia Testnet
+    // ── Mainnet tokens (QuickSwap official list) ──
     SOMI: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', // Native SOMI (Mainnet)
-    WSOMI: '0x046EDe9564A72571df6F5e44d0405360c0f4dCab' // Wrapped SOMI (Mainnet) - WETH9 contract
+    WSOMI: '0x046EDe9564A72571df6F5e44d0405360c0f4dCab', // Wrapped SOMI (Mainnet) - WETH9 contract
+    USDC: '0x28BEc7E30E6faee657a03e19Bf1128AaD7632A00', // USD Coin on Somnia Mainnet (6 decimals)
+    USDT: '0x67B302E35Aef5EEE8c32D934F5856869EF428330', // Tether USD on Somnia Mainnet (6 decimals)
+    WETH: '0x936Ab8C674bcb567CD5dEB85D8A216494704E9D8'  // Wrapped Ether on Somnia Mainnet (18 decimals)
   },
   
   // WETH9 contract for wrapping native SOMI to WSOMI (Mainnet)
@@ -25,14 +41,15 @@ export const SWAP_CONFIG = {
   
   // Token display info
   tokenInfo: {
+    // ── Testnet ──
     STT: { 
       symbol: 'STT', 
       name: 'Somnia Token', 
       icon: 'S', 
       decimals: 18,
       network: 'testnet',
-      logo: '/somniablack.png', // Will be grayed out for testnet
-      chainLogo: '/somniablack.png' // Will be grayed out
+      logo: '/somniablack.png',
+      chainLogo: '/somniablack.png'
     },
     WSTT: { 
       symbol: 'WSTT', 
@@ -41,15 +58,16 @@ export const SWAP_CONFIG = {
       decimals: 18,
       network: 'testnet'
     },
-    USDT: { 
-      symbol: 'USDT', 
-      name: 'Tether USD', 
+    tUSDT: { 
+      symbol: 'tUSDT', 
+      name: 'Tether USD (Testnet)', 
       icon: 'U', 
       decimals: 18,
       network: 'testnet',
-      logo: '/somniablack.png', // Will be grayed out for testnet
-      chainLogo: '/somniablack.png' // Will be grayed out
+      logo: '/somniablack.png',
+      chainLogo: '/somniablack.png'
     },
+    // ── Mainnet ──
     SOMI: { 
       symbol: 'SOMI', 
       name: 'Somnia Token', 
@@ -67,13 +85,40 @@ export const SWAP_CONFIG = {
       network: 'mainnet',
       logo: '/somniablack.png',
       chainLogo: '/somniablack.png'
+    },
+    USDC: {
+      symbol: 'USDC',
+      name: 'USD Coin',
+      icon: '$',
+      decimals: 6,
+      network: 'mainnet',
+      logo: 'https://raw.githubusercontent.com/QuickSwap/quickswap-default-token-list/main/assets/USDC.png',
+      chainLogo: '/somniablack.png'
+    },
+    USDT: {
+      symbol: 'USDT',
+      name: 'Tether USD',
+      icon: '₮',
+      decimals: 6,
+      network: 'mainnet',
+      logo: 'https://raw.githubusercontent.com/QuickSwap/quickswap-default-token-list/main/assets/USDT.webp',
+      chainLogo: '/somniablack.png'
+    },
+    WETH: {
+      symbol: 'WETH',
+      name: 'Wrapped Ether',
+      icon: 'Ξ',
+      decimals: 18,
+      network: 'mainnet',
+      logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2/logo.png',
+      chainLogo: '/somniablack.png'
     }
   },
   
-  // Supported swap pairs (for UI dropdown)
-  // Testnet: STT ↔ USDT
-  // Mainnet: SOMI ↔ WSOMI (wrapping)
-  supportedTokens: ['STT', 'USDT', 'SOMI', 'WSOMI'],
+  // Supported swap tokens (for UI dropdown)
+  // Testnet: STT ↔ tUSDT
+  // Mainnet: SOMI, WSOMI, USDC, USDT, WETH (QuickSwap Algebra V4)
+  supportedTokens: ['SOMI', 'WSOMI', 'USDC', 'USDT', 'WETH', 'STT', 'tUSDT'],
   
   // Swap settings
   settings: {
@@ -84,7 +129,6 @@ export const SWAP_CONFIG = {
   },
   
   // Fallback rates (when router query fails)
-  // Based on actual swap: 2 STT → 7.08 USDT (1 STT ≈ 3.54 USDT)
   fallbackRates: {
     'STT-USDT': 3.5,     // 1 STT = 3.5 USDT
     'USDT-STT': 0.285,   // 1 USDT = 0.285 STT
@@ -102,6 +146,10 @@ export const ERC20_ABI = [
   'function symbol() view returns (string)',
   'function decimals() view returns (uint8)'
 ];
+
+// ──────────────────────────────────────────
+// Testnet ABIs (Uniswap V2 - legacy)
+// ──────────────────────────────────────────
 
 // Uniswap V2 Factory ABI (minimal)
 export const UNISWAP_FACTORY_ABI = [
@@ -133,6 +181,52 @@ export const UNISWAP_ROUTER_ABI = [
   'function swapETHForExactTokens(uint amountOut, address[] calldata path, address to, uint deadline) payable returns (uint[] memory amounts)',
   'function swapTokensForExactETH(uint amountOut, uint amountIn, address[] calldata path, address to, uint deadline) returns (uint[] memory amounts)',
   'function swapTokensForExactTokens(uint amountOut, uint amountInMax, address[] calldata path, address to, uint deadline) returns (uint[] memory amounts)'
+];
+
+// ──────────────────────────────────────────
+// Mainnet ABIs (QuickSwap Algebra V4)
+// ──────────────────────────────────────────
+
+// Algebra V4 SwapRouter ABI
+// Uses exactInputSingle for single-hop swaps (tokenA → tokenB)
+// Uses exactInput for multi-hop swaps (tokenA → tokenB → tokenC)
+export const ALGEBRA_SWAP_ROUTER_ABI = [
+  // exactInputSingle - swap exact amount in for as much as possible out (single pool)
+  'function exactInputSingle(tuple(address tokenIn, address tokenOut, address deployer, address recipient, uint256 deadline, uint256 amountIn, uint256 amountOutMinimum, uint160 limitSqrtPrice) params) payable returns (uint256 amountOut)',
+  // exactInput - multi-hop swap with encoded path
+  'function exactInput(tuple(bytes path, address recipient, uint256 deadline, uint256 amountIn, uint256 amountOutMinimum) params) payable returns (uint256 amountOut)',
+  // exactOutputSingle - swap as little as possible for exact output (single pool)
+  'function exactOutputSingle(tuple(address tokenIn, address tokenOut, address deployer, address recipient, uint256 deadline, uint256 amountOut, uint256 amountInMaximum, uint160 limitSqrtPrice) params) payable returns (uint256 amountIn)',
+  // exactOutput - multi-hop exact output swap with encoded path
+  'function exactOutput(tuple(bytes path, address recipient, uint256 deadline, uint256 amountOut, uint256 amountInMaximum) params) payable returns (uint256 amountIn)',
+  // exactInputSingle supporting fee-on-transfer tokens
+  'function exactInputSingleSupportingFeeOnTransferTokens(tuple(address tokenIn, address tokenOut, address deployer, address recipient, uint256 deadline, uint256 amountIn, uint256 amountOutMinimum, uint160 limitSqrtPrice) params) payable returns (uint256 amountOut)',
+  // Refund leftover native tokens after swap
+  'function refundNativeToken() payable',
+  // Unwrap wrapped native token and send to recipient
+  'function unwrapWNativeToken(uint256 amountMinimum, address recipient) payable',
+  // Multicall for batching multiple operations
+  'function multicall(bytes[] calldata data) payable returns (bytes[] memory results)'
+];
+
+// Algebra V4 QuoterV2 ABI
+// Used to get swap quotes off-chain (not gas consuming, uses staticCall)
+export const ALGEBRA_QUOTER_V2_ABI = [
+  // quoteExactInputSingle - quote for single pool swap
+  'function quoteExactInputSingle(tuple(address tokenIn, address tokenOut, address deployer, uint256 amountIn, uint160 limitSqrtPrice) params) returns (uint256 amountOut, uint256 amountIn, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate, uint16 fee)',
+  // quoteExactInput - quote for multi-hop swap
+  'function quoteExactInput(bytes path, uint256 amountInRequired) returns (uint256[] amountOutList, uint256[] amountInList, uint160[] sqrtPriceX96AfterList, uint32[] initializedTicksCrossedList, uint256 gasEstimate, uint16[] feeList)',
+  // quoteExactOutputSingle - quote for exact output single pool
+  'function quoteExactOutputSingle(tuple(address tokenIn, address tokenOut, address deployer, uint256 amount, uint160 limitSqrtPrice) params) returns (uint256 amountOut, uint256 amountIn, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate, uint16 fee)',
+  // quoteExactOutput - quote for multi-hop exact output
+  'function quoteExactOutput(bytes path, uint256 amountOutRequired) returns (uint256[] amountOutList, uint256[] amountInList, uint160[] sqrtPriceX96AfterList, uint32[] initializedTicksCrossedList, uint256 gasEstimate, uint16[] feeList)'
+];
+
+// Algebra V4 Factory ABI
+// Used to check if a pool exists for a token pair
+export const ALGEBRA_FACTORY_ABI = [
+  'function poolByPair(address tokenA, address tokenB) view returns (address pool)',
+  'function computePoolAddress(address deployer, address token0, address token1) view returns (address pool)'
 ];
 
 // WETH9 ABI (for wrapping/unwrapping native tokens)
