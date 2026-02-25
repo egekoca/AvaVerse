@@ -640,6 +640,42 @@ export async function cashout(req, res) {
   }
 }
 
+/**
+ * POST /api/game/voidrun/abandon
+ * Mark a stale game (never paid on-chain) as abandoned so it doesn't block new games.
+ */
+export async function abandonGame(req, res) {
+  try {
+    const { preliminaryGameId, playerAddress } = req.body;
+    if (!preliminaryGameId || !playerAddress) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const game = await getGameFromStore(preliminaryGameId);
+    if (!game) return res.status(404).json({ error: 'Game not found' });
+
+    const authCheck = validatePlayerAddress(game, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    if (game.isGameOver) {
+      return res.json({ success: true, message: 'Game already over' });
+    }
+
+    // Only allow abandoning games at row 0 with no moves
+    if (game.currentRow !== 0 || (game.selectedTiles && game.selectedTiles.length > 0)) {
+      return res.status(400).json({ error: 'Can only abandon games with no moves' });
+    }
+
+    game.isGameOver = true;
+    await saveGameToStore(preliminaryGameId, game);
+
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('VoidRun abandonGame error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
 export async function lose(req, res) {
   try {
     const { onChainGameId, gameState, preliminaryGameId, playerAddress } = req.body;
@@ -802,42 +838,73 @@ export async function getLastGame(req, res) {
       return res.json({ game: null });
     }
 
-    const { data: row, error } = await supabase
+    // Priority: return the most recent IN-PROGRESS game first
+    // Exclude stale games: row 0 with no moves created more than 10 minutes ago
+    const { data: activeRows } = await supabase
       .from(VOIDRUN_TABLE)
       .select('*')
       .eq('player_address', playerAddress)
+      .eq('is_game_over', false)
       .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(5);
 
-    if (error) {
-      console.warn('[VoidRun] getLastGame query failed:', error.message);
-      return res.json({ game: null });
+    const staleThreshold = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    let row = null;
+    for (const r of (activeRows || [])) {
+      const hasMoves = r.selected_tiles && JSON.parse(r.selected_tiles || '[]').length > 0;
+      const isAtRow0 = (r.current_row ?? 0) === 0;
+      const isOld = r.created_at < staleThreshold;
+      if (isAtRow0 && !hasMoves && isOld) {
+        // Auto-abandon stale game
+        await supabase.from(VOIDRUN_TABLE).update({ is_game_over: true }).eq('id', r.id);
+        continue;
+      }
+      row = r;
+      break;
     }
+
+    // If no active game, return the most recent finished game
     if (!row) {
-      return res.json({ game: null });
+      const { data: lastRow, error } = await supabase
+        .from(VOIDRUN_TABLE)
+        .select('*')
+        .eq('player_address', playerAddress)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        console.warn('[VoidRun] getLastGame query failed:', error.message);
+        return res.json({ game: null });
+      }
+      if (!lastRow) {
+        return res.json({ game: null });
+      }
+
+      const game = rowToGame(lastRow);
+      const baseGameConfig = createGameConfig(game.rowConfigs);
+      const payload = { ...game, rows: baseGameConfig.rows };
+
+      if (game.isGameOver) {
+        const { data: resultRow } = await supabase
+          .from(VOIDRUN_RESULTS_TABLE)
+          .select('status, multiplier, payout_amount')
+          .eq('preliminary_game_id', game.preliminaryGameId)
+          .limit(1)
+          .maybeSingle();
+        if (resultRow) {
+          payload.outcome = resultRow.status;
+          payload.multiplier = resultRow.multiplier != null ? Number(resultRow.multiplier) : undefined;
+          payload.payoutAmount = resultRow.payout_amount || undefined;
+        }
+      }
+
+      return res.json({ game: payload });
     }
 
     const game = rowToGame(row);
     const baseGameConfig = createGameConfig(game.rowConfigs);
-    const payload = {
-      ...game,
-      rows: baseGameConfig.rows,
-    };
-
-    if (game.isGameOver) {
-      const { data: resultRow } = await supabase
-        .from(VOIDRUN_RESULTS_TABLE)
-        .select('status, multiplier, payout_amount')
-        .eq('preliminary_game_id', game.preliminaryGameId)
-        .limit(1)
-        .maybeSingle();
-      if (resultRow) {
-        payload.outcome = resultRow.status;
-        payload.multiplier = resultRow.multiplier != null ? Number(resultRow.multiplier) : undefined;
-        payload.payoutAmount = resultRow.payout_amount || undefined;
-      }
-    }
+    const payload = { ...game, rows: baseGameConfig.rows };
 
     return res.json({ game: payload });
   } catch (error) {

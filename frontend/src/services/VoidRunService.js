@@ -165,6 +165,16 @@ export async function lose(onChainGameId, gameState, preliminaryGameId, playerAd
 }
 
 /**
+ * Abandon a stale game (row 0, no moves, never paid on-chain)
+ */
+export async function abandonGame(preliminaryGameId, playerAddress) {
+  return request('/abandon', {
+    method: 'POST',
+    body: JSON.stringify({ preliminaryGameId, playerAddress }),
+  });
+}
+
+/**
  * Get all death tile positions (only when game is over)
  */
 export async function getAllDeathTiles(preliminaryGameId, playerAddress) {

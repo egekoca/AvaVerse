@@ -190,10 +190,14 @@ export class VoidRunHandler {
         #voidrun-controls { flex-shrink: 0; margin-top: 12px; }
         .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; min-width: 0; padding: 12px 16px; margin-bottom: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
         .voidrun-board-row.current { background: rgba(0,255,100,0.18); border-color: #00ff64; box-shadow: 0 0 24px rgba(0,255,100,0.3), inset 0 0 24px rgba(0,255,100,0.06); }
+        .voidrun-board-row.won-at { background: rgba(255,170,0,0.15); border-color: #ffaa00; box-shadow: 0 0 16px rgba(255,170,0,0.2); }
+        .voidrun-board-row.lost-at { background: rgba(255,80,80,0.15); border-color: #ff5050; box-shadow: 0 0 16px rgba(255,80,80,0.2); }
         .voidrun-board-row.past { background: rgba(50,58,68,0.7); border-color: rgba(255,255,255,0.2); }
         .voidrun-board-row.future { opacity: 0.55; border-color: rgba(255,255,255,0.08); background: rgba(25,28,34,0.7); }
         .voidrun-row-mult { width: 64px; min-width: 64px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
         .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 10px rgba(0,255,100,0.6); }
+        .voidrun-board-row.won-at .voidrun-row-mult { color: #ffaa00; text-shadow: 0 0 8px rgba(255,170,0,0.5); }
+        .voidrun-board-row.lost-at .voidrun-row-mult { color: #ff5050; text-shadow: 0 0 8px rgba(255,80,80,0.5); }
         .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.9); }
         .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.45); }
         .voidrun-row-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
@@ -293,7 +297,7 @@ export class VoidRunHandler {
         }
         leaderboardListEl.innerHTML = entries.map((e) => `
           <div class="voidrun-lb-row">
-            <span class="voidrun-lb-rank">#${e.rank}</span>
+            <span class="voidrun-lb-rank">${e.rank}</span>
             <span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span>
             <span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span>
           </div>
@@ -538,20 +542,25 @@ export class VoidRunHandler {
       // Lost: show board with marked tiles (safe ✓ and death ✕) and elimination warning
       const sel = Array.isArray(game.selectedTiles) ? game.selectedTiles : [];
       const deathTiles = Array.isArray(game.deathTiles) ? game.deathTiles : [];
-      const lostAtRow = sel.length > 0 ? Number(sel[sel.length - 1].row) : (game.currentRow != null ? Math.max(0, game.currentRow - 1) : 0);
-      const lostAtTile = sel.length > 0 ? Number(sel[sel.length - 1].tile) : (deathTiles[lostAtRow]?.position ?? 0);
+
+      // Death row = game.currentRow (backend does NOT increment currentRow on death)
+      const deathRow = game.currentRow ?? (sel.length > 0 ? sel.length : 0);
+      const deathTileRaw = deathTiles[deathRow];
+      const deathTilePos = typeof deathTileRaw === 'number' ? deathTileRaw : (deathTileRaw?.position ?? 0);
 
       this.revealedRows = new Map();
-      sel.forEach((s, i) => {
+      // Reveal safe tiles on passed rows
+      sel.forEach((s) => {
         const row = Number(s.row);
         const tile = Number(s.tile);
-        const isDeathRow = i === sel.length - 1;
-        const deathPos = deathTiles[row]?.position;
-        this.revealedRows.set(row, { selected: tile, ...(isDeathRow && deathPos !== undefined ? { death: deathPos } : {}) });
+        this.revealedRows.set(row, { selected: tile });
       });
+      // Reveal the death tile on the actual death row
+      this.revealedRows.set(deathRow, { selected: deathTilePos, death: deathTilePos });
+
       this.isGameOverLost = true;
-      this.lostAtRow = lostAtRow;
-      this.lostAtTile = lostAtTile;
+      this.lostAtRow = deathRow;
+      this.lostAtTile = deathTilePos;
       this.isGameOverWon = false;
       this.selectedTile = null;
 
@@ -567,9 +576,9 @@ export class VoidRunHandler {
         betAmountNormalized = '0.001';
       }
       const gameData = { gameConfig: game.gameConfig, rows: game.rows || [], betAmount: betAmountNormalized };
-      const gameState = { currentRow: game.currentRow ?? lostAtRow + 1, selectedTiles: sel };
+      const gameState = { currentRow: deathRow, selectedTiles: sel };
       const boardHtml = this.buildBoardRowsHtml(gameData, gameState);
-      const stepLabel = game.currentRow != null ? `step ${game.currentRow}` : `row ${lostAtRow + 1}`;
+      const stepLabel = `step ${deathRow}`;
       const controlsHtml = `
         <div class="voidrun-lastgame-eliminated" role="alert">
           <span class="voidrun-lastgame-eliminated-icon">💀</span>
@@ -589,7 +598,7 @@ export class VoidRunHandler {
         gridEl.innerHTML = boardHtml;
         // Scroll so the eliminated row is in view (not the top rows)
         if (rowsLength > 0) {
-          const runScroll = () => applyBoardScroll(gridEl, lostAtRow + 1, rowsLength);
+          const runScroll = () => applyBoardScroll(gridEl, deathRow + 1, rowsLength);
           runScroll();
           requestAnimationFrame(runScroll);
           setTimeout(runScroll, 50);
@@ -619,7 +628,7 @@ export class VoidRunHandler {
       try {
         const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
         if (!entries || entries.length === 0) { leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>'; return; }
-        leaderboardListEl.innerHTML = entries.map((e) => `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">#${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`).join('');
+        leaderboardListEl.innerHTML = entries.map((e) => `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`).join('');
       } catch (e) {
         leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
       }
@@ -640,6 +649,12 @@ export class VoidRunHandler {
    * @param {string} walletAddress
    */
   async resumeGame(game, walletAddress) {
+    // Guard: never resume a finished game
+    if (game.isGameOver) {
+      await this.showLastGameResult(game, { allowNew: true });
+      return;
+    }
+
     // Normalize betAmount: convert stored wei string to ether string for UI and logic
     let betAmountNormalized = '0.001';
     try {
@@ -704,7 +719,7 @@ export class VoidRunHandler {
       try {
         const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
         if (!entries || entries.length === 0) { leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>'; return; }
-        leaderboardListEl.innerHTML = entries.map((e) => `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">#${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`).join('');
+        leaderboardListEl.innerHTML = entries.map((e) => `<div class="voidrun-lb-row"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${e.playerAddress}">${formatAddr(e.playerAddress)}</span><span class="voidrun-lb-amount">+${formatSomi(e.totalPayoutAmountEth)} SOMI</span></div>`).join('');
       } catch (e) {
         leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
       }
@@ -725,6 +740,15 @@ export class VoidRunHandler {
       this.revealedRows.set(Number(s.row), { selected: Number(s.tile) });
     });
     this.renderBoardInPlace();
+
+    // Show a brief info message so the user knows they're resuming
+    const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
+    if (msgEl) {
+      msgEl.textContent = `Resuming active game (${betAmountNormalized} SOMI bet)`;
+      msgEl.style.display = 'block';
+      msgEl.style.color = '#ffaa00';
+      setTimeout(() => { if (msgEl) { msgEl.style.display = 'none'; msgEl.textContent = ''; } }, 3000);
+    }
   }
 
   /** Returns HTML for resume layout: same structure as bet panel but with empty #voidrun-game-grid and #voidrun-controls. */
@@ -738,10 +762,14 @@ export class VoidRunHandler {
         #voidrun-controls { flex-shrink: 0; margin-top: 12px; }
         .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; min-width: 0; padding: 12px 16px; margin-bottom: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
         .voidrun-board-row.current { background: rgba(0,255,100,0.18); border-color: #00ff64; box-shadow: 0 0 24px rgba(0,255,100,0.3), inset 0 0 24px rgba(0,255,100,0.06); }
+        .voidrun-board-row.won-at { background: rgba(255,170,0,0.15); border-color: #ffaa00; box-shadow: 0 0 16px rgba(255,170,0,0.2); }
+        .voidrun-board-row.lost-at { background: rgba(255,80,80,0.15); border-color: #ff5050; box-shadow: 0 0 16px rgba(255,80,80,0.2); }
         .voidrun-board-row.past { background: rgba(50,58,68,0.7); border-color: rgba(255,255,255,0.2); }
         .voidrun-board-row.future { opacity: 0.55; border-color: rgba(255,255,255,0.08); background: rgba(25,28,34,0.7); }
         .voidrun-row-mult { width: 64px; min-width: 64px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
         .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 10px rgba(0,255,100,0.6); }
+        .voidrun-board-row.won-at .voidrun-row-mult { color: #ffaa00; text-shadow: 0 0 8px rgba(255,170,0,0.5); }
+        .voidrun-board-row.lost-at .voidrun-row-mult { color: #ff5050; text-shadow: 0 0 8px rgba(255,80,80,0.5); }
         .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.9); }
         .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.45); }
         .voidrun-row-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
@@ -826,7 +854,11 @@ export class VoidRunHandler {
     style.textContent = `
       .voidrun-lastgame-eliminated { display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 12px; background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.5); border-radius: 10px; color: #ff8a8a; font-size: 14px; }
       .voidrun-lastgame-eliminated-icon { font-size: 20px; }
-      .voidrun-result-inpanel--compact { padding: 12px 16px; margin-bottom: 0; margin-top: 0; text-align: center; background: rgba(255,80,80,0.08); border: 1px solid rgba(255,80,80,0.3); border-radius: 10px; }
+      .voidrun-lastgame-won { display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 12px; background: rgba(255,170,0,0.15); border: 1px solid rgba(255,170,0,0.5); border-radius: 10px; color: #ffcc44; font-size: 14px; }
+      .voidrun-lastgame-won-icon { font-size: 20px; }
+      .voidrun-result-inpanel--compact { padding: 12px 16px; margin-bottom: 0; margin-top: 0; text-align: center; border-radius: 10px; }
+      .voidrun-result-inpanel--compact.lost { background: rgba(255,80,80,0.08); border: 1px solid rgba(255,80,80,0.3); }
+      .voidrun-result-inpanel--compact.won { background: rgba(255,170,0,0.08); border: 1px solid rgba(255,170,0,0.3); }
       .voidrun-btn-new-inpanel { width: 100%; padding: 14px 20px; margin-top: 0; background: linear-gradient(135deg, #00ff64 0%, #00cc50 100%); color: #000; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; transition: background 0.2s, transform 0.15s, box-shadow 0.2s; box-shadow: 0 4px 16px rgba(0,255,100,0.35); }
       .voidrun-btn-new-inpanel:hover { background: linear-gradient(135deg, #33ff88 0%, #00ff64 100%); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,255,100,0.45); }
     `;
@@ -840,18 +872,33 @@ export class VoidRunHandler {
     const currentRowIndex = gameState.currentRow;
     const revealedRows = this.revealedRows instanceof Map ? this.revealedRows : new Map();
     const isGameOverLost = !!this.isGameOverLost;
+    const isGameOverWon = !!this.isGameOverWon;
+    const isGameOver = isGameOverLost || isGameOverWon;
     const lostAtRow = this.lostAtRow;
     const lostAtTile = this.lostAtTile;
     const selectedTile = this.selectedTile;
     const rowsReversed = [...rows].map((row, i) => ({ row, rowIdx: i })).reverse();
-    const activeRowIndex = isGameOverLost ? (lostAtRow != null ? lostAtRow : currentRowIndex) : currentRowIndex;
+
+    // For won games, highlight the last played row (currentRow - 1) instead of the next unplayed row
+    const displayRow = isGameOverWon ? Math.max(0, currentRowIndex - 1) : currentRowIndex;
+    const activeRowIndex = isGameOverLost ? (lostAtRow != null ? lostAtRow : currentRowIndex) : displayRow;
+
     return rowsReversed.map(({ row, rowIdx }) => {
       const isCurrent = rowIdx === activeRowIndex;
-      const isPast = rowIdx < currentRowIndex;
-      const isFuture = rowIdx > currentRowIndex;
+      const isPast = rowIdx < (isGameOverWon ? displayRow : currentRowIndex);
+      const isFuture = rowIdx > (isGameOverWon ? displayRow : currentRowIndex);
       const rev = revealedRows.get(rowIdx);
+
+      let rowCls = 'voidrun-board-row';
+      if (isCurrent && isGameOverWon) rowCls += ' won-at';
+      else if (isCurrent && isGameOverLost) rowCls += ' lost-at';
+      else if (isCurrent && !isGameOver) rowCls += ' current';
+      else if (isPast) rowCls += ' past';
+      else if (isFuture) rowCls += ' future';
+      if (isGameOver) rowCls += ' revealed';
+
       return `
-        <div class="voidrun-board-row ${isCurrent ? 'current' : ''} ${isPast ? 'past' : ''} ${isFuture ? 'future' : ''} ${isGameOverLost ? 'revealed' : ''}" data-row="${rowIdx}">
+        <div class="${rowCls}" data-row="${rowIdx}">
           <div class="voidrun-row-mult">${(row.multiplier || 0).toFixed(2)}x</div>
           <div class="voidrun-row-tiles">
             ${Array.from({ length: row.tiles }).map((_, tileIdx) => {
@@ -863,10 +910,10 @@ export class VoidRunHandler {
               if (isSelected && !isDeath) cls += ' safe';
               else if (isDeath) cls += ' death';
               if (isHitTile) cls += ' death-hit';
-              else if (isCurrent && !isGameOverLost) cls += ' clickable';
+              else if (isCurrent && !isGameOver) cls += ' clickable';
               else if (isPast && !isDeath) cls += ' past';
               else if (!isDeath) cls += ' future';
-              const disabled = !isCurrent || isGameOverLost || selectedTile !== null;
+              const disabled = !isCurrent || isGameOver || selectedTile !== null;
               return `<button type="button" class="${cls}" data-row="${rowIdx}" data-tile="${tileIdx}" ${disabled ? 'disabled' : ''}>${revealed ? (isDeath ? '✕' : '✓') : ''}</button>`;
             }).join('')}
           </div>
@@ -905,9 +952,11 @@ export class VoidRunHandler {
     if (isGameOverWon) {
       const payoutText = payoutAmount >= 0.0001 ? payoutAmount.toFixed(4) : payoutAmount.toFixed(6);
       return `
-        <div class="voidrun-result-inpanel won">
-          <h3>VoidRun Victory!</h3>
-          <p>You cashed out at <strong>${cashOutMultiplier.toFixed(2)}x</strong> · ${payoutText} SOMI</p>
+        <div class="voidrun-lastgame-won" role="alert">
+          <span class="voidrun-lastgame-won-icon">🏆</span>
+          <strong>VoidRun Victory!</strong> — Cashed out at ${cashOutMultiplier.toFixed(2)}x · ${payoutText} SOMI
+        </div>
+        <div class="voidrun-result-inpanel won voidrun-result-inpanel--compact">
           ${allowNew ? `<button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new">New Void Run</button>` : `<div style="opacity:0.9;color:rgba(255,255,255,0.8);font-size:13px;">Previous game</div>`}
         </div>
       `;
@@ -960,6 +1009,13 @@ export class VoidRunHandler {
       this.showBoard(gameData, gameState);
       return;
     }
+
+    // Remove bet panel elements that are siblings of the game grid
+    this.modal.bodyEl.querySelector('.voidrun-bet-section')?.remove();
+    this.modal.bodyEl.querySelector('.voidrun-actions')?.remove();
+    this.modal.bodyEl.querySelector('.voidrun-shuffle-row')?.remove();
+    const msgEl = this.modal.bodyEl.querySelector('#voidrun-message');
+    if (msgEl) { msgEl.style.display = 'none'; }
 
     const rowsHtml = this.buildBoardRowsHtml(gameData, gameState);
     gameGrid.id = 'voidrun-board-rows';
@@ -1074,20 +1130,31 @@ export class VoidRunHandler {
     const isFirstStep = currentRowIndex === 0;
     const revealedRows = this.revealedRows instanceof Map ? this.revealedRows : new Map();
     const isGameOverLost = !!this.isGameOverLost;
+    const isGameOverWon = !!this.isGameOverWon;
+    const isGameOver = isGameOverLost || isGameOverWon;
     const lostAtRow = this.lostAtRow;
     const lostAtTile = this.lostAtTile;
     const selectedTile = this.selectedTile;
 
-    // Render rows bottom-to-top: row 0 at bottom; when eliminated, green row stays on lost row
-    const activeRowIndex = isGameOverLost ? (lostAtRow != null ? lostAtRow : currentRowIndex) : currentRowIndex;
+    const displayRow = isGameOverWon ? Math.max(0, currentRowIndex - 1) : currentRowIndex;
+    const activeRowIndex = isGameOverLost ? (lostAtRow != null ? lostAtRow : currentRowIndex) : displayRow;
     const rowsReversed = [...rows].map((row, i) => ({ row, rowIdx: i })).reverse();
     const rowsHtml = rowsReversed.map(({ row, rowIdx }) => {
       const isCurrent = rowIdx === activeRowIndex;
-      const isPast = rowIdx < currentRowIndex;
-      const isFuture = rowIdx > currentRowIndex;
+      const isPast = rowIdx < (isGameOverWon ? displayRow : currentRowIndex);
+      const isFuture = rowIdx > (isGameOverWon ? displayRow : currentRowIndex);
       const rev = revealedRows.get(rowIdx);
+
+      let rowCls = 'voidrun-board-row';
+      if (isCurrent && isGameOverWon) rowCls += ' won-at';
+      else if (isCurrent && isGameOverLost) rowCls += ' lost-at';
+      else if (isCurrent && !isGameOver) rowCls += ' current';
+      else if (isPast) rowCls += ' past';
+      else if (isFuture) rowCls += ' future';
+      if (isGameOver) rowCls += ' revealed';
+
       return `
-        <div class="voidrun-board-row ${isCurrent ? 'current' : ''} ${isPast ? 'past' : ''} ${isFuture ? 'future' : ''} ${isGameOverLost ? 'revealed' : ''}" data-row="${rowIdx}">
+        <div class="${rowCls}" data-row="${rowIdx}">
           <div class="voidrun-row-mult">${(row.multiplier || 0).toFixed(2)}x</div>
           <div class="voidrun-row-tiles">
             ${Array.from({ length: row.tiles }).map((_, tileIdx) => {
@@ -1099,10 +1166,10 @@ export class VoidRunHandler {
               if (isSelected && !isDeath) cls += ' safe';
               else if (isDeath) cls += ' death';
               if (isHitTile) cls += ' death-hit';
-              else if (isCurrent && !isGameOverLost) cls += ' clickable';
+              else if (isCurrent && !isGameOver) cls += ' clickable';
               else if (isPast && !isDeath) cls += ' past';
               else if (!isDeath) cls += ' future';
-              const disabled = !isCurrent || isGameOverLost || selectedTile !== null;
+              const disabled = !isCurrent || isGameOver || selectedTile !== null;
               return `<button type="button" class="${cls}" data-row="${rowIdx}" data-tile="${tileIdx}" ${disabled ? 'disabled' : ''}>${revealed ? (isDeath ? '✕' : '✓') : ''}</button>`;
             }).join('')}
           </div>
@@ -1110,18 +1177,20 @@ export class VoidRunHandler {
       `;
     }).join('');
 
-    const isGameOverWon = !!this.isGameOverWon;
-
     this.modal.setContent(`
       <style>
         .voidrun-board { padding: 20px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; box-sizing: border-box; }
         #voidrun-board-rows { display: flex; flex-direction: column; gap: 8px; max-height: 58vh; min-height: 260px; overflow-x: visible; overflow-y: auto; padding: 16px 20px; align-items: stretch; width: 100%; max-width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.97) 0%, rgba(8,10,12,0.98) 100%); border: 1px solid rgba(0,255,100,0.2); border-radius: 14px; }
         .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; min-width: 0; padding: 14px 20px; margin-bottom: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
         .voidrun-board-row.current { background: rgba(0,255,100,0.18); border-color: #00ff64; box-shadow: 0 0 24px rgba(0,255,100,0.3), inset 0 0 24px rgba(0,255,100,0.06); }
+        .voidrun-board-row.won-at { background: rgba(255,170,0,0.15); border-color: #ffaa00; box-shadow: 0 0 16px rgba(255,170,0,0.2); }
+        .voidrun-board-row.lost-at { background: rgba(255,80,80,0.15); border-color: #ff5050; box-shadow: 0 0 16px rgba(255,80,80,0.2); }
         .voidrun-board-row.past { background: rgba(50,58,68,0.7); border-color: rgba(255,255,255,0.2); }
         .voidrun-board-row.future { opacity: 0.55; border-color: rgba(255,255,255,0.08); background: rgba(25,28,34,0.7); }
         .voidrun-row-mult { width: 64px; min-width: 64px; flex-shrink: 0; text-align: left; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
         .voidrun-board-row.current .voidrun-row-mult { color: #00ff64; text-shadow: 0 0 10px rgba(0,255,100,0.6); }
+        .voidrun-board-row.won-at .voidrun-row-mult { color: #ffaa00; text-shadow: 0 0 8px rgba(255,170,0,0.5); }
+        .voidrun-board-row.lost-at .voidrun-row-mult { color: #ff5050; text-shadow: 0 0 8px rgba(255,80,80,0.5); }
         .voidrun-board-row.past .voidrun-row-mult { color: rgba(255,255,255,0.9); }
         .voidrun-board-row.future .voidrun-row-mult { color: rgba(255,255,255,0.45); }
         .voidrun-row-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
@@ -1227,6 +1296,7 @@ export class VoidRunHandler {
 
   async onTileClick(gameData, gameState, rows, rowIdx, tileIdx, walletAddress) {
     if (this.selectedTile !== null) return;
+    if (this.isGameOverWon || this.isGameOverLost) return;
     this.selectedTile = { row: rowIdx, tile: tileIdx };
     const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
     const setMsg = (t) => {
@@ -1355,6 +1425,7 @@ export class VoidRunHandler {
   }
 
   async doCashOut(gameData, gameState, rows, walletAddress) {
+    if (this.isGameOverWon || this.isGameOverLost) return;
     const currentRowIndex = gameState.currentRow;
     const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
     const betWei = ethers.parseEther(gameData.betAmount || '0.001');
@@ -1393,6 +1464,7 @@ export class VoidRunHandler {
       );
 
       this.isGameOverWon = true;
+      this.isGameOver = true;
       this.renderBoardInPlace();
     } catch (e) {
       console.error('Cash out error:', e);

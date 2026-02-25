@@ -47,9 +47,8 @@ export class GameHandler {
         } else if (action === 'play-dice') {
           this.startGame('dice');
         } else if (action === 'play-voidrun') {
-          // "Play Now" should always start a NEW VoidRun game.
           if (!this.voidrunHandler) this.voidrunHandler = new VoidRunHandler(this.modal, this);
-          this.voidrunHandler.showBetPanel();
+          this.openVoidRun();
         }
       });
     });
@@ -101,38 +100,55 @@ export class GameHandler {
       this.voidrunHandler.showBetPanel();
       return;
     }
-    try {
-      const { game } = await VoidRunService.getLastGame(walletAddress);
-      if (!game) {
-        this.voidrunHandler.showBetPanel();
-        return;
-      }
-      if (game.isGameOver) {
-        await this.voidrunHandler.showLastGameResult(game);
-        return;
-      }
-      // Skip stale games: created on backend but never paid on-chain (TX rejected)
-      const selectedCount = (game.selectedTiles || []).length;
-      const currentRow = game.currentRow ?? 0;
-      if (currentRow === 0 && selectedCount === 0) {
-        try {
-          const provider = new ethers.BrowserProvider(window.ethereum);
-          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, provider);
-          const onChainId = await contract.getOnChainGameId(game.preliminaryGameId);
-          if (!onChainId || onChainId === 0n) {
-            this.voidrunHandler.showBetPanel();
-            return;
-          }
-        } catch {
+
+    // Loop to skip and abandon stale games until we find a valid one or none
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const { game } = await VoidRunService.getLastGame(walletAddress);
+        if (!game) {
           this.voidrunHandler.showBetPanel();
           return;
         }
+        if (game.isGameOver) {
+          await this.voidrunHandler.showLastGameResult(game, { allowNew: true });
+          return;
+        }
+
+        const selectedCount = (game.selectedTiles || []).length;
+        const currentRow = game.currentRow ?? 0;
+
+        // Stale game: row 0, no moves — check if paid on-chain
+        if (currentRow === 0 && selectedCount === 0) {
+          let isStale = true;
+          try {
+            const provider = new ethers.BrowserProvider(window.ethereum);
+            const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, provider);
+            const onChainId = await contract.getOnChainGameId(game.preliminaryGameId);
+            if (onChainId && onChainId !== 0n) {
+              isStale = false;
+            }
+          } catch { /* assume stale on error */ }
+
+          if (isStale) {
+            // Abandon this stale game in DB so it doesn't block future queries
+            try {
+              await VoidRunService.abandonGame(game.preliminaryGameId, walletAddress);
+            } catch { /* ignore abandon errors */ }
+            continue; // retry to find next game
+          }
+        }
+
+        await this.voidrunHandler.resumeGame(game, walletAddress);
+        return;
+      } catch (e) {
+        console.warn('VoidRun getLastGame failed, showing bet panel', e);
+        this.voidrunHandler.showBetPanel();
+        return;
       }
-      await this.voidrunHandler.resumeGame(game, walletAddress);
-    } catch (e) {
-      console.warn('VoidRun getLastGame failed, showing bet panel', e);
-      this.voidrunHandler.showBetPanel();
     }
+
+    // After max attempts, just show bet panel
+    this.voidrunHandler.showBetPanel();
   }
 
   /**
@@ -740,6 +756,9 @@ export class GameHandler {
         } else if (payout) {
           const v = Number(payout) ? (Number(payout) / 1e18) : 0;
           display = `${v.toFixed(3)} SOMI`;
+        } else if (!g.isGameOver) {
+          display = 'IN PROGRESS';
+          color = '#ffaa00';
         }
         gameRows.push({
           ts: dateObj.getTime() || 0,
@@ -823,7 +842,8 @@ export class GameHandler {
                 if (game.isGameOver) {
                   this.voidrunHandler.showLastGameResult(game, { allowNew: false });
                 } else {
-                  await this.voidrunHandler.resumeGame(game, this.modal.walletAddress);
+                  // Game still in progress — open VoidRun normally (will resume via getLastGame)
+                  this.openVoidRun();
                 }
               } else {
                 this.modal.showMessage('Game details not available', 'warning');

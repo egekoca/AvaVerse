@@ -9,6 +9,7 @@ import {
   selectTile,
   cashout,
   lose,
+  abandonGame,
   shuffle,
   reshuffle,
   getAllDeathTiles,
@@ -32,6 +33,7 @@ router.post('/create', create);
 router.post('/selectTile', selectTile);
 router.post('/cashout', cashout);
 router.post('/lose', lose);
+router.post('/abandon', abandonGame);
 router.post('/shuffle', shuffle);
 router.post('/reshuffle', reshuffle);
 router.post('/getAllDeathTiles', getAllDeathTiles);
