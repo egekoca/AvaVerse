@@ -264,6 +264,28 @@ export function buildLendingTower(group) {
   
   group.userData.animItem = logoContainer;
 
+  // "LEND" text on building surface (single face)
+  const surfCanvas = document.createElement('canvas');
+  surfCanvas.width = 256;
+  surfCanvas.height = 128;
+  const sCtx = surfCanvas.getContext('2d');
+  sCtx.clearRect(0, 0, 256, 128);
+  sCtx.shadowColor = '#ff0088';
+  sCtx.shadowBlur = 20;
+  sCtx.fillStyle = '#ff0088';
+  sCtx.font = 'bold 90px Arial';
+  sCtx.textAlign = 'center';
+  sCtx.textBaseline = 'middle';
+  for (let k = 0; k < 3; k++) sCtx.fillText('LEND', 128, 64);
+  const surfTex = new THREE.CanvasTexture(surfCanvas);
+  const surfMat = new THREE.MeshBasicMaterial({ map: surfTex, transparent: true, side: THREE.DoubleSide, fog: false, depthWrite: false });
+
+  const surfSign = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), surfMat);
+  surfSign.position.set(0, 14, 17.5);
+  surfSign.rotation.y = 0;
+  setAlwaysVisible(surfSign);
+  group.add(surfSign);
+
   const neonText = createNeonText('LEND', 0xff0088, 90);
   group.add(neonText);
 }
@@ -490,6 +512,28 @@ export function buildMintLab(group) {
   beacon.position.y = 42;
   setAlwaysVisible(beacon);
   group.add(beacon);
+
+  // "NFT" text on building surface (single face, like SWAP/GAME buildings)
+  const surfCanvas = document.createElement('canvas');
+  surfCanvas.width = 256;
+  surfCanvas.height = 128;
+  const sCtx = surfCanvas.getContext('2d');
+  sCtx.clearRect(0, 0, 256, 128);
+  sCtx.shadowColor = '#00ff88';
+  sCtx.shadowBlur = 20;
+  sCtx.fillStyle = '#00ff88';
+  sCtx.font = 'bold 90px Arial';
+  sCtx.textAlign = 'center';
+  sCtx.textBaseline = 'middle';
+  for (let k = 0; k < 3; k++) sCtx.fillText('NFT', 128, 64);
+  const surfTex = new THREE.CanvasTexture(surfCanvas);
+  const surfMat = new THREE.MeshBasicMaterial({ map: surfTex, transparent: true, side: THREE.DoubleSide, fog: false, depthWrite: false });
+
+  const surfSign = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), surfMat);
+  surfSign.position.set(0, 14, 18.5);
+  surfSign.rotation.y = 0;
+  setAlwaysVisible(surfSign);
+  group.add(surfSign);
 
   const neonText = createNeonText('NFT', 0x00ff88, 52);
   group.add(neonText);
