@@ -3,8 +3,14 @@
  * All requests go to backend /api/game/voidrun/*
  */
 import { VOIDRUN_CONFIG } from '../config/voidrun.config.js';
+import { AuthService } from './AuthService.js';
 
 const { API_PREFIX } = VOIDRUN_CONFIG;
+
+function getAuthHeaders() {
+  const token = AuthService.getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 async function request(path, options = {}) {
   const url = path.startsWith('http') ? path : `${API_PREFIX}${path}`;
@@ -12,6 +18,7 @@ async function request(path, options = {}) {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...getAuthHeaders(),
       ...options.headers,
     },
   });
@@ -33,25 +40,19 @@ export async function getPotLimits() {
 }
 
 /**
- * Get the most recent game for a player (for resume or last-game result screen).
+ * Get the most recent game for the authenticated player (for resume or last-game result screen).
  * Returns { game: null } if no game, or { game: { preliminaryGameId, gameConfig, rows, currentRow, selectedTiles, isGameOver, outcome?, ... } }.
- * @param {string} playerAddress - Wallet address (will be normalized by backend)
  */
-export async function getLastGame(playerAddress) {
-  if (!playerAddress) return { game: null };
-  const qs = `playerAddress=${encodeURIComponent(playerAddress)}`;
-  return request(`/last-game?${qs}`);
+export async function getLastGame() {
+  return request('/last-game');
 }
 
 /**
- * Get games list for a player
- * @param {string} playerAddress
+ * Get games list for the authenticated player
  * @param {number} limit
  */
-export async function getGamesByPlayer(playerAddress, limit = 50) {
-  if (!playerAddress) return { games: [] };
-  const qs = `playerAddress=${encodeURIComponent(playerAddress)}&limit=${encodeURIComponent(limit)}`;
-  return request(`/games?${qs}`);
+export async function getGamesByPlayer(limit = 50) {
+  return request(`/games?limit=${encodeURIComponent(limit)}`);
 }
 
 /**

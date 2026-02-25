@@ -1,8 +1,15 @@
 /**
  * Coinflip service - communicates with backend coinflip endpoints
  */
+import { AuthService } from './AuthService.js';
+
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 const API_PREFIX = `${API_BASE}/game/coinflip`;
+
+function getAuthHeaders() {
+  const token = AuthService.getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 async function request(path, options = {}) {
   const url = path.startsWith('http') ? path : `${API_PREFIX}${path}`;
@@ -10,6 +17,7 @@ async function request(path, options = {}) {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...getAuthHeaders(),
       ...options.headers,
     },
   });
@@ -32,7 +40,7 @@ async function request(path, options = {}) {
 export async function createGame(playerAddress, betAmount, choice) {
   return request('/create', {
     method: 'POST',
-    body: JSON.stringify({ playerAddress, betAmount, choice }),
+    body: JSON.stringify({ betAmount, choice }),
   });
 }
 
@@ -45,21 +53,16 @@ export async function createGame(playerAddress, betAmount, choice) {
 export async function resolveGame(preliminaryGameId, playerAddress, onChainGameId) {
   return request('/resolve', {
     method: 'POST',
-    body: JSON.stringify({ preliminaryGameId, playerAddress, onChainGameId }),
+    body: JSON.stringify({ preliminaryGameId, onChainGameId }),
   });
 }
 
 /**
- * Get coinflip games with merged results for a player
- * @param {string} playerAddress
+ * Get coinflip games with merged results for the authenticated player
  * @param {number} limit
  */
-export async function getGamesByPlayer(playerAddress, limit = 50) {
-  if (!playerAddress) return { games: [] };
-  const url = `${API_PREFIX}/games?playerAddress=${encodeURIComponent(playerAddress)}&limit=${encodeURIComponent(limit)}`;
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
-  if (!res.ok) throw new Error('Failed to fetch coinflip games');
-  return res.json();
+export async function getGamesByPlayer(limit = 50) {
+  return request(`/games?limit=${encodeURIComponent(limit)}`);
 }
 
 export default {
@@ -71,16 +74,11 @@ export default {
 };
 
 /**
- * Get recent coinflip results for a player
- * @param {string} playerAddress
+ * Get recent coinflip results for the authenticated player
  * @param {number} limit
  */
-export async function getResultsByAddress(playerAddress, limit = 50) {
-  if (!playerAddress) return { results: [] };
-  const url = `${API_PREFIX}/results/${encodeURIComponent(playerAddress)}?limit=${encodeURIComponent(limit)}`;
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
-  if (!res.ok) throw new Error('Failed to fetch coinflip results');
-  return res.json();
+export async function getResultsByAddress(limit = 50) {
+  return request(`/results/me?limit=${encodeURIComponent(limit)}`);
 }
 
 /**
@@ -89,9 +87,6 @@ export async function getResultsByAddress(playerAddress, limit = 50) {
  */
 export async function getGameById(preliminaryGameId) {
   if (!preliminaryGameId) return { game: null };
-  const url = `${API_PREFIX}/game/${encodeURIComponent(preliminaryGameId)}`;
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
-  if (!res.ok) throw new Error('Failed to fetch coinflip game');
-  return res.json();
+  return request(`/game/${encodeURIComponent(preliminaryGameId)}`);
 }
 

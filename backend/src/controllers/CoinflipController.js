@@ -96,9 +96,10 @@ function generateUuid() {
  */
 export async function create(req, res) {
   try {
-    const { playerAddress, betAmount, choice } = req.body;
+    const playerAddress = req.user.walletAddress;
+    const { betAmount, choice } = req.body;
     if (!playerAddress || !betAmount || !choice) {
-      return res.status(400).json({ error: 'Missing required fields (playerAddress, betAmount, choice)' });
+      return res.status(400).json({ error: 'Missing required fields (betAmount, choice)' });
     }
     const normalizedChoice = String(choice).toUpperCase();
     if (normalizedChoice !== 'HEADS' && normalizedChoice !== 'TAILS') {
@@ -181,9 +182,10 @@ export async function create(req, res) {
  */
 export async function resolve(req, res) {
   try {
-    const { preliminaryGameId, playerAddress, onChainGameId } = req.body;
-    if (!preliminaryGameId || !playerAddress || !onChainGameId) {
-      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, playerAddress, onChainGameId)' });
+    const playerAddress = req.user.walletAddress;
+    const { preliminaryGameId, onChainGameId } = req.body;
+    if (!preliminaryGameId || !onChainGameId) {
+      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, onChainGameId)' });
     }
     const game = await getCoinflipFromStore(preliminaryGameId);
     if (!game) return res.status(404).json({ error: 'Game not found' });
@@ -321,8 +323,8 @@ export async function resolve(req, res) {
  */
 export async function getResultsByPlayer(req, res) {
   try {
-    const address = (req.params.address || '').trim().toLowerCase();
-    if (!address) return res.status(400).json({ error: 'Missing address param' });
+    const address = req.user.walletAddress.toLowerCase();
+    if (!address) return res.status(400).json({ error: 'Authentication required' });
 
     if (!USE_SUPABASE || !supabase) {
       return res.json({ results: [] });
@@ -355,10 +357,10 @@ export async function getResultsByPlayer(req, res) {
  */
 export async function getGameById(req, res) {
   try {
+    const playerAddress = req.user.walletAddress.toLowerCase();
     const preliminaryGameId = req.params.id;
     if (!preliminaryGameId) return res.status(400).json({ error: 'Missing game id' });
 
-    // Try to get minimal game info from store
     const game = await getCoinflipFromStore(preliminaryGameId);
     if (!game) {
       // If using Supabase, try to fetch from coinflip_games table
@@ -370,7 +372,9 @@ export async function getGameById(req, res) {
             return res.status(500).json({ error: 'Internal server error' });
           }
           if (!data) return res.status(404).json({ error: 'Game not found' });
-          // Normalize row to game shape
+          if (data.player_address !== playerAddress) {
+            return res.status(403).json({ error: 'Game does not belong to this player' });
+          }
           const row = data;
           const payload = {
             preliminaryGameId: row.preliminary_game_id,
@@ -393,6 +397,10 @@ export async function getGameById(req, res) {
         }
       }
       return res.status(404).json({ error: 'Game not found' });
+    }
+
+    if (game.playerAddress !== playerAddress) {
+      return res.status(403).json({ error: 'Game does not belong to this player' });
     }
 
     const payload = {
@@ -430,10 +438,10 @@ export async function getGameById(req, res) {
  */
 export async function getGamesByPlayer(req, res) {
   try {
-    const playerAddress = (req.query.playerAddress || '').trim().toLowerCase();
+    const playerAddress = req.user.walletAddress.toLowerCase();
     const limit = Math.min(Number(req.query.limit) || 50, 500);
     if (!playerAddress) {
-      return res.status(400).json({ error: 'Missing playerAddress query' });
+      return res.status(400).json({ error: 'Authentication required' });
     }
 
     if (!USE_SUPABASE || !supabase) {

@@ -104,7 +104,7 @@ export class GameHandler {
     // Loop to skip and abandon stale games until we find a valid one or none
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
-        const { game } = await VoidRunService.getLastGame(walletAddress);
+        const { game } = await VoidRunService.getLastGame();
         if (!game) {
           this.voidrunHandler.showBetPanel();
           return;
@@ -727,8 +727,8 @@ export class GameHandler {
       if (!listEl) return;
 
       const [voidrunRes, coinflipRes] = await Promise.all([
-        walletAddress ? VoidRunService.getGamesByPlayer(walletAddress, 7) : { games: [] },
-        walletAddress ? COINFLIP_SERVICE.getGamesByPlayer(walletAddress, 7).catch(e => { console.warn('getGamesByPlayer coinflip failed', e); return { games: [] }; }) : { games: [] },
+        walletAddress ? VoidRunService.getGamesByPlayer(7) : { games: [] },
+        walletAddress ? COINFLIP_SERVICE.getGamesByPlayer(7).catch(e => { console.warn('getGamesByPlayer coinflip failed', e); return { games: [] }; }) : { games: [] },
       ]);
 
       const voidrunGames = (voidrunRes && voidrunRes.games) || [];
@@ -910,7 +910,7 @@ export class GameHandler {
             } catch (err) {
               // If game fetch fails, fallback to previous behavior (try to match results)
               try {
-                const r = await COINFLIP_SERVICE.getResultsByAddress(this.modal.walletAddress, 50);
+                const r = await COINFLIP_SERVICE.getResultsByAddress(50);
                 const match = (r.results || []).find(x => x.preliminary_game_id === prelim || x.preliminaryGameId === prelim);
                 if (match) {
                   this.showCoinFlipGame();

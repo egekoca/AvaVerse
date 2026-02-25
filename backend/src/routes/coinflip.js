@@ -1,12 +1,12 @@
 import express from 'express';
+import { authenticateToken } from '../middleware/auth.js';
 import { create, resolve } from '../controllers/CoinflipController.js';
 
 const router = express.Router();
 
-router.post('/create', create);
-router.post('/resolve', resolve);
-router.get('/results/:address', (req, res) => {
-  // lazy import to avoid circulars
+router.post('/create', authenticateToken, create);
+router.post('/resolve', authenticateToken, resolve);
+router.get('/results/:address', authenticateToken, (req, res) => {
   import('../controllers/CoinflipController.js').then(mod => {
     return mod.getResultsByPlayer(req, res);
   }).catch((e) => {
@@ -15,7 +15,7 @@ router.get('/results/:address', (req, res) => {
   });
 });
 
-router.get('/games', (req, res) => {
+router.get('/games', authenticateToken, (req, res) => {
   import('../controllers/CoinflipController.js').then(mod => {
     return mod.getGamesByPlayer(req, res);
   }).catch((e) => {
@@ -24,7 +24,7 @@ router.get('/games', (req, res) => {
   });
 });
 
-router.get('/game/:id', (req, res) => {
+router.get('/game/:id', authenticateToken, (req, res) => {
   import('../controllers/CoinflipController.js').then(mod => {
     return mod.getGameById(req, res);
   }).catch((e) => {

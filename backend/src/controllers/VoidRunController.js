@@ -260,7 +260,8 @@ function validatePlayerAddress(game, playerAddress) {
 
 export async function create(req, res) {
   try {
-    const { playerAddress, betAmount, rowConfigs } = req.body;
+    const playerAddress = req.user.walletAddress;
+    const { betAmount, rowConfigs } = req.body;
     if (!playerAddress || !betAmount) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
@@ -355,12 +356,13 @@ export async function create(req, res) {
 
 export async function selectTile(req, res) {
   try {
-    const { preliminaryGameId, playerAddress } = req.body;
+    const playerAddress = req.user.walletAddress;
+    const { preliminaryGameId } = req.body;
     const rowIndex = req.body.rowIndex !== undefined ? Number(req.body.rowIndex) : undefined;
     const tileIndex = req.body.tileIndex !== undefined ? Number(req.body.tileIndex) : undefined;
-    if (!preliminaryGameId || rowIndex === undefined || tileIndex === undefined || Number.isNaN(rowIndex) || Number.isNaN(tileIndex) || !playerAddress) {
-      console.warn('[VoidRun selectTile] Missing/invalid fields:', { preliminaryGameId: !!preliminaryGameId, rowIndex, tileIndex, playerAddress: !!playerAddress });
-      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, rowIndex, tileIndex, playerAddress)' });
+    if (!preliminaryGameId || rowIndex === undefined || tileIndex === undefined || Number.isNaN(rowIndex) || Number.isNaN(tileIndex)) {
+      console.warn('[VoidRun selectTile] Missing/invalid fields:', { preliminaryGameId: !!preliminaryGameId, rowIndex, tileIndex });
+      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, rowIndex, tileIndex)' });
     }
 
     const game = await getGameFromStore(preliminaryGameId);
@@ -468,8 +470,9 @@ export async function selectTile(req, res) {
 
 export async function cashout(req, res) {
   try {
-    const { onChainGameId, payoutAmount, gameState, preliminaryGameId, playerAddress } = req.body;
-    if (!onChainGameId || !payoutAmount || !gameState || !preliminaryGameId || !playerAddress) {
+    const playerAddress = req.user.walletAddress;
+    const { onChainGameId, payoutAmount, gameState, preliminaryGameId } = req.body;
+    if (!onChainGameId || !payoutAmount || !gameState || !preliminaryGameId) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
@@ -603,8 +606,9 @@ export async function cashout(req, res) {
  */
 export async function abandonGame(req, res) {
   try {
-    const { preliminaryGameId, playerAddress } = req.body;
-    if (!preliminaryGameId || !playerAddress) {
+    const playerAddress = req.user.walletAddress;
+    const { preliminaryGameId } = req.body;
+    if (!preliminaryGameId) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
@@ -635,8 +639,9 @@ export async function abandonGame(req, res) {
 
 export async function lose(req, res) {
   try {
-    const { onChainGameId, gameState, preliminaryGameId, playerAddress } = req.body;
-    if (!onChainGameId || !gameState || !preliminaryGameId || !playerAddress) {
+    const playerAddress = req.user.walletAddress;
+    const { onChainGameId, gameState, preliminaryGameId } = req.body;
+    if (!onChainGameId || !gameState || !preliminaryGameId) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
@@ -737,9 +742,10 @@ export function shuffle(req, res) {
  */
 export async function reshuffle(req, res) {
   try {
-    const { preliminaryGameId, playerAddress } = req.body;
-    if (!preliminaryGameId || !playerAddress) {
-      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, playerAddress)' });
+    const playerAddress = req.user.walletAddress;
+    const { preliminaryGameId } = req.body;
+    if (!preliminaryGameId) {
+      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId)' });
     }
 
     const game = await getGameFromStore(preliminaryGameId);
@@ -788,9 +794,9 @@ export async function reshuffle(req, res) {
  */
 export async function getLastGame(req, res) {
   try {
-    const playerAddress = (req.query.playerAddress || '').trim().toLowerCase();
+    const playerAddress = req.user.walletAddress.toLowerCase();
     if (!playerAddress) {
-      return res.status(400).json({ error: 'Missing playerAddress query' });
+      return res.status(400).json({ error: 'Authentication required' });
     }
 
     if (!USE_SUPABASE || !supabase) {
@@ -879,10 +885,10 @@ export async function getLastGame(req, res) {
  */
 export async function getGamesByPlayer(req, res) {
   try {
-    const playerAddress = (req.query.playerAddress || '').trim().toLowerCase();
+    const playerAddress = req.user.walletAddress.toLowerCase();
     const limit = Math.min(Number(req.query.limit) || 50, 500);
     if (!playerAddress) {
-      return res.status(400).json({ error: 'Missing playerAddress query' });
+      return res.status(400).json({ error: 'Authentication required' });
     }
 
     if (!USE_SUPABASE || !supabase) {
@@ -946,11 +952,15 @@ export async function getGamesByPlayer(req, res) {
  */
 export async function getGameById(req, res) {
   try {
+    const playerAddress = req.user.walletAddress;
     const preliminaryGameId = req.params.id;
     if (!preliminaryGameId) return res.status(400).json({ error: 'Missing game id' });
 
     const gameRow = await getGameFromStore(preliminaryGameId);
     if (!gameRow) return res.status(404).json({ error: 'Game not found' });
+
+    const authCheck = validatePlayerAddress(gameRow, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
 
     const baseGameConfig = createGameConfig(gameRow.rowConfigs);
     const payload = {
@@ -987,8 +997,9 @@ export async function getGameById(req, res) {
  */
 export async function getAllDeathTiles(req, res) {
   try {
-    const { preliminaryGameId, playerAddress } = req.body;
-    if (!preliminaryGameId || !playerAddress) {
+    const playerAddress = req.user.walletAddress;
+    const { preliminaryGameId } = req.body;
+    if (!preliminaryGameId) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
