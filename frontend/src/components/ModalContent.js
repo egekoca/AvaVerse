@@ -904,12 +904,6 @@ export function generateMintContent(walletAddress = null) {
         <span class="defi-value">GAS ONLY</span>
       </div>
 
-      <!-- XP Reward -->
-      <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
-        <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-        <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+100 XP</div>
-      </div>
-
       <!-- Deploy Status (hidden initially) -->
       <div class="deploy-status" id="deploy-status">
         <div class="deploy-status-label">Your NFT</div>
@@ -921,6 +915,12 @@ export function generateMintContent(walletAddress = null) {
         <span class="btn-text">${deployButtonText}</span>
         <span class="btn-loader hidden">⏳</span>
       </button>
+
+      <!-- XP Reward -->
+      <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-top: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
+        <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
+        <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+100 XP</div>
+      </div>
     </div>
   `;
 }

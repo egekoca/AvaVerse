@@ -7,8 +7,6 @@ import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../../../config/voidrun.config.js
 import * as VoidRunService from '../../../services/VoidRunService.js';
 import { SoundManager } from '../utils/SoundManager.js';
 
-/** Preview path reservation TTL (backend expires after 10 min). Warn user and do not use reservation when expired. */
-const PREVIEW_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Compute date range labels for leaderboard periods.
@@ -101,7 +99,7 @@ export class VoidRunHandler {
     this.rowConfigs = [];
     this.potLimits = null;
     this.lastBetAmount = localStorage.getItem('voidrun_lastBet') || null;
-    this.previewFetchedAt = null;
+    this.shuffleData = null;
   }
 
   async showBetPanel() {
@@ -115,18 +113,14 @@ export class VoidRunHandler {
       this.potLimits = null;
     }
 
-    let previewData = null;
     try {
-      previewData = await VoidRunService.preview(25);
-      this.previewData = previewData;
-      this.previewFetchedAt = Date.now();
+      this.shuffleData = await VoidRunService.shuffle(25);
     } catch (e) {
-      console.warn('VoidRun preview failed, using fallback', e);
-      this.previewData = { rows: [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }], rowConfigs: [{ tiles: 3 }, { tiles: 4 }], preliminaryGameId: null, gameConfig: '{}' };
-      this.previewFetchedAt = null;
+      console.warn('VoidRun shuffle failed, using fallback', e);
+      this.shuffleData = { rows: [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }], rowConfigs: [{ tiles: 3 }, { tiles: 4 }], gameConfig: '{}' };
     }
 
-    const rows = (this.previewData?.rows || []).length ? this.previewData.rows : [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }];
+    const rows = (this.shuffleData?.rows || []).length ? this.shuffleData.rows : [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }];
     const bottomRowsOnly = rows.slice(0, 6);
     const rowsReversed = bottomRowsOnly.map((row, i) => ({ row, rowIdx: i })).reverse();
     const previewBoardHtml = rowsReversed.map(({ row, rowIdx }) => `
@@ -143,11 +137,11 @@ export class VoidRunHandler {
         .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; }
         .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
         .voidrun-game-area { min-width: 0; flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
-        .voidrun-preview-wrap { flex: 1 1 auto; min-height: 80px; max-height: 42vh; overflow-x: visible; overflow-y: auto; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; }
-        .voidrun-preview-row { display: flex; align-items: center; justify-content: flex-start; gap: 0; padding: 12px 16px; margin-bottom: 8px; border-radius: 10px; background: rgba(30,35,42,0.7); border: 1px solid rgba(255,255,255,0.08); width: 100%; box-sizing: border-box; min-height: 52px; }
-        .voidrun-preview-mult { font-size: 14px; font-weight: 700; color: rgba(0,255,100,0.9); width: 56px; min-width: 56px; flex-shrink: 0; text-align: left; font-variant-numeric: tabular-nums; }
-        .voidrun-preview-tiles { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; min-width: 0; flex: 1; }
-        .voidrun-preview-tile { width: 40px; height: 40px; min-width: 40px; min-height: 40px; border-radius: 8px; background: rgba(45,50,58,0.95); border: 2px solid rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
+        .voidrun-preview-wrap { flex: 1 1 auto; min-height: 80px; max-height: 42vh; overflow-x: hidden; overflow-y: auto; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; }
+        .voidrun-preview-row { display: flex; align-items: center; justify-content: flex-start; gap: 4px; padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; background: rgba(30,35,42,0.7); border: 1px solid rgba(255,255,255,0.08); width: 100%; box-sizing: border-box; min-height: 44px; }
+        .voidrun-preview-mult { font-size: 13px; font-weight: 700; color: rgba(0,255,100,0.9); width: 48px; min-width: 40px; flex-shrink: 0; text-align: left; font-variant-numeric: tabular-nums; }
+        .voidrun-preview-tiles { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: center; align-items: center; min-width: 0; flex: 1; overflow: hidden; }
+        .voidrun-preview-tile { flex: 0 1 40px; height: 40px; min-width: 24px; min-height: 24px; border-radius: 8px; background: rgba(45,50,58,0.95); border: 2px solid rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); aspect-ratio: 1; }
         .voidrun-shuffle-row { margin-bottom: 16px; flex-shrink: 0; }
         .voidrun-shuffle-row button { padding: 8px 16px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.9); border-radius: 8px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
         .voidrun-shuffle-row button:hover:not(:disabled) { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.35); }
@@ -337,9 +331,8 @@ export class VoidRunHandler {
         shufflePreviewBtn.disabled = true;
         shufflePreviewBtn.textContent = '…';
         try {
-          const next = await VoidRunService.preview(25);
-          this.previewData = next;
-          this.previewFetchedAt = Date.now();
+          const next = await VoidRunService.shuffle(25);
+          this.shuffleData = next;
           const rows = next.rows || [];
           const bottomRowsOnly = rows.slice(0, 6);
           const rowsReversed = bottomRowsOnly.map((row, i) => ({ row, rowIdx: i })).reverse();
@@ -352,7 +345,7 @@ export class VoidRunHandler {
             </div>
           `).join('');
         } catch (e) {
-          console.warn('Preview shuffle failed', e);
+          console.warn('Shuffle failed', e);
         }
         shufflePreviewBtn.disabled = false;
         shufflePreviewBtn.textContent = 'Shuffle path';
@@ -405,17 +398,12 @@ export class VoidRunHandler {
 
       setMessage('Creating game...');
 
-      const rowConfigsForApi = (this.previewData?.rowConfigs || []).length
-        ? this.previewData.rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
+      const rowConfigsForApi = (this.shuffleData?.rowConfigs || []).length
+        ? this.shuffleData.rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
         : [{ tiles: 3 }, { tiles: 4 }];
-      const previewExpired = this.previewFetchedAt != null && (Date.now() - this.previewFetchedAt > PREVIEW_TTL_MS);
-      const reservedId = previewExpired ? null : (this.previewData?.preliminaryGameId || null);
-      if (previewExpired) {
-        setMessage('Path expired (10 min). A new path will be generated for this game.');
-      }
 
       try {
-        const gameData = await VoidRunService.createGame(walletAddress, betWei.toString(), rowConfigsForApi, reservedId);
+        const gameData = await VoidRunService.createGame(walletAddress, betWei.toString(), rowConfigsForApi);
 
         const provider = new ethers.BrowserProvider(window.ethereum);
         const signer = await provider.getSigner();
@@ -613,8 +601,16 @@ export class VoidRunHandler {
     this.modal.setHeaderBack(true, () => this.backToGameHouse());
     this.modal.setModalClass('modal--voidrun', true);
     if (allowNew) {
-      this.modal.bodyEl.querySelector('[data-action="voidrun-new-from-last-result"]')?.addEventListener('click', () => {
-        this.showBetPanel();
+      // Attach listeners for all "new game" button variants
+      this.modal.bodyEl.querySelectorAll('[data-action="voidrun-new-from-last-result"], [data-action="voidrun-new"], [data-action="voidrun-new-after-lose"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.isGameOverWon = false;
+          this.isGameOverLost = false;
+          this.revealedRows = new Map();
+          this.lostAtRow = null;
+          this.lostAtTile = null;
+          this.showBetPanel();
+        });
       });
     }
     const leaderboardListEl = this.modal.bodyEl.querySelector('#voidrun-leaderboard-list');

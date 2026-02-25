@@ -51,16 +51,6 @@ if (process.env.VOIDRUN_ADMIN_PRIVATE_KEY) {
 
 const games = new Map();
 
-/** Reservations for preview flow: path (seed + rowConfigs) reserved before launch. TTL 10 min. */
-const PREVIEW_RESERVATION_TTL_MS = 10 * 60 * 1000;
-const previewReservations = new Map();
-
-function clearExpiredReservations() {
-  const now = Date.now();
-  for (const [id, data] of previewReservations.entries()) {
-    if (now - (data.createdAt || 0) > PREVIEW_RESERVATION_TTL_MS) previewReservations.delete(id);
-  }
-}
 
 function gameToRow(game) {
   return {
@@ -108,6 +98,15 @@ function rowToGame(row) {
     isGameOver: !!row.is_game_over,
     algoVersion: row.algo_version || 'v1',
   };
+}
+
+/**
+ * Strip sensitive fields (seed, deathTiles) before sending game data to the client.
+ * Seed is only revealed after game over (for provably fair verification via cashout/lose responses).
+ */
+function sanitizeGameForClient(game) {
+  const { seed, deathTiles, ...safe } = game;
+  return safe;
 }
 
 async function getGameFromStore(preliminaryGameId) {
@@ -258,40 +257,10 @@ function validatePlayerAddress(game, playerAddress) {
   return { valid: true };
 }
 
-/**
- * Preview path (Death Fun style): returns a reserved path so user can see the board and shuffle
- * before launching. When they launch, create() uses this reservation so the same path is played.
- */
-export function preview(req, res) {
-  try {
-    clearExpiredReservations();
-    const { numRows = 25 } = req.body || {};
-    const preliminaryGameId = generateUuid();
-    const seed = generateGameSeed();
-    const finalRowConfigs = generateRandomRowConfigs(Number(numRows) || 25);
-    const baseGameConfig = createGameConfig(finalRowConfigs);
-    const gameConfigCompact = toCompactGameConfig(finalRowConfigs);
-    previewReservations.set(preliminaryGameId, {
-      seed,
-      rowConfigs: finalRowConfigs,
-      createdAt: Date.now(),
-    });
-    res.json({
-      preliminaryGameId,
-      seed,
-      rowConfigs: finalRowConfigs,
-      gameConfig: gameConfigCompact,
-      rows: baseGameConfig.rows,
-    });
-  } catch (error) {
-    console.error('VoidRun preview error:', error);
-    res.status(500).json({ error: error.message });
-  }
-}
 
 export async function create(req, res) {
   try {
-    const { playerAddress, betAmount, rowConfigs, preliminaryGameId: reservedPreliminaryGameId } = req.body;
+    const { playerAddress, betAmount, rowConfigs } = req.body;
     if (!playerAddress || !betAmount) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
@@ -310,23 +279,11 @@ export async function create(req, res) {
       });
     }
 
-    let preliminaryGameId;
-    let seed;
-    let finalRowConfigs;
-
-    const reservation = reservedPreliminaryGameId ? previewReservations.get(reservedPreliminaryGameId) : null;
-    if (reservation) {
-      preliminaryGameId = reservedPreliminaryGameId;
-      seed = reservation.seed;
-      finalRowConfigs = reservation.rowConfigs;
-      previewReservations.delete(reservedPreliminaryGameId);
-    } else {
-      preliminaryGameId = generateUuid();
-      seed = generateGameSeed();
-      finalRowConfigs = rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0
-        ? rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
-        : generateRandomRowConfigs(25);
-    }
+    const preliminaryGameId = generateUuid();
+    const seed = generateGameSeed();
+    const finalRowConfigs = rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0
+      ? rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
+      : generateRandomRowConfigs(25);
 
     const algoVersion = 'v1';
     const baseGameConfig = createGameConfig(finalRowConfigs);
@@ -761,10 +718,12 @@ export function shuffle(req, res) {
   try {
     const { numRows = 25 } = req.body;
     const rowConfigs = generateRandomRowConfigs(numRows);
-    const gameConfig = createGameConfig(rowConfigs);
+    const baseGameConfig = createGameConfig(rowConfigs);
+    const gameConfigCompact = toCompactGameConfig(rowConfigs);
     res.json({
       rowConfigs,
-      gameConfig: JSON.stringify(gameConfig),
+      gameConfig: gameConfigCompact,
+      rows: baseGameConfig.rows,
     });
   } catch (error) {
     console.error('VoidRun shuffle error:', error);
@@ -884,7 +843,7 @@ export async function getLastGame(req, res) {
 
       const game = rowToGame(lastRow);
       const baseGameConfig = createGameConfig(game.rowConfigs);
-      const payload = { ...game, rows: baseGameConfig.rows };
+      const payload = { ...sanitizeGameForClient(game), rows: baseGameConfig.rows };
 
       if (game.isGameOver) {
         const { data: resultRow } = await supabase
@@ -905,7 +864,7 @@ export async function getLastGame(req, res) {
 
     const game = rowToGame(row);
     const baseGameConfig = createGameConfig(game.rowConfigs);
-    const payload = { ...game, rows: baseGameConfig.rows };
+    const payload = { ...sanitizeGameForClient(game), rows: baseGameConfig.rows };
 
     return res.json({ game: payload });
   } catch (error) {
@@ -964,7 +923,7 @@ export async function getGamesByPlayer(req, res) {
       const baseGameConfig = createGameConfig(game.rowConfigs || []);
       const resRow = resultsMap[row.preliminary_game_id] || null;
       return {
-        ...game,
+        ...sanitizeGameForClient(game),
         rows: baseGameConfig.rows,
         createdAt: row.created_at,
         outcome: resRow ? resRow.status : undefined,
@@ -995,7 +954,7 @@ export async function getGameById(req, res) {
 
     const baseGameConfig = createGameConfig(gameRow.rowConfigs);
     const payload = {
-      ...gameRow,
+      ...sanitizeGameForClient(gameRow),
       rows: baseGameConfig.rows,
     };
 

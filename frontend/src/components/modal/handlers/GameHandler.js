@@ -716,6 +716,9 @@ export class GameHandler {
     const { generateGameHouseContent } = await import('../../ModalContent.js');
     const walletAddress = this.modal.walletAddress;
     this.modal.setContent(generateGameHouseContent(walletAddress));
+    this.modal.setHeaderBack(false);
+    this.modal.setTitle('GAME HOUSE');
+    this.modal.setModalClass('modal--voidrun', false);
     this.initUI();
 
     // Load last games and activities when modal opens

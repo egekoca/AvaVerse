@@ -163,6 +163,8 @@ export class Modal {
 
   open(title, content, color = null, type = null) {
     this.modal.classList.remove('modal--game-house');
+    // Clear back button when opening a non-game modal
+    this.setHeaderBack(false);
     if (type === 'GAME') {
       this.titleEl.textContent = 'GAME HOUSE';
       this.modal.classList.add('modal--game-house');

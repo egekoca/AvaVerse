@@ -5,7 +5,6 @@
 import express from 'express';
 import {
   create,
-  preview,
   selectTile,
   cashout,
   lose,
@@ -28,7 +27,6 @@ router.get('/leaderboard', getLeaderboard);
 router.get('/last-game', getLastGame);
 router.get('/game/:id', getGameById);
 router.get('/games', getGamesByPlayer);
-router.post('/preview', preview);
 router.post('/create', create);
 router.post('/selectTile', selectTile);
 router.post('/cashout', cashout);

@@ -64,20 +64,10 @@ export async function getGameById(preliminaryGameId) {
 }
 
 /**
- * Get a preview path (Death Fun style). Board is shown before launch; same path is used when user launches.
+ * Generate random row layout for the bet screen display.
+ * Seed is generated server-side at game creation time, not here.
  * @param {number} numRows - Number of rows (default 25)
- * @returns {Promise<{ preliminaryGameId: string, seed: string, rowConfigs: Array<{tiles:number}>, gameConfig: string, rows: Array<{tiles:number, multiplier:number}> }>}
- */
-export async function preview(numRows = 25) {
-  return request('/preview', {
-    method: 'POST',
-    body: JSON.stringify({ numRows }),
-  });
-}
-
-/**
- * Generate new row configurations (shuffle) - for use before creating a game (legacy; prefer preview() for bet screen)
- * @param {number} numRows - Number of rows (default 25)
+ * @returns {Promise<{ rowConfigs: Array<{tiles:number}>, gameConfig: string, rows: Array<{tiles:number, multiplier:number}> }>}
  */
 export async function shuffle(numRows = 25) {
   return request('/shuffle', {
@@ -100,7 +90,7 @@ export async function reshuffle(preliminaryGameId, playerAddress) {
 
 /**
  * Create a new game (backend only; frontend then calls contract createGame).
- * If preliminaryGameId is from a preview, the same path (seed + rowConfigs) is used.
+ * If preliminaryGameId is from a preview, the same path (rowConfigs) is used.
  * @param {string} playerAddress
  * @param {string} betAmount - Wei as string
  * @param {Array<{tiles: number}>} rowConfigs

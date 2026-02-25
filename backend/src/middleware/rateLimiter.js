@@ -4,10 +4,10 @@
  */
 import rateLimit from 'express-rate-limit';
 
-// Global rate limiter (100 requests per minute)
+// Global rate limiter (300 requests per minute)
 export const globalLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 100, // 100 requests per windowMs
+  max: 300, // 300 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'Too many requests from this IP, please try again later.'
@@ -16,10 +16,10 @@ export const globalLimiter = rateLimit({
   legacyHeaders: false, // Disable `X-RateLimit-*` headers
 });
 
-// XP endpoint rate limiter (10 requests per minute)
+// XP endpoint rate limiter (30 requests per minute)
 export const xpLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 10, // 10 requests per windowMs
+  max: 30, // 30 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'XP endpoint rate limit exceeded. Please try again later.'
@@ -28,10 +28,10 @@ export const xpLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Profile endpoint rate limiter (30 requests per minute)
+// Profile endpoint rate limiter (60 requests per minute)
 export const profileLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 30, // 30 requests per windowMs
+  max: 60, // 60 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'Profile endpoint rate limit exceeded. Please try again later.'
@@ -40,10 +40,10 @@ export const profileLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Game endpoint rate limiter (60 requests per minute)
+// Game endpoint rate limiter (180 requests per minute)
 export const gameLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 60, // 60 requests per windowMs
+  max: 180, // 180 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'Game endpoint rate limit exceeded. Please try again later.'
@@ -52,10 +52,10 @@ export const gameLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Quest GET endpoint rate limiter (120 requests per minute - for SomniaQuest polling)
+// Quest GET endpoint rate limiter (240 requests per minute - for SomniaQuest polling)
 export const questGetLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 120, // 120 requests per windowMs (SomniaQuest may poll frequently)
+  max: 240, // 240 requests per windowMs (SomniaQuest may poll frequently)
   message: {
     error: 'Too many requests',
     message: 'Quest status endpoint rate limit exceeded. Please try again later.'
@@ -64,10 +64,10 @@ export const questGetLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Quest POST endpoint rate limiter (30 requests per minute - for activity logging)
+// Quest POST endpoint rate limiter (60 requests per minute - for activity logging)
 export const questPostLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 30, // 30 requests per windowMs
+  max: 60, // 60 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'Quest activity logging rate limit exceeded. Please try again later.'
@@ -79,7 +79,7 @@ export const questPostLimiter = rateLimit({
 // Auth nonce endpoint rate limiter (30 requests per minute - increased for development)
 export const authNonceLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: process.env.NODE_ENV === 'production' ? 20 : 30, // More lenient in development
+  max: process.env.NODE_ENV === 'production' ? 60 : 60, // More lenient in development
   message: {
     error: 'Too many requests',
     message: 'Nonce generation rate limit exceeded. Please try again later.'
@@ -96,7 +96,7 @@ export const authNonceLimiter = rateLimit({
 // Auth verify endpoint rate limiter (20 requests per minute - increased significantly)
 export const authVerifyLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: process.env.NODE_ENV === 'production' ? 10 : 20, // More lenient in development
+  max: process.env.NODE_ENV === 'production' ? 30 : 60, // More lenient in development
   message: {
     error: 'Too many requests',
     message: 'Authentication rate limit exceeded. Please try again later.'
@@ -113,7 +113,7 @@ export const authVerifyLimiter = rateLimit({
 // Auth refresh endpoint rate limiter (30 requests per minute)
 export const authRefreshLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: process.env.NODE_ENV === 'production' ? 20 : 30, // More lenient in development
+  max: process.env.NODE_ENV === 'production' ? 60 : 60, // More lenient in development
   message: {
     error: 'Too many requests',
     message: 'Token refresh rate limit exceeded. Please try again later.'
