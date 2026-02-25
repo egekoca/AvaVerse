@@ -78,6 +78,18 @@ export async function shuffle(numRows = 25) {
 }
 
 /**
+ * Confirm a game after on-chain tx is confirmed. Persists to database.
+ * @param {string} preliminaryGameId
+ * @param {string} onChainGameId
+ */
+export async function confirmGame(preliminaryGameId, onChainGameId) {
+  return request('/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ preliminaryGameId, onChainGameId }),
+  });
+}
+
+/**
  * Reshuffle path for current game (same bet, same on-chain game). Only allowed at row 0 before first tile selection.
  * @param {string} preliminaryGameId
  * @param {string} playerAddress

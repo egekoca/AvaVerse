@@ -756,6 +756,9 @@ export class GameHandler {
             display = 'LOSE';
           }
           color = '#ff6b6b';
+        } else if (outcome === 'timeout') {
+          display = 'TIMEOUT';
+          color = '#888888';
         } else if (payout) {
           const v = Number(payout) ? (Number(payout) / 1e18) : 0;
           display = `${v.toFixed(3)} SOMI`;
@@ -878,11 +881,18 @@ export class GameHandler {
                   }
                 }
                 if (resultEl) {
-                  const resText = gameObj.result || '—';
+                  const resText = (gameObj.result || gameObj.outcome || '—').toString().toLowerCase();
                   const payout = gameObj.payoutAmount ?? null;
                   const payoutDisplay = payout ? ethers.formatUnits(String(payout), 18) : '—';
-                  resultEl.textContent = `Result: ${resText} · Payout: ${payoutDisplay === '—' ? '—' : Number(payoutDisplay).toFixed(6)}`;
-                  resultEl.style.color = payout && String(payout) !== '0' ? '#00ff00' : '#ff6b6b';
+                  if (resText === 'timeout') {
+                    resultEl.textContent = `Result: TIMEOUT · Payout: —`;
+                    resultEl.style.color = '#888888';
+                    resultEl.style.opacity = '0.9';
+                  } else {
+                    resultEl.textContent = `Result: ${resText.toUpperCase()} · Payout: ${payoutDisplay === '—' ? '—' : Number(payoutDisplay).toFixed(6)}`;
+                    resultEl.style.color = payout && String(payout) !== '0' ? '#00ff00' : '#ff6b6b';
+                    resultEl.style.opacity = '1';
+                  }
                 }
                 // Show createdAt
                 if (txEl && gameObj.createdAt) {

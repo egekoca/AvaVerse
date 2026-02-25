@@ -432,6 +432,9 @@ export class VoidRunHandler {
         }
 
         const onChainIdStr = typeof onChainGameId === 'bigint' ? onChainGameId.toString() : String(onChainGameId);
+
+        await VoidRunService.confirmGame(gameData.preliminaryGameId, onChainIdStr);
+
         this.switchToPlayingInPlace({
           ...gameData,
           onChainGameId: onChainIdStr,
@@ -522,6 +525,60 @@ export class VoidRunHandler {
       }
       if (controlsEl) {
         controlsEl.innerHTML = this.buildPanelControlsHtml(gameData, gameState, allowNew);
+      }
+      this.injectLastGameResultStyles();
+    } else if (game.outcome === 'timeout') {
+      // Timeout: show board (if available) and a grey timeout notice
+      const sel = Array.isArray(game.selectedTiles) ? game.selectedTiles : [];
+      this.revealedRows = new Map();
+      sel.forEach((s) => {
+        const row = Number(s.row);
+        const tile = Number(s.tile);
+        this.revealedRows.set(row, { selected: tile });
+      });
+
+      this.isGameOverWon = false;
+      this.isGameOverLost = false;
+      this.lostAtRow = null;
+      this.lostAtTile = null;
+      this.selectedTile = null;
+
+      let betAmountNormalized = '0.001';
+      try {
+        if (typeof game.betAmount === 'string' && /^[0-9]+$/.test(game.betAmount)) {
+          betAmountNormalized = ethers.formatUnits(game.betAmount, 18);
+        } else {
+          betAmountNormalized = String(game.betAmount ?? '0.001');
+        }
+      } catch (e) {
+        betAmountNormalized = '0.001';
+      }
+      const gameData = { gameConfig: game.gameConfig, rows: game.rows || [], betAmount: betAmountNormalized };
+      const gameState = { currentRow: game.currentRow ?? (sel.length > 0 ? sel.length : 0), selectedTiles: sel };
+
+      this.modal.setContent(this.getResumeLayoutHtml(leaderboardHtml));
+      this.modal.setTitle('Void Run');
+      this.modal.setHeaderBack(true, () => this.backToGameHouse());
+      this.modal.setModalClass('modal--voidrun', true);
+
+      const gridEl = this.modal.bodyEl.querySelector('#voidrun-game-grid');
+      const controlsEl = this.modal.bodyEl.querySelector('#voidrun-controls');
+      const rowsLength = (game.rows || []).length;
+      if (gridEl) {
+        gridEl.id = 'voidrun-board-rows';
+        gridEl.className = 'voidrun-board-rows-inpanel';
+        const boardHtml = this.buildBoardRowsHtml(gameData, gameState);
+        gridEl.innerHTML = boardHtml;
+        if (rowsLength > 0) {
+          const runScroll = () => applyBoardScroll(gridEl, gameState.currentRow, rowsLength);
+          runScroll();
+          requestAnimationFrame(runScroll);
+          setTimeout(runScroll, 50);
+          setTimeout(runScroll, 150);
+        }
+      }
+      if (controlsEl) {
+        controlsEl.innerHTML = `<div style="background: rgba(120,120,120,0.08); border: 1px solid rgba(120,120,120,0.12); color:#bdbdbd; padding:12px; border-radius:8px; font-weight:700;">TIMEOUT — This game expired before confirmation.</div>`;
       }
       this.injectLastGameResultStyles();
     } else {

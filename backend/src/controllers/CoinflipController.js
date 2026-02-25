@@ -68,6 +68,10 @@ async function getCoinflipFromStore(preliminaryGameId) {
   return null;
 }
 
+function saveCoinflipToMemory(preliminaryGameId, game) {
+  coinGames.set(preliminaryGameId, game);
+}
+
 async function saveCoinflipToStore(preliminaryGameId, game) {
   coinGames.set(preliminaryGameId, game);
   if (USE_SUPABASE && supabase) {
@@ -158,7 +162,7 @@ export async function create(req, res) {
       choice: normalizedChoice,
       createdAt: Date.now(),
     };
-    await saveCoinflipToStore(preliminaryGameId, gameRecord);
+    saveCoinflipToMemory(preliminaryGameId, gameRecord);
 
     res.json({
       preliminaryGameId,
@@ -192,6 +196,8 @@ export async function resolve(req, res) {
     if (game.playerAddress !== playerAddress.toLowerCase()) {
       return res.status(403).json({ error: 'Player mismatch' });
     }
+
+    await saveCoinflipToStore(preliminaryGameId, game);
 
     const seed = game.seed;
     // Deterministic result from seed

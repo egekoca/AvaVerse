@@ -64,6 +64,8 @@ function gameToRow(game) {
     current_row: game.currentRow,
     selected_tiles: game.selectedTiles,
     is_game_over: !!game.isGameOver,
+    confirmed: !!game.confirmed,
+    on_chain_game_id: game.onChainGameId || null,
     algo_version: game.algoVersion || 'v1',
   };
 }
@@ -125,6 +127,10 @@ async function getGameFromStore(preliminaryGameId) {
     }
   }
   return null;
+}
+
+function saveGameToMemory(preliminaryGameId, game) {
+  games.set(preliminaryGameId, game);
 }
 
 async function saveGameToStore(preliminaryGameId, game) {
@@ -334,8 +340,9 @@ export async function create(req, res) {
       currentRow: 0,
       selectedTiles: [],
       isGameOver: false,
+      confirmed: false,
     };
-    await saveGameToStore(preliminaryGameId, gameRecord);
+    saveGameToMemory(preliminaryGameId, gameRecord);
 
     res.json({
       preliminaryGameId,
@@ -350,6 +357,39 @@ export async function create(req, res) {
     });
   } catch (error) {
     console.error('VoidRun create error:', error);
+    res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * POST /api/game/voidrun/confirm
+ * Called after on-chain tx is confirmed. Persists the game to Supabase.
+ */
+export async function confirmGame(req, res) {
+  try {
+    const playerAddress = req.user.walletAddress;
+    const { preliminaryGameId, onChainGameId } = req.body;
+    if (!preliminaryGameId || !onChainGameId) {
+      return res.status(400).json({ error: 'Missing required fields (preliminaryGameId, onChainGameId)' });
+    }
+
+    const game = await getGameFromStore(preliminaryGameId);
+    if (!game) return res.status(404).json({ error: 'Game not found' });
+
+    const authCheck = validatePlayerAddress(game, playerAddress);
+    if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    if (game.confirmed) {
+      return res.json({ success: true, message: 'Game already confirmed' });
+    }
+
+    game.confirmed = true;
+    game.onChainGameId = String(onChainGameId);
+    await saveGameToStore(preliminaryGameId, game);
+
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('VoidRun confirmGame error:', error);
     res.status(500).json({ error: error.message });
   }
 }
@@ -373,6 +413,10 @@ export async function selectTile(req, res) {
 
     const authCheck = validatePlayerAddress(game, playerAddress);
     if (!authCheck.valid) return res.status(403).json({ error: authCheck.error });
+
+    if (!game.confirmed) {
+      return res.status(400).json({ error: 'Game not confirmed on-chain yet', reason: 'not_confirmed' });
+    }
 
     if (game.isGameOver) {
       return res.status(400).json({ error: 'Game is already over', reason: 'game_over' });
@@ -814,8 +858,34 @@ export async function getLastGame(req, res) {
       .limit(5);
 
     const staleThreshold = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    // Games must be confirmed on-chain within SIGNATURE_DEADLINE_MINUTES after creation.
+    const deadlineMs = SIGNATURE_DEADLINE_MINUTES * 60 * 1000;
     let row = null;
     for (const r of (activeRows || [])) {
+      // If a game was never confirmed on-chain and its deadline passed -> mark timeout
+      try {
+        const createdAtMs = new Date(r.created_at).getTime() || 0;
+        const isConfirmed = !!r.confirmed;
+        if (!isConfirmed && createdAtMs > 0 && (Date.now() > (createdAtMs + deadlineMs))) {
+          try {
+            await supabase.from(VOIDRUN_RESULTS_TABLE).insert({
+              preliminary_game_id: r.preliminary_game_id,
+              player_address: r.player_address,
+              payout_amount: '0',
+              bet_amount: r.bet_amount || '0',
+              multiplier: 0,
+              status: 'timeout',
+              on_chain_game_id: r.on_chain_game_id || 'timeout',
+            });
+          } catch (e) {
+            console.warn('[VoidRun] Failed to insert timeout result:', e?.message || e);
+          }
+          await supabase.from(VOIDRUN_TABLE).update({ is_game_over: true }).eq('id', r.id);
+          continue;
+        }
+      } catch (e) {
+        // ignore per-row checks
+      }
       let hasMoves = false;
       try { hasMoves = r.selected_tiles ? JSON.parse(r.selected_tiles).length > 0 : false; } catch { hasMoves = false; }
       const isAtRow0 = (r.current_row ?? 0) === 0;
@@ -905,6 +975,34 @@ export async function getGamesByPlayer(req, res) {
     if (error) {
       console.warn('[VoidRun] getGamesByPlayer query failed:', error.message);
       return res.status(500).json({ games: [] });
+    }
+
+    // Post-process rows: detect unconfirmed games past deadline and mark them timeout
+    const deadlineMs = SIGNATURE_DEADLINE_MINUTES * 60 * 1000;
+    for (const r of (rows || [])) {
+      try {
+        const createdAtMs = new Date(r.created_at).getTime() || 0;
+        const isConfirmed = !!r.confirmed;
+        if (!isConfirmed && !r.is_game_over && createdAtMs > 0 && (Date.now() > (createdAtMs + deadlineMs))) {
+          try {
+            await supabase.from(VOIDRUN_RESULTS_TABLE).insert({
+              preliminary_game_id: r.preliminary_game_id,
+              player_address: r.player_address,
+              payout_amount: '0',
+              bet_amount: r.bet_amount || '0',
+              multiplier: 0,
+              status: 'timeout',
+              on_chain_game_id: r.on_chain_game_id || 'timeout',
+            });
+          } catch (e) {
+            console.warn('[VoidRun] Failed to insert timeout result (batch):', e?.message || e);
+          }
+          await supabase.from(VOIDRUN_TABLE).update({ is_game_over: true }).eq('id', r.id);
+          r.is_game_over = true;
+        }
+      } catch (e) {
+        // ignore per-row failures
+      }
     }
 
     // Fetch related results in batch to attach payout/outcome where available

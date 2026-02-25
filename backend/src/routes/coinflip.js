@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.post('/create', authenticateToken, create);
 router.post('/resolve', authenticateToken, resolve);
-router.get('/results/:address', authenticateToken, (req, res) => {
+router.get('/results/me', authenticateToken, (req, res) => {
   import('../controllers/CoinflipController.js').then(mod => {
     return mod.getResultsByPlayer(req, res);
   }).catch((e) => {

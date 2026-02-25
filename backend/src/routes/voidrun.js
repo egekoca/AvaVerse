@@ -6,6 +6,7 @@ import express from 'express';
 import { authenticateToken } from '../middleware/auth.js';
 import {
   create,
+  confirmGame,
   selectTile,
   cashout,
   lose,
@@ -34,6 +35,7 @@ router.get('/last-game', authenticateToken, getLastGame);
 router.get('/game/:id', authenticateToken, getGameById);
 router.get('/games', authenticateToken, getGamesByPlayer);
 router.post('/create', authenticateToken, create);
+router.post('/confirm', authenticateToken, confirmGame);
 router.post('/selectTile', authenticateToken, selectTile);
 router.post('/cashout', authenticateToken, cashout);
 router.post('/lose', authenticateToken, lose);
