@@ -142,10 +142,10 @@ export class VoidRunHandler {
         .voidrun-preview-mult { font-size: 13px; font-weight: 700; color: rgba(0,255,100,0.9); width: 48px; min-width: 40px; flex-shrink: 0; text-align: left; font-variant-numeric: tabular-nums; }
         .voidrun-preview-tiles { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: center; align-items: center; min-width: 0; flex: 1; overflow: hidden; }
         .voidrun-preview-tile { flex: 0 1 40px; height: 40px; min-width: 24px; min-height: 24px; border-radius: 8px; background: rgba(45,50,58,0.95); border: 2px solid rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); aspect-ratio: 1; }
-        .voidrun-shuffle-row { margin-bottom: 16px; flex-shrink: 0; }
-        .voidrun-shuffle-row button { padding: 8px 16px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.9); border-radius: 8px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
-        .voidrun-shuffle-row button:hover:not(:disabled) { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.35); }
-        .voidrun-shuffle-row button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .voidrun-shuffle-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; background: linear-gradient(135deg, rgba(255,170,0,0.1) 0%, rgba(255,170,0,0.05) 100%); border: 1px solid rgba(255,170,0,0.35); color: #ffaa00; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; letter-spacing: 0.03em; white-space: nowrap; }
+        .voidrun-shuffle-btn:hover:not(:disabled) { background: linear-gradient(135deg, rgba(255,170,0,0.2) 0%, rgba(255,170,0,0.1) 100%); border-color: rgba(255,170,0,0.6); box-shadow: 0 0 12px rgba(255,170,0,0.15); }
+        .voidrun-shuffle-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .voidrun-shuffle-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
         .voidrun-bet-section { margin-bottom: 12px; flex-shrink: 0; }
         .voidrun-bet-label-wrap { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; }
         .voidrun-bet-logo { width: 20px; height: 20px; object-fit: contain; flex-shrink: 0; }
@@ -239,17 +239,14 @@ export class VoidRunHandler {
               <div class="voidrun-bet-row">
                 <input type="text" id="voidrun-bet-amount" value="${this.lastBetAmount != null ? String(this.lastBetAmount) : '0.001'}" placeholder="0.001" />
                 ${['0.001', '0.01', '0.1'].map(amt => `<button type="button" class="voidrun-bet-btn" data-bet="${amt}"><span class="voidrun-bet-amt">${amt}</span> <img src="/SomniaNoBackGround.png" class="voidrun-bet-btn-logo" alt="" aria-hidden="true" /></button>`).join('')}
+                <button type="button" class="voidrun-shuffle-btn" id="voidrun-preview-shuffle" data-action="voidrun-preview-shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>Shuffle</button>
               </div>
             </div>
             <div class="voidrun-actions">
               <button type="button" class="voidrun-btn voidrun-btn-launch" id="voidrun-launch" data-action="voidrun-launch" ${!walletAddress || !hasContract ? 'disabled' : ''}>Launch Void Run</button>
             </div>
           </div>
-          <div id="voidrun-controls">
-            <div class="voidrun-shuffle-row">
-              <button type="button" id="voidrun-preview-shuffle" data-action="voidrun-preview-shuffle">Shuffle path</button>
-            </div>
-          </div>
+          <div id="voidrun-controls"></div>
           ${!hasContract ? '<p class="voidrun-err">VoidRun contract not configured.</p>' : ''}
           <div id="voidrun-message" class="voidrun-err" style="display: none;"></div>
         </div>
@@ -329,7 +326,8 @@ export class VoidRunHandler {
     if (shufflePreviewBtn && previewBoardEl) {
       shufflePreviewBtn.addEventListener('click', async () => {
         shufflePreviewBtn.disabled = true;
-        shufflePreviewBtn.textContent = '…';
+        const shuffleIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>';
+        shufflePreviewBtn.innerHTML = shuffleIcon + '…';
         try {
           const next = await VoidRunService.shuffle(25);
           this.shuffleData = next;
@@ -348,7 +346,7 @@ export class VoidRunHandler {
           console.warn('Shuffle failed', e);
         }
         shufflePreviewBtn.disabled = false;
-        shufflePreviewBtn.textContent = 'Shuffle path';
+        shufflePreviewBtn.innerHTML = shuffleIcon + 'Shuffle';
       });
     }
 
