@@ -9,7 +9,8 @@ import { NFTService } from '../services/NFTService.js';
 import { SomniaNameService } from '../services/SomniaNameService.js';
 import CostumeService from '../services/CostumeService.js';
 
-const LEGENDARY_COSTUME_IDS = ['legendary', 'legendary_red', 'legendary_green', 'legendary_purple'];
+// Order legendary costumes from cheapest to most expensive for UI (green -> purple -> astral -> red).
+const LEGENDARY_COSTUME_IDS = ['legendary_green', 'legendary_purple', 'legendary', 'legendary_red'];
 const LEGENDARY_COSTUME_NAMES = {
   legendary: 'Astral Sovereign',
   legendary_red: 'Crimson Sovereign',
@@ -126,12 +127,6 @@ export class ProfileModal {
             <div class="profile-section owned-costumes-section">
               <div class="section-title">OWNED COSTUMES</div>
               <div class="owned-costumes-list"></div>
-            </div>
-            
-            <div class="profile-section nft-section">
-              <div class="section-title">MY NFTs <span class="nft-count">(0)</span></div>
-              <div class="nft-grid"></div>
-              <div class="no-nfts">No NFTs yet. Visit the Mint building!</div>
             </div>
           </div>
         </div>
@@ -542,11 +537,11 @@ export class ProfileModal {
         colorBtn.classList.add('selected');
       }
       
-      const lockIcon = !isAvailable ? '<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>' : '';
+      const levelLabel = isAvailable ? color.label : `Level up to ${color.unlockLevel}`;
       colorBtn.innerHTML = `
-        ${lockIcon}
-        <div class="color-preview" style="background-color: #${color.hex.toString(16).padStart(6, '0')}"></div>
-        <span class="color-label">${color.label}</span>
+        ${!isAvailable ? '<span class="lock-icon level-lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>' : ''}
+        <div class="color-preview ${!isAvailable ? 'color-preview-locked' : ''}" style="background-color: #${color.hex.toString(16).padStart(6, '0')}"></div>
+        <span class="color-label">${levelLabel}</span>
         <span class="color-option-selected">Selected</span>
         ${isAvailable ? '<button type="button" class="color-option-select-btn">Select</button>' : ''}
       `;
@@ -566,12 +561,12 @@ export class ProfileModal {
     
     colorOptions.appendChild(topRow);
 
-    // Legendary variants (one row per variant or wrapped row)
+    // Legendary variants: order cheapest to most expensive (green -> purple -> astral -> red)
     const legendaryVariants = [
-      { name: 'legendary', label: 'Astral Sovereign', hex: 0xe8f4ff },
-      { name: 'legendary_red', label: 'Crimson Sovereign', hex: 0xff0022 },
       { name: 'legendary_green', label: 'Verdant Sovereign', hex: 0x22ff88 },
       { name: 'legendary_purple', label: 'Violet Sovereign', hex: 0xaa66ff },
+      { name: 'legendary', label: 'Astral Sovereign', hex: 0xe8f4ff },
+      { name: 'legendary_red', label: 'Crimson Sovereign', hex: 0xff0022 },
     ];
 
     const legendaryRow = document.createElement('div');
@@ -580,25 +575,31 @@ export class ProfileModal {
     legendaryVariants.forEach(variant => {
       const owned = !!this.ownedCostumes[variant.name];
       const btn = document.createElement('button');
-      btn.className = `color-option ${variant.name}`;
+      btn.className = `color-option color-option-legendary ${variant.name}`;
       btn.dataset.color = variant.name;
       if (!owned) btn.classList.add('locked');
       if (this.selectedColor === variant.name && owned) btn.classList.add('selected');
 
-      const lockIcon = !owned ? '<span class="lock-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>' : '';
+      const marketIcon = !owned ? '<span class="market-icon" title="Open Costume Market" aria-label="Open Costume Market"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></span>' : '';
       btn.innerHTML = `
-        ${lockIcon}
-        <div class="color-preview" style="background-color: #${variant.hex.toString(16).padStart(6, '0')}"></div>
+        ${marketIcon}
+        <div class="color-preview color-preview-hexagon" style="background-color: #${variant.hex.toString(16).padStart(6, '0')}"></div>
         <span class="color-label">${variant.label}</span>
         <span class="color-option-selected">Selected</span>
         ${owned ? '<button type="button" class="color-option-select-btn">Select</button>' : ''}
       `;
       btn.addEventListener('click', (e) => {
         if (e.target.closest('.color-option-select-btn')) e.preventDefault();
+        if (e.target.closest('.market-icon')) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.openCostumeMarket();
+          return;
+        }
         if (owned) {
           this.selectColor(variant.name);
-        } else if (variant.name === 'legendary') {
-          this.showLegendaryPurchase();
+        } else {
+          this.openCostumeMarket();
         }
       });
       const selectBtn = btn.querySelector('.color-option-select-btn');
@@ -609,21 +610,6 @@ export class ProfileModal {
     });
 
     colorOptions.appendChild(legendaryRow);
-
-    // Single BUY button for Astral Sovereign when not owned (other variants bought from market)
-    if (!this.ownedCostumes.legendary) {
-      const buyRow = document.createElement('div');
-      buyRow.className = 'color-row color-row-buy';
-      const buyBtn = document.createElement('button');
-      buyBtn.className = 'costume-buy-btn';
-      buyBtn.innerHTML = `
-        <span>BUY 0.1 SOMI</span>
-        <img src="/SomniaNoBackGround.png" class="costume-buy-logo" alt="SOMI" onerror="this.style.display='none'" />
-      `;
-      buyBtn.addEventListener('click', () => this.showLegendaryPurchase());
-      buyRow.appendChild(buyBtn);
-      colorOptions.appendChild(buyRow);
-    }
   }
 
   selectColor(colorName) {
@@ -640,6 +626,15 @@ export class ProfileModal {
     
     // Update selector UI
     this.updateColorSelector(lvl);
+  }
+
+  /**
+   * Close profile and open the costume market modal (dispatches event for main to handle).
+   */
+  openCostumeMarket() {
+    const addr = this.currentAddress || null;
+    this.close();
+    window.dispatchEvent(new CustomEvent('openCostumeMarket', { detail: { walletAddress: addr } }));
   }
 
   showLegendaryPurchase() {
@@ -1013,16 +1008,6 @@ export class ProfileModal {
       this.element.querySelector('.games-count').textContent = profile.stats.gamesPlayed || 0;
     }
     
-    // NFTs - Load from blockchain (async, don't block)
-    const walletAddress = profile.wallet_address || this.currentAddress;
-    if (walletAddress) {
-      this.loadUserNFTs(walletAddress, profile).catch(error => {
-        console.error('Error loading NFTs:', error);
-        // Fallback to profile NFTs if blockchain load fails
-        const nfts = profile.nfts || [];
-        this.displayNFTs(nfts);
-      });
-    }
   }
 
   copyAddress() {

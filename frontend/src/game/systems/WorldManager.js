@@ -48,7 +48,6 @@ export class WorldManager {
     new StreetLights(this.scene);
 
     // Highways
-    this.highways = new Highways(this.scene);
 
     // Background buildings
     const bgCity = new BackgroundCity(this.scene, this.zoneManager.getOccupiedZones());

@@ -63,6 +63,12 @@ async function main() {
     previousLevel = null;
   });
 
+  // Open costume market from profile (e.g. click market icon on locked costume)
+  window.addEventListener('openCostumeMarket', (e) => {
+    const addr = e.detail?.walletAddress || header?.account || null;
+    if (marketModal && addr) marketModal.open(addr);
+  });
+
   // XP events - detect level up
   window.addEventListener('xpGained', (e) => {
     const { amount, totalXP, level } = e.detail;

@@ -613,19 +613,24 @@ body {
   text-shadow: 0 0 8px rgba(255, 204, 0, 0.4);
 }
 
-.market-costume-price {
+.market-costume-price-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 6px;
-  padding: 6px 12px;
-  background: rgba(255, 0, 102, 0.06);
-  border-radius: 10px;
-  border: 1px solid rgba(255, 0, 102, 0.2);
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 0;
 }
 
-.market-costume-price span {
+.market-costume-price-row .market-costume-somi-logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.market-costume-price-amount {
   font-family: 'Share Tech Mono', monospace;
   color: #ff3385;
   font-size: 0.95rem;
@@ -648,30 +653,34 @@ body {
 }
 
 .market-costume-buy-btn {
-  background: linear-gradient(135deg, rgba(255, 0, 102, 0.2), rgba(200, 0, 80, 0.15));
-  border: 1px solid rgba(255, 0, 102, 0.5);
+  background: transparent;
+  border: 2px solid rgba(255, 51, 133, 0.65);
   color: #ff66a3;
   padding: 10px 22px;
   font-family: 'Share Tech Mono', monospace;
   font-size: 0.9rem;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
-  border-radius: 10px;
+  border-radius: 6px;
   transition: all 0.25s ease;
   flex-shrink: 0;
-  box-shadow: 0 0 16px rgba(255, 0, 102, 0.15);
+  box-shadow: 0 0 0 0 rgba(255, 51, 133, 0);
 }
 
 .market-costume-buy-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, rgba(255, 0, 102, 0.3), rgba(200, 0, 80, 0.25));
-  border-color: rgba(255, 0, 102, 0.7);
-  box-shadow: 0 0 24px rgba(255, 0, 102, 0.25);
-  transform: translateY(-1px);
+  background: rgba(255, 0, 102, 0.12);
+  border-color: #ff3385;
+  color: #fff;
+  box-shadow: 0 0 20px rgba(255, 0, 102, 0.25), inset 0 0 20px rgba(255, 0, 102, 0.05);
 }
 
 .market-costume-buy-btn:disabled {
-  opacity: 0.7;
+  opacity: 0.5;
   cursor: not-allowed;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .market-costume-purchased {
@@ -1068,9 +1077,49 @@ body {
   box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
 }
 
+/* Legendary costume icons: hexagon shape instead of circle */
+.color-preview-hexagon,
+.color-row-legendary .color-preview {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+
 .color-option.selected .color-preview {
   border-color: #00ffcc;
   box-shadow: 0 0 15px currentColor;
+}
+
+/* Level-locked: grayed out preview and "Level up to X" label */
+.color-preview-locked {
+  filter: grayscale(0.85);
+  opacity: 0.7;
+}
+.color-option.locked .color-label {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* Paid costume (legendary): market icon instead of lock; click opens market */
+.market-icon {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #00ffcc;
+  cursor: pointer;
+  z-index: 2;
+  border-radius: 4px;
+  transition: color 0.2s, transform 0.2s;
+}
+.market-icon:hover {
+  color: #00ff99;
+  transform: scale(1.1);
+}
+.color-option-legendary {
+  position: relative;
 }
 
 .color-label {

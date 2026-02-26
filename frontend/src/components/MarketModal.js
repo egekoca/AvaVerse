@@ -153,15 +153,15 @@ export class MarketModal {
       card.dataset.costumeId = item.id;
 
       const ownedBadge = item.owned ? '<div class="market-costume-owned-badge">Purchased</div>' : '';
-      const priceDisplay = item.owned
-        ? ''
-        : `<div class="market-costume-price">
-             <img src="/SomniaNoBackGround.png" class="market-costume-somi-logo" alt="SOMI" onerror="this.style.display='none'" />
-             <span>${item.price} SOMI</span>
+      const priceRowHtml = item.owned
+        ? '<div class="market-costume-action"><span class="market-costume-purchased">Purchased</span></div>'
+        : `<div class="market-costume-action">
+             <div class="market-costume-price-row">
+               <img src="/SomniaNoBackGround.png" class="market-costume-somi-logo" alt="SOMI" onerror="this.style.display='none'" />
+               <span class="market-costume-price-amount">${item.price} SOMI</span>
+               <button type="button" class="market-costume-buy-btn">Buy</button>
+             </div>
            </div>`;
-      const actionHtml = item.owned
-        ? '<span class="market-costume-purchased">Purchased</span>'
-        : '<button type="button" class="market-costume-buy-btn">Buy</button>';
 
       const hasSpeed = item.movementSpeed != null && item.movementSpeed > 0;
       const hasXp = item.xpReward != null && item.xpReward > 0;
@@ -185,8 +185,7 @@ export class MarketModal {
           <h3 class="market-costume-name">${item.name}</h3>
           <p class="market-costume-desc">${item.description || ''}</p>
           ${statsRow}
-          ${priceDisplay}
-          <div class="market-costume-action">${actionHtml}</div>
+          ${priceRowHtml}
         </div>
       `;
 
@@ -463,11 +462,12 @@ export class MarketModal {
       statusDiv.textContent = 'Verifying...';
       const verifyResult = await CostumeService.verifyPurchase(this.currentAddress, tx.hash, item.id);
 
-      if (buyBtn) buyBtn.remove();
+      actionEl.innerHTML = '';
       const purchasedSpan = document.createElement('span');
       purchasedSpan.className = 'market-costume-purchased';
       purchasedSpan.textContent = 'Purchased';
       actionEl.appendChild(purchasedSpan);
+      actionEl.appendChild(statusDiv);
       statusDiv.textContent = 'Purchase successful!';
       statusDiv.classList.add('success');
 
