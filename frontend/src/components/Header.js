@@ -66,6 +66,12 @@ export class Header {
             <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
           </svg>
         </button>
+        <button type="button" class="header-profile-btn hidden" id="header-profile" title="My Profile" aria-label="My Profile">
+          <svg class="header-profile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </button>
         <div class="xp-display hidden" id="header-xp">
           <div class="level-badge">
             <span class="level-num">LEVEL 1</span>
@@ -90,7 +96,6 @@ export class Header {
               <span class="wallet-arrow">▼</span>
             </div>
             <div class="wallet-dropdown hidden">
-              <button class="dropdown-item" id="header-profile-item">MY PROFILE</button>
               <button class="dropdown-item disconnect-btn">DISCONNECT</button>
             </div>
           </div>
@@ -109,12 +114,12 @@ export class Header {
     
     // Disconnect
     this.element.querySelector('.disconnect-btn').addEventListener('click', () => this.handleDisconnect());
-    
-    // My Profile (in dropdown)
-    this.element.querySelector('#header-profile-item').addEventListener('click', () => this.openProfile());
 
-    // Market icon: open profile with costume purchase (Astral Sovereign)
+    // Market icon: open costume market
     this.element.querySelector('#header-market').addEventListener('click', () => this.openCostumeMarket());
+
+    // Profile icon: open My Profile
+    this.element.querySelector('#header-profile').addEventListener('click', () => this.openProfile());
     
     // Close dropdown on outside click
     document.addEventListener('click', (e) => {
@@ -266,6 +271,8 @@ export class Header {
             if (xpDisplay) xpDisplay.classList.remove('hidden');
             const marketBtn = this.element.querySelector('#header-market');
             if (marketBtn) marketBtn.classList.remove('hidden');
+            const profileBtn = this.element.querySelector('#header-profile');
+            if (profileBtn) profileBtn.classList.remove('hidden');
             this.element.querySelector('#header-wallet-info').classList.remove('hidden');
             
             const shortAddr = `${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`;
@@ -584,6 +591,8 @@ export class Header {
       if (xpDisplay) xpDisplay.classList.remove('hidden');
       const marketBtn = this.element.querySelector('#header-market');
       if (marketBtn) marketBtn.classList.remove('hidden');
+      const profileBtn = this.element.querySelector('#header-profile');
+      if (profileBtn) profileBtn.classList.remove('hidden');
       this.element.querySelector('#header-wallet-info').classList.remove('hidden');
       
       const shortAddr = `${account.slice(0, 6)}...${account.slice(-4)}`;
@@ -644,6 +653,8 @@ export class Header {
       if (xpDisplay) xpDisplay.classList.remove('hidden');
       const marketBtn = this.element.querySelector('#header-market');
       if (marketBtn) marketBtn.classList.remove('hidden');
+      const profileBtn = this.element.querySelector('#header-profile');
+      if (profileBtn) profileBtn.classList.remove('hidden');
 
       this.element.querySelector('#header-wallet-info').classList.remove('hidden');
       
@@ -736,6 +747,8 @@ export class Header {
     }
     const marketBtn = this.element.querySelector('#header-market');
     if (marketBtn) marketBtn.classList.add('hidden');
+    const profileBtn = this.element.querySelector('#header-profile');
+    if (profileBtn) profileBtn.classList.add('hidden');
     
     this.element.querySelector('#header-wallet-info').classList.add('hidden');
 
