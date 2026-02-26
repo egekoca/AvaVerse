@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
 
 /**
@@ -40,6 +41,7 @@ export class Player {
     this.legendaryTrail = null; // Trail particles when moving
     this.legendaryShoulderL = null; // Left shoulder orb
     this.legendaryShoulderR = null; // Right shoulder orb
+    this.legendaryBackBase = null; // base.glb on back (legendary only), colored to match costume
     this.swordHandle = null; // Sword handle reference
     this.swordBlade = null; // Sword blade reference
     this.swordGroup = null; // Sword group for easy repositioning
@@ -136,6 +138,14 @@ export class Player {
         colors[i] = r; colors[i + 1] = g; colors[i + 2] = b;
       }
       this.legendaryTrail.geometry.attributes.color.needsUpdate = true;
+    }
+    if (this.legendaryBackBase) {
+      this.legendaryBackBase.traverse((child) => {
+        if (child.isMesh && child.material) {
+          child.material.color.setHex(hex);
+          if (child.material.opacity !== undefined) child.material.opacity = 1.0;
+        }
+      });
     }
   }
 
@@ -811,8 +821,43 @@ export class Player {
     this.legendaryShoulderR.position.set(0.75, 1.75, 0);
     this.legendaryShoulderR.visible = false;
     this.mesh.add(this.legendaryShoulderR);
+
+    this.loadLegendaryBackBase();
   }
 
+  /**
+   * Load base.glb and attach behind character at back height, with gap; color matches legendary costume.
+   */
+  loadLegendaryBackBase() {
+    const group = new THREE.Group();
+    group.position.set(0, 1.35, -0.52); // Back height, a bit of distance from back (sırt hizasında arada mesafe)
+    group.rotation.y = Math.PI; // Face outward (visible from behind)
+    group.visible = false;
+    this.legendaryBackBase = group;
+    this.mesh.add(group);
+
+    const loader = new GLTFLoader();
+    loader.load('/base.glb', (gltf) => {
+      const model = gltf.scene;
+      model.scale.set(0.32, 0.32, 0.32);
+      const hex = this.currentNeonHex ?? 0xe8f4ff;
+      model.traverse((child) => {
+        if (child.isMesh) {
+          child.material = new THREE.MeshBasicMaterial({
+            color: hex,
+            transparent: true,
+            opacity: 1.0,
+            fog: false
+          });
+          child.frustumCulled = false;
+        }
+      });
+      group.add(model);
+      group.visible = this.isLegendary;
+    }, undefined, (err) => {
+      console.warn('Player: base.glb load failed (legendary back ornament)', err);
+    });
+  }
 
   updateLegendaryAnimation(deltaTime) {
     if (!this.isLegendary || !this.legendaryCrown) return;
@@ -909,6 +954,7 @@ export class Player {
     if (this.legendaryTrail) this.legendaryTrail.visible = enabled;
     if (this.legendaryShoulderL) this.legendaryShoulderL.visible = enabled;
     if (this.legendaryShoulderR) this.legendaryShoulderR.visible = enabled;
+    if (this.legendaryBackBase) this.legendaryBackBase.visible = enabled;
 
     if (enabled) {
       // Use current neon color (Crimson = red, Astral = white-blue, etc.) - do not force white

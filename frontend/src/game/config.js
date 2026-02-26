@@ -26,7 +26,7 @@ export const CONFIG = {
   
   camera: {
     distance: 50,
-    positionOffset: { x: 60, y: 60, z: 60 }
+    positionOffset: { x: 72, y: 72, z: 72 } // Slightly higher angle (y raised for better top-down view)
   },
   
   player: {
