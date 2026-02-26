@@ -5,6 +5,7 @@
  * Shows 3D costume preview in each card (visible whether purchased or not).
  */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ethers } from 'ethers';
 import CostumeService from '../services/CostumeService.js';
 import { ProfileService } from '../services/ProfileService.js';
@@ -12,10 +13,10 @@ import SwapService from '../services/SwapService.js';
 
 // Order: lowest price first (grid: top-left, top-right, bottom-left, bottom-right)
 const COSTUMES = [
-  { id: 'legendary_green', name: 'Verdant Sovereign', description: 'Legendary costume in verdant green — crown, aura and particle effects.' },
-  { id: 'legendary_purple', name: 'Violet Sovereign', description: 'Legendary costume in violet purple — crown, aura and particle effects.' },
-  { id: 'legendary', name: 'Astral Sovereign', description: 'Legendary crystal costume with crown, aura and particle effects.' },
-  { id: 'legendary_red', name: 'Crimson Sovereign', description: 'Legendary costume in crimson red — crown, aura and particle effects.' },
+  { id: 'legendary_green', name: 'Verdant Sovereign' },
+  { id: 'legendary_purple', name: 'Violet Sovereign' },
+  { id: 'legendary', name: 'Astral Sovereign' },
+  { id: 'legendary_red', name: 'Crimson Sovereign' },
 ];
 
 /** Movement speed bonus per costume (from API); fallback for display. */
@@ -183,7 +184,6 @@ export class MarketModal {
         <div class="market-costume-preview"></div>
         <div class="market-costume-info">
           <h3 class="market-costume-name">${item.name}</h3>
-          <p class="market-costume-desc">${item.description || ''}</p>
           ${statsRow}
           ${priceRowHtml}
         </div>
@@ -278,6 +278,32 @@ export class MarketModal {
     const orbR = new THREE.Mesh(orbGeo, orbMat.clone());
     orbR.position.set(0.75, 1.75, 0);
     character.add(orbR);
+
+    // Somni logo on back (base.glb), same as in-game; visible when character rotates
+    const backLogoGroup = new THREE.Group();
+    backLogoGroup.position.set(0, 1.35, -0.52);
+    backLogoGroup.rotation.y = Math.PI;
+    character.add(backLogoGroup);
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load('/base.glb', (gltf) => {
+      const model = gltf.scene;
+      model.scale.set(0.32, 0.32, 0.32);
+      const hex = accent;
+      model.traverse((child) => {
+        if (child.isMesh) {
+          child.material = new THREE.MeshBasicMaterial({
+            color: hex,
+            transparent: true,
+            opacity: 1.0,
+            fog: false
+          });
+          child.frustumCulled = false;
+        }
+      });
+      backLogoGroup.add(model);
+    }, undefined, (err) => {
+      console.warn('MarketModal: base.glb load failed (back logo preview)', err);
+    });
 
     let t = 0;
     const animate = () => {
