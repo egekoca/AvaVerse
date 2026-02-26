@@ -1478,6 +1478,7 @@ export class VoidRunHandler {
 
       this.isGameOverWon = true;
       this.isGameOver = true;
+      SoundManager.playPayoutCoinsSound(0.65);
       this.renderBoardInPlace();
     } catch (e) {
       console.error('Cash out error:', e);

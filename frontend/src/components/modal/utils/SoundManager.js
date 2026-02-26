@@ -1,126 +1,41 @@
 /**
  * Sound Manager
- * Handles success sound effects for building interactions
- * Uses Web Audio API to generate sounds programmatically
+ * UI click/tap sound effects for modals and actions (Web Audio API).
  */
 export class SoundManager {
   /**
-   * Play success sound effect
-   * @param {string} type - Sound type: 'success', 'coin', 'achievement', 'notification'
-   * @param {number} volume - Volume (0.0 to 1.0, default: 0.3)
+   * Play a single UI click/tap sound – short, crisp, satisfying.
+   * @param {AudioContext} [audioContext] - Optional; created if not provided
+   * @param {number} volume - 0–1 (default 0.55)
    */
-  static playSuccessSound(type = 'success', volume = 0.3) {
+  static playClickSound(audioContext, volume = 0.55) {
+    const ctx = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+    const duration = 0.06;
+    const sampleRate = ctx.sampleRate;
+    const numSamples = Math.floor(duration * sampleRate);
+    const buffer = ctx.createBuffer(1, numSamples, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    const freq = 1100;
+    const gain = volume * 0.9;
+    for (let i = 0; i < numSamples; i++) {
+      const t = i / sampleRate;
+      const envelope = Math.exp(-t * 90);
+      data[i] = Math.sin(2 * Math.PI * freq * t) * envelope * gain;
+    }
+    this.playBuffer(ctx, buffer, Math.min(1, volume * 1.1));
+  }
+
+  /**
+   * Play success sound – same as click (for compatibility).
+   */
+  static playSuccessSound(type = 'success', volume = 0.55) {
     try {
       const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      
-      switch (type) {
-        case 'success':
-          this.playSuccessTone(audioContext, volume);
-          break;
-        case 'coin':
-          this.playCoinSound(audioContext, volume);
-          break;
-        case 'achievement':
-          this.playAchievementSound(audioContext, volume);
-          break;
-        case 'notification':
-          this.playNotificationSound(audioContext, volume);
-          break;
-        default:
-          this.playSuccessTone(audioContext, volume);
-      }
+      this.playClickSound(audioContext, volume);
     } catch (error) {
-      // Silently fail if audio context is not available
       console.warn('Sound playback failed:', error);
     }
-  }
-
-  /**
-   * Play a pleasant success tone (ascending notes)
-   */
-  static playSuccessTone(audioContext, volume = 0.3) {
-    const duration = 0.3;
-    const sampleRate = audioContext.sampleRate;
-    const numSamples = Math.floor(duration * sampleRate);
-    const buffer = audioContext.createBuffer(1, numSamples, sampleRate);
-    const data = buffer.getChannelData(0);
-
-    // Create ascending chord (C major: C-E-G)
-    const frequencies = [523.25, 659.25, 783.99]; // C5, E5, G5
-    const gain = volume * 0.3; // Reduce volume for multiple tones
-
-    for (let i = 0; i < numSamples; i++) {
-      const t = i / sampleRate;
-      let sample = 0;
-      
-      frequencies.forEach((freq, index) => {
-        const fadeOut = Math.exp(-t * 2); // Exponential fade
-        const envelope = fadeOut * (1 - t / duration);
-        sample += Math.sin(2 * Math.PI * freq * t) * envelope * gain;
-      });
-      
-      data[i] = sample;
-    }
-
-    this.playBuffer(audioContext, buffer, volume);
-  }
-
-  /**
-   * Play coin sound (short, metallic ping) – gain boosted for clarity
-   */
-  static playCoinSound(audioContext, volume = 0.3) {
-    const duration = 0.18;
-    const sampleRate = audioContext.sampleRate;
-    const numSamples = Math.floor(duration * sampleRate);
-    const buffer = audioContext.createBuffer(1, numSamples, sampleRate);
-    const data = buffer.getChannelData(0);
-
-    const frequency = 880;
-    const gain = Math.min(1, volume * 1.4);
-
-    for (let i = 0; i < numSamples; i++) {
-      const t = i / sampleRate;
-      const fadeOut = Math.exp(-t * 6);
-      const envelope = fadeOut * (1 - t / duration);
-      data[i] = Math.sin(2 * Math.PI * frequency * t) * envelope * gain;
-    }
-    this.playBuffer(audioContext, buffer, Math.min(1, volume * 1.2));
-  }
-
-  /**
-   * Play achievement sound (fanfare-like)
-   */
-  static playAchievementSound(audioContext, volume = 0.3) {
-    const duration = 0.5;
-    const sampleRate = audioContext.sampleRate;
-    const numSamples = Math.floor(duration * sampleRate);
-    const buffer = audioContext.createBuffer(1, numSamples, sampleRate);
-    const data = buffer.getChannelData(0);
-
-    // Fanfare: ascending notes
-    const notes = [523.25, 659.25, 783.99, 987.77]; // C5, E5, G5, B5
-    const gain = volume * 0.25;
-
-    for (let i = 0; i < numSamples; i++) {
-      const t = i / sampleRate;
-      let sample = 0;
-      
-      notes.forEach((freq, index) => {
-        const noteStart = (index * duration) / notes.length;
-        const noteEnd = ((index + 1) * duration) / notes.length;
-        
-        if (t >= noteStart && t < noteEnd) {
-          const noteT = (t - noteStart) / (noteEnd - noteStart);
-          const fadeOut = Math.exp(-noteT * 3);
-          const envelope = fadeOut * (1 - noteT);
-          sample += Math.sin(2 * Math.PI * freq * (t - noteStart)) * envelope * gain;
-        }
-      });
-      
-      data[i] = sample;
-    }
-
-    this.playBuffer(audioContext, buffer, volume);
   }
 
   /**
@@ -142,30 +57,6 @@ export class SoundManager {
       data[i] = Math.sin(2 * Math.PI * freq * t) * envelope * gain;
     }
     this.playBuffer(audioContext, buffer, Math.min(1, volume));
-  }
-
-  /**
-   * Play notification sound (gentle beep)
-   */
-  static playNotificationSound(audioContext, volume = 0.2) {
-    const duration = 0.2;
-    const sampleRate = audioContext.sampleRate;
-    const numSamples = Math.floor(duration * sampleRate);
-    const buffer = audioContext.createBuffer(1, numSamples, sampleRate);
-    const data = buffer.getChannelData(0);
-
-    // Gentle beep
-    const frequency = 440; // A4
-    const gain = volume;
-
-    for (let i = 0; i < numSamples; i++) {
-      const t = i / sampleRate;
-      const fadeOut = Math.exp(-t * 5);
-      const envelope = fadeOut * (1 - t / duration);
-      data[i] = Math.sin(2 * Math.PI * frequency * t) * envelope * gain;
-    }
-
-    this.playBuffer(audioContext, buffer, volume);
   }
 
   /**
@@ -196,17 +87,8 @@ export class SoundManager {
    * @param {number} [volumeOverride] - Optional volume 0–1 (e.g. 0.55 for louder game sounds)
    */
   static playActionSuccessSound(actionType, volumeOverride) {
-    const soundMap = {
-      'game': 'coin',
-      'swap': 'success',
-      'domain': 'achievement',
-      'nft': 'achievement',
-      'lending': 'success',
-      'bridge': 'success'
-    };
-    const soundType = soundMap[actionType] || 'success';
-    const volume = volumeOverride != null ? volumeOverride : 0.3;
-    this.playSuccessSound(soundType, volume);
+    const volume = volumeOverride != null ? volumeOverride : 0.55;
+    this.playClickSound(null, volume);
   }
 
   /**
@@ -218,6 +100,19 @@ export class SoundManager {
       this.playFailSound(audioContext, 0.65);
     } catch (error) {
       console.warn('Sound playback failed:', error);
+    }
+  }
+
+  /**
+   * Payout: para sesi – plays public/moneysound.mp3 (e.g. on Void Run cashout).
+   */
+  static playPayoutCoinsSound(volume = 0.6) {
+    try {
+      const audio = new Audio('/moneysound.mp3');
+      audio.volume = Math.max(0, Math.min(1, volume));
+      audio.play().catch((err) => console.warn('Payout sound failed:', err));
+    } catch (error) {
+      console.warn('Payout sound failed:', error);
     }
   }
 }
