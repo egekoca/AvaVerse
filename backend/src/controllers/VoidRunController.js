@@ -614,7 +614,7 @@ export async function cashout(req, res) {
     await saveResultToStore({
       playerAddress: game.playerAddress,
       payoutAmount: calculatedPayoutAmount.toString(),
-      betAmount: '0',
+      betAmount: String(game.betAmount ?? '0'),
       multiplier: calculatedMultiplier,
       onChainGameId: String(onChainGameId),
       preliminaryGameId,
@@ -1180,29 +1180,55 @@ export async function getLeaderboard(req, res) {
       for (const row of rows || []) {
         const addr = (row.player_address || '').toLowerCase();
         if (!addr) continue;
-        if (!byAddress[addr]) byAddress[addr] = { playerAddress: addr, totalWon: BigInt(0), totalLost: BigInt(0), gamesWon: 0 };
+        if (!byAddress[addr]) {
+          byAddress[addr] = { playerAddress: addr, profitFromWins: BigInt(0), totalLost: BigInt(0), gamesWon: 0 };
+        }
+        const betWei = BigInt(row.bet_amount || '0');
+        const payoutWei = BigInt(row.payout_amount || '0');
         if (row.status === 'won') {
-          byAddress[addr].totalWon += BigInt(row.payout_amount || '0');
+          // Win: profit for this game = payout - bet
+          byAddress[addr].profitFromWins += payoutWei - betWei;
           byAddress[addr].gamesWon += 1;
         } else {
-          byAddress[addr].totalLost += BigInt(row.bet_amount || '0');
+          // Lose: loss = bet amount (subtracted from net)
+          byAddress[addr].totalLost += betWei;
         }
       }
-      const withNet = Object.values(byAddress)
-        .map((r) => ({ ...r, netWei: r.totalWon - r.totalLost }))
-        .filter((r) => r.netWei > 0n);
-      const sorted = withNet.sort((a, b) => (a.netWei > b.netWei ? -1 : a.netWei < b.netWei ? 1 : 0));
-      const topEntries = sorted.slice(0, limit);
-      const domainMap = await User.getDomainsByAddresses(topEntries.map(r => r.playerAddress));
+      // Net = (profit from wins) - (lost bets)
+      const withNet = Object.values(byAddress).map((r) => ({ ...r, netWei: r.profitFromWins - r.totalLost }));
+      const fullSorted = withNet.sort((a, b) => (a.netWei > b.netWei ? -1 : a.netWei < b.netWei ? 1 : 0));
+      const topEntries = fullSorted.filter((r) => r.netWei > 0n).slice(0, limit);
+      const domainMap = await User.getDomainsByAddresses(topEntries.map((r) => r.playerAddress));
+
+      let me = null;
+      const meAddress = typeof req.query.me === 'string' ? req.query.me.trim().toLowerCase() : null;
+      if (meAddress) {
+        const meData = fullSorted.find((r) => r.playerAddress === meAddress);
+        if (meData) {
+          const meRank = fullSorted.indexOf(meData) + 1;
+          const meDomainMap = await User.getDomainsByAddresses([meData.playerAddress]);
+          me = {
+            rank: meRank,
+            playerAddress: meData.playerAddress,
+            domainName: meDomainMap[meData.playerAddress] || null,
+            netProfitWei: meData.netWei.toString(),
+            netProfitEth: ethers.formatEther(meData.netWei),
+            gamesWon: meData.gamesWon,
+          };
+        }
+      }
+
       const entries = topEntries.map((row, i) => ({
         rank: i + 1,
         playerAddress: row.playerAddress,
         domainName: domainMap[row.playerAddress] || null,
+        netProfitWei: row.netWei.toString(),
+        netProfitEth: ethers.formatEther(row.netWei),
         totalPayoutAmount: row.netWei.toString(),
         totalPayoutAmountEth: ethers.formatEther(row.netWei),
         gamesWon: row.gamesWon,
       }));
-      return res.json({ entries, total: entries.length, period, rangeLabel });
+      return res.json({ entries, total: entries.length, period, rangeLabel, me: me || undefined });
     }
 
     let query = supabase

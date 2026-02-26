@@ -191,15 +191,16 @@ export async function getAllDeathTiles(preliminaryGameId, playerAddress) {
 }
 
 /**
- * Get leaderboard. By default top single-game wins; with byPlayer=true, top wallets by total SOMI won.
+ * Get leaderboard. With byPlayer=true: sorted by net profit (wins - losses); optional me=wallet returns current user rank and profit/loss.
  * period: 'daily' | 'weekly' | 'all' (default 'all').
- * @param {{ byPlayer?: boolean, limit?: number, period?: 'daily' | 'weekly' | 'all' }} options
+ * @param {{ byPlayer?: boolean, limit?: number, period?: 'daily' | 'weekly' | 'all', me?: string }} options
  */
 export async function getLeaderboard(options = {}) {
   const params = new URLSearchParams();
   if (options.byPlayer) params.set('by', 'player');
   if (options.limit) params.set('limit', String(options.limit));
   if (options.period && options.period !== 'all') params.set('period', options.period);
+  if (options.me) params.set('me', options.me);
   const qs = params.toString();
   return request(`/leaderboard${qs ? `?${qs}` : ''}`);
 }

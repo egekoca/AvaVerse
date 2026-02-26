@@ -33,7 +33,7 @@ function getLeaderboardRangeLabel(period) {
 function generateLeaderboardHtml() {
   return `
     <h4>Leaderboard</h4>
-    <p class="voidrun-leaderboard-sub">Net profit (wins − losses)</p>
+    <p class="voidrun-leaderboard-sub">Net profit: (payout − bet on wins) − lost bets</p>
     <div class="voidrun-lb-tabs">
       <button type="button" class="voidrun-lb-tab" data-lb-period="daily">Daily</button>
       <button type="button" class="voidrun-lb-tab" data-lb-period="weekly">Weekly</button>
@@ -111,18 +111,13 @@ function formatLeaderboardSomi(ethStr) {
 
 /**
  * Single source of truth: load leaderboard into given elements.
- * Same API, same name display (domain or address), same --me highlight in all contexts.
+ * Top 10 by net profit; if current user not in top 10, row 11 shows "Your position" with rank and profit/loss (loss in red).
  */
 async function loadLeaderboardInto(leaderboardListEl, lbRangeEl, period) {
   if (!leaderboardListEl) return;
   leaderboardListEl.innerHTML = 'Loading…';
   if (lbRangeEl) lbRangeEl.textContent = getLeaderboardRangeLabel(period);
   try {
-    const { entries } = await VoidRunService.getLeaderboard({ byPlayer: true, limit: 20, period });
-    if (!entries || entries.length === 0) {
-      leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>';
-      return;
-    }
     let currentAddr = null;
     try {
       const { AuthService } = await import('../../../services/AuthService.js');
@@ -130,14 +125,47 @@ async function loadLeaderboardInto(leaderboardListEl, lbRangeEl, period) {
       if (u && u.wallet_address) currentAddr = String(u.wallet_address).toLowerCase();
     } catch (err) {}
 
-    leaderboardListEl.innerHTML = entries.map((e) => {
+    const { entries = [], me } = await VoidRunService.getLeaderboard({
+      byPlayer: true,
+      limit: 10,
+      period,
+      me: currentAddr || undefined,
+    });
+
+    const rows = (entries || []).map((e) => {
       const displayName = (e.domainName && String(e.domainName).trim())
         ? `${String(e.domainName).trim()}.somi`
         : formatLeaderboardAddr(e.playerAddress || '');
       const isMe = currentAddr && e.playerAddress && (String(e.playerAddress).toLowerCase() === currentAddr);
       const rowClass = isMe ? ' voidrun-lb-row--me' : '';
-      return `<div class="voidrun-lb-row${rowClass}"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${(e.playerAddress || '').replace(/"/g, '&quot;')}">${displayName.replace(/</g, '&lt;')}</span><span class="voidrun-lb-amount">+${formatLeaderboardSomi(e.totalPayoutAmountEth)} SOMI</span></div>`;
-    }).join('');
+      const netEth = e.netProfitEth ?? e.totalPayoutAmountEth;
+      const netNum = parseFloat(netEth);
+      const isLoss = netNum < 0;
+      const amountClass = isLoss ? ' voidrun-lb-amount--loss' : '';
+      const amountStr = isLoss
+        ? `−${formatLeaderboardSomi(String(Math.abs(netNum)))} SOMI`
+        : `+${formatLeaderboardSomi(netEth)} SOMI`;
+      return `<div class="voidrun-lb-row${rowClass}"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${(e.playerAddress || '').replace(/"/g, '&quot;')}">${displayName.replace(/</g, '&lt;')}</span><span class="voidrun-lb-amount${amountClass}">${amountStr}</span></div>`;
+    });
+
+    if (me && (me.rank > 10 || !entries.some((e) => (e.playerAddress || '').toLowerCase() === (me.playerAddress || '').toLowerCase()))) {
+      const meName = (me.domainName && String(me.domainName).trim())
+        ? `${String(me.domainName).trim()}.somi`
+        : formatLeaderboardAddr(me.playerAddress || '');
+      const netNum = parseFloat(me.netProfitEth);
+      const isLoss = netNum < 0;
+      const amountClass = isLoss ? ' voidrun-lb-amount--loss' : '';
+      const amountStr = isLoss
+        ? `−${formatLeaderboardSomi(String(Math.abs(netNum)))} SOMI`
+        : `+${formatLeaderboardSomi(me.netProfitEth)} SOMI`;
+      rows.push(`<div class="voidrun-lb-row voidrun-lb-row--me"><span class="voidrun-lb-rank">${me.rank}</span><span class="voidrun-lb-addr">${meName.replace(/</g, '&lt;')}</span><span class="voidrun-lb-amount${amountClass}">${amountStr}</span></div>`);
+    }
+
+    if (rows.length === 0) {
+      leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No profitable players yet</span></div>';
+      return;
+    }
+    leaderboardListEl.innerHTML = rows.join('');
   } catch (e) {
     leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
   }

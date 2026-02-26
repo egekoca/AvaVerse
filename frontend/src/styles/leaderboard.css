@@ -133,6 +133,10 @@
   letter-spacing: 0.02em;
 }
 
+.voidrun-lb-amount--loss {
+  color: #ff5555;
+}
+
 .voidrun-lb-row--me {
   background: linear-gradient(90deg, rgba(255, 235, 180, 0.03), rgba(255, 235, 180, 0.02));
   border: 1px solid rgba(255, 200, 70, 0.14);
