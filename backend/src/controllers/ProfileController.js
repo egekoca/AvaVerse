@@ -343,11 +343,17 @@ export class ProfileController {
    * Response: [{ wallet_address, xp, level, ... }, ...]
    */
   static async getLeaderboard(req, res) {
-    const { limit = 10 } = req.query;
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const meAddress = typeof req.query.me === 'string' ? req.query.me.trim() : null;
 
     try {
-      const leaderboard = await User.getLeaderboard(parseInt(limit));
-      res.json(leaderboard);
+      const { items, total } = await User.getLeaderboard(limit, offset);
+      let me = null;
+      if (meAddress) {
+        me = await User.getRankByAddress(meAddress);
+      }
+      res.json({ items, total, me: me || undefined });
     } catch (error) {
       logError(error, 'ProfileController.getLeaderboard');
       res.status(500).json(formatErrorResponse('Internal server error', error.message));

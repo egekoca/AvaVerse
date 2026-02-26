@@ -233,28 +233,70 @@ export class User {
   }
 
   /**
-   * Get Leaderboard
+   * Get Leaderboard with pagination (sorted by XP descending).
+   * @param {number} limit - Page size (default 20)
+   * @param {number} offset - Number of rows to skip (default 0)
+   * @returns {{ items: Array<{ rank, address, fullAddress, domainName, level, xp }>, total: number }}
    */
-  static async getLeaderboard(limit = 10) {
-    const { data, error } = await supabase
+  static async getLeaderboard(limit = 20, offset = 0) {
+    const from = Math.max(0, offset);
+    const to = Math.max(0, offset + limit - 1);
+
+    const { data, error, count } = await supabase
       .from('users')
-      .select('wallet_address, domain_name, xp, level')
+      .select('wallet_address, domain_name, xp, level', { count: 'exact' })
       .order('xp', { ascending: false })
-      .limit(limit);
+      .range(from, to);
 
     if (error) {
       console.error('Leaderboard error:', error);
-      return [];
+      return { items: [], total: 0 };
     }
 
-    return data.map((u, i) => ({
-      rank: i + 1,
+    const total = typeof count === 'number' ? count : (data?.length ?? 0);
+    const items = (data || []).map((u, i) => ({
+      rank: from + i + 1,
       address: `${u.wallet_address.slice(0, 6)}...${u.wallet_address.slice(-4)}`,
       fullAddress: u.wallet_address,
       domainName: u.domain_name || null,
       level: u.level,
       xp: u.xp
     }));
+
+    return { items, total };
+  }
+
+  /**
+   * Get rank and profile for a wallet address (for "your position" when not in current page).
+   * @param {string} walletAddress - Wallet address (case-insensitive)
+   * @returns {Promise<{ rank: number, fullAddress: string, domainName: string|null, level: number, xp: number }|null>}
+   */
+  static async getRankByAddress(walletAddress) {
+    if (!walletAddress || typeof walletAddress !== 'string') return null;
+    const addr = walletAddress.toLowerCase().trim();
+    const { data: userRow, error: userError } = await supabase
+      .from('users')
+      .select('wallet_address, domain_name, xp, level')
+      .eq('wallet_address', addr)
+      .single();
+
+    if (userError || !userRow) return null;
+
+    const { count, error: countError } = await supabase
+      .from('users')
+      .select('*', { count: 'exact', head: true })
+      .gt('xp', userRow.xp);
+
+    if (countError) return null;
+    const rank = typeof count === 'number' ? count + 1 : 1;
+
+    return {
+      rank,
+      fullAddress: userRow.wallet_address,
+      domainName: userRow.domain_name || null,
+      level: Number(userRow.level) || 1,
+      xp: Number(userRow.xp) || 0
+    };
   }
 
   /**

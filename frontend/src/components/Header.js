@@ -18,10 +18,11 @@ import { SomniaNameService } from '../services/SomniaNameService.js';
 import { DomainService } from '../services/DomainService.js';
 
 export class Header {
-  constructor(profileModal = null, marketModal = null) {
+  constructor(profileModal = null, marketModal = null, leaderboardModal = null) {
     this.element = null;
     this.profileModal = profileModal;
     this.marketModal = marketModal;
+    this.leaderboardModal = leaderboardModal;
     this.isConnected = false;
     this.account = null;
     this.somName = null; // Somnia domain name (.somi)
@@ -59,6 +60,14 @@ export class Header {
       </div>
       
       <div class="header-right">
+        <button type="button" class="header-leaderboard-btn hidden" id="header-leaderboard" title="XP Leaderboard" aria-label="XP Leaderboard">
+          <svg class="header-leaderboard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 21V8h4v13H5z"/>
+            <path d="M10 21v-6h4v6h-4z"/>
+            <path d="M15 21v-10h4v10h-4z"/>
+            <path d="M3 21h18"/>
+          </svg>
+        </button>
         <button type="button" class="header-market-btn hidden" id="header-market" title="Costume Market" aria-label="Costume Market">
           <svg class="header-market-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="9" cy="21" r="1"/>
@@ -114,6 +123,9 @@ export class Header {
     
     // Disconnect
     this.element.querySelector('.disconnect-btn').addEventListener('click', () => this.handleDisconnect());
+
+    // Leaderboard icon: open XP leaderboard
+    this.element.querySelector('#header-leaderboard').addEventListener('click', () => this.openLeaderboard());
 
     // Market icon: open costume market
     this.element.querySelector('#header-market').addEventListener('click', () => this.openCostumeMarket());
@@ -269,6 +281,8 @@ export class Header {
             this.element.querySelector('#header-connect').classList.add('hidden');
             const xpDisplay = this.element.querySelector('#header-xp');
             if (xpDisplay) xpDisplay.classList.remove('hidden');
+            const leaderboardBtn = this.element.querySelector('#header-leaderboard');
+            if (leaderboardBtn) leaderboardBtn.classList.remove('hidden');
             const marketBtn = this.element.querySelector('#header-market');
             if (marketBtn) marketBtn.classList.remove('hidden');
             const profileBtn = this.element.querySelector('#header-profile');
@@ -589,6 +603,8 @@ export class Header {
       this.element.querySelector('#header-connect').classList.add('hidden');
       const xpDisplay = this.element.querySelector('#header-xp');
       if (xpDisplay) xpDisplay.classList.remove('hidden');
+      const leaderboardBtn = this.element.querySelector('#header-leaderboard');
+      if (leaderboardBtn) leaderboardBtn.classList.remove('hidden');
       const marketBtn = this.element.querySelector('#header-market');
       if (marketBtn) marketBtn.classList.remove('hidden');
       const profileBtn = this.element.querySelector('#header-profile');
@@ -651,6 +667,8 @@ export class Header {
       
       const xpDisplay = this.element.querySelector('#header-xp');
       if (xpDisplay) xpDisplay.classList.remove('hidden');
+      const leaderboardBtn = this.element.querySelector('#header-leaderboard');
+      if (leaderboardBtn) leaderboardBtn.classList.remove('hidden');
       const marketBtn = this.element.querySelector('#header-market');
       if (marketBtn) marketBtn.classList.remove('hidden');
       const profileBtn = this.element.querySelector('#header-profile');
@@ -745,6 +763,8 @@ export class Header {
       if (xpText) xpText.textContent = '0 / 100 XP';
       if (xpBar) xpBar.style.width = '0%';
     }
+    const leaderboardBtn = this.element.querySelector('#header-leaderboard');
+    if (leaderboardBtn) leaderboardBtn.classList.add('hidden');
     const marketBtn = this.element.querySelector('#header-market');
     if (marketBtn) marketBtn.classList.add('hidden');
     const profileBtn = this.element.querySelector('#header-profile');
@@ -788,6 +808,15 @@ export class Header {
   openProfile() {
     if (this.profileModal && this.account) {
       this.profileModal.open(this.account);
+    }
+  }
+
+  /**
+   * Opens XP leaderboard modal (sorted by XP, pagination, domain/address, current user highlighted).
+   */
+  openLeaderboard() {
+    if (this.leaderboardModal) {
+      this.leaderboardModal.open(this.account || null);
     }
   }
 

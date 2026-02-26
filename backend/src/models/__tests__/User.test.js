@@ -279,17 +279,22 @@ describe('User', () => {
   });
 
   describe('getLeaderboard', () => {
-    it('should return leaderboard with default limit', async () => {
+    it('should return leaderboard with items and total (pagination)', async () => {
+      const addr1 = '0x1234567890123456789012345678901234567890';
+      const addr2 = '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd';
       const mockLeaderboard = [
-        { wallet_address: '0x111', xp: 1000, level: 10 },
-        { wallet_address: '0x222', xp: 500, level: 5 },
+        { wallet_address: addr1, xp: 1000, level: 10 },
+        { wallet_address: addr2, xp: 500, level: 5 },
       ];
 
+      const rangeMock = vi.fn().mockResolvedValue({
+        data: mockLeaderboard,
+        error: null,
+        count: 2,
+      });
+
       const orderMock = vi.fn(() => ({
-        limit: vi.fn().mockResolvedValue({
-          data: mockLeaderboard,
-          error: null,
-        }),
+        range: rangeMock,
       }));
 
       const selectMock = vi.fn(() => ({
@@ -300,27 +305,34 @@ describe('User', () => {
         select: selectMock,
       });
 
-      const leaderboard = await User.getLeaderboard();
+      const result = await User.getLeaderboard(20, 0);
 
-      expect(leaderboard).toHaveLength(2);
-      expect(leaderboard[0]).toMatchObject({
+      expect(result).toHaveProperty('items');
+      expect(result).toHaveProperty('total', 2);
+      expect(result.items).toHaveLength(2);
+      expect(result.items[0]).toMatchObject({
         rank: 1,
-        address: '0x1111...1111',
+        fullAddress: addr1,
         level: 10,
         xp: 1000,
       });
+      expect(result.items[0].address).toBe('0x1234...7890');
+      expect(rangeMock).toHaveBeenCalledWith(0, 19);
     });
 
-    it('should return leaderboard with custom limit', async () => {
+    it('should return leaderboard with custom limit and offset', async () => {
       const mockLeaderboard = [
         { wallet_address: '0x111', xp: 1000, level: 10 },
       ];
 
+      const rangeMock = vi.fn().mockResolvedValue({
+        data: mockLeaderboard,
+        error: null,
+        count: 50,
+      });
+
       const orderMock = vi.fn(() => ({
-        limit: vi.fn().mockResolvedValue({
-          data: mockLeaderboard,
-          error: null,
-        }),
+        range: rangeMock,
       }));
 
       const selectMock = vi.fn(() => ({
@@ -331,18 +343,21 @@ describe('User', () => {
         select: selectMock,
       });
 
-      const leaderboard = await User.getLeaderboard(5);
+      const result = await User.getLeaderboard(5, 10);
 
-      expect(orderMock().limit).toHaveBeenCalledWith(5);
-      expect(leaderboard).toHaveLength(1);
+      expect(result.items).toHaveLength(1);
+      expect(result.total).toBe(50);
+      expect(rangeMock).toHaveBeenCalledWith(10, 14);
     });
 
-    it('should return empty array on error', async () => {
+    it('should return empty items and zero total on error', async () => {
+      const rangeMock = vi.fn().mockResolvedValue({
+        data: null,
+        error: { message: 'Database error' },
+      });
+
       const orderMock = vi.fn(() => ({
-        limit: vi.fn().mockResolvedValue({
-          data: null,
-          error: { message: 'Database error' },
-        }),
+        range: rangeMock,
       }));
 
       const selectMock = vi.fn(() => ({
@@ -353,9 +368,9 @@ describe('User', () => {
         select: selectMock,
       });
 
-      const leaderboard = await User.getLeaderboard();
+      const result = await User.getLeaderboard();
 
-      expect(leaderboard).toEqual([]);
+      expect(result).toEqual({ items: [], total: 0 });
     });
   });
 

@@ -133,6 +133,22 @@ class ProfileServiceClass {
   }
 
   /**
+   * Get XP leaderboard with pagination. Optional me=address returns current user rank when not on page.
+   * @param {number} page - 1-based page number (default 1)
+   * @param {number} pageSize - Items per page (default 15)
+   * @param {string|null} [currentWallet] - If set, response includes me: { rank, ... } when user not in page
+   * @returns {Promise<{ items: Array, total: number, me?: { rank, fullAddress, domainName, level, xp } }>}
+   */
+  async getLeaderboard(page = 1, pageSize = 15, currentWallet = null) {
+    const limit = Math.max(1, Math.min(100, pageSize));
+    const offset = Math.max(0, (page - 1) * limit);
+    let url = `/profile/leaderboard?limit=${limit}&offset=${offset}`;
+    if (currentWallet) url += `&me=${encodeURIComponent(currentWallet)}`;
+    const res = await this.request(url);
+    return res || { items: [], total: 0 };
+  }
+
+  /**
    * Add XP to profile
    */
   async addXP(walletAddress, amount) {

@@ -818,6 +818,419 @@ body {
   }
 }
 
+/* === XP LEADERBOARD MODAL === */
+.leaderboard-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(16px);
+  z-index: 1000;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.leaderboard-modal-overlay.active {
+  display: flex;
+}
+
+.leaderboard-modal {
+  width: 860px;
+  max-width: 96vw;
+  max-height: 90vh;
+  background: linear-gradient(160deg, rgba(18, 8, 28, 0.97) 0%, rgba(8, 2, 18, 0.98) 100%);
+  border: 1px solid rgba(255, 0, 102, 0.35);
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+    0 24px 48px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(255, 0, 102, 0.12);
+  overflow: hidden;
+  transform: scale(0.96);
+  opacity: 0;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+}
+
+.leaderboard-modal-overlay.active .leaderboard-modal {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.leaderboard-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  background: linear-gradient(90deg, rgba(255, 0, 102, 0.08) 0%, transparent 50%);
+  border-bottom: 1px solid rgba(255, 0, 102, 0.2);
+}
+
+.leaderboard-modal-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.leaderboard-modal-close {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  width: 36px;
+  height: 36px;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.leaderboard-modal-close:hover {
+  background: rgba(255, 0, 102, 0.15);
+  border-color: rgba(255, 0, 102, 0.4);
+  color: #ff3385;
+}
+
+.leaderboard-modal-body {
+  padding: 20px 28px 24px;
+  overflow-y: auto;
+  max-height: calc(90vh - 76px);
+}
+
+/* Top 3 podium: 1, 2, 3 same row; compact height so pagination is visible when modal opens */
+.leaderboard-top3 {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 16px 0 0;
+  min-height: 0;
+}
+
+.leaderboard-top3.hidden {
+  display: none;
+}
+
+.leaderboard-podium {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 10px;
+  border-radius: 14px;
+  min-width: 160px;
+  width: 160px;
+  transition: transform 0.2s ease;
+}
+
+.leaderboard-podium-2nd {
+  margin-top: 8px;
+  background: linear-gradient(180deg, rgba(192, 192, 192, 0.15) 0%, rgba(192, 192, 192, 0.04) 100%);
+  box-shadow: 0 0 20px rgba(192, 192, 192, 0.1);
+}
+
+.leaderboard-podium-1st {
+  background: linear-gradient(180deg, rgba(255, 215, 0, 0.2) 0%, rgba(255, 180, 0, 0.06) 100%);
+  box-shadow: 0 0 28px rgba(255, 215, 0, 0.15), 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.leaderboard-podium-3rd {
+  margin-top: 14px;
+  background: linear-gradient(180deg, rgba(205, 127, 50, 0.18) 0%, rgba(140, 90, 43, 0.06) 100%);
+  box-shadow: 0 0 18px rgba(205, 127, 50, 0.1);
+}
+
+.leaderboard-podium-rank {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+
+.leaderboard-podium-2nd .leaderboard-podium-rank {
+  color: #c0c0c0;
+  text-shadow: 0 0 12px rgba(192, 192, 192, 0.5);
+}
+
+.leaderboard-podium-1st .leaderboard-podium-rank {
+  color: #ffd700;
+  font-size: 1rem;
+  text-shadow: 0 0 16px rgba(255, 215, 0, 0.6);
+}
+
+.leaderboard-podium-3rd .leaderboard-podium-rank {
+  color: #cd9b5a;
+  text-shadow: 0 0 10px rgba(205, 127, 50, 0.4);
+}
+
+.leaderboard-podium-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.08);
+}
+
+.leaderboard-podium-avatar-1st {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.35), rgba(255, 180, 0, 0.2));
+  box-shadow: 0 0 18px rgba(255, 215, 0, 0.25);
+}
+
+.leaderboard-podium-2nd .leaderboard-podium-avatar {
+  background: linear-gradient(135deg, rgba(192, 192, 192, 0.25), rgba(160, 160, 160, 0.12));
+  box-shadow: 0 0 12px rgba(192, 192, 192, 0.15);
+}
+
+.leaderboard-podium-3rd .leaderboard-podium-avatar {
+  background: linear-gradient(135deg, rgba(205, 127, 50, 0.28), rgba(160, 100, 40, 0.12));
+  box-shadow: 0 0 12px rgba(205, 127, 50, 0.15);
+}
+
+.leaderboard-podium-name {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.95);
+  text-align: center;
+  margin-bottom: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-podium-1st .leaderboard-podium-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Current user in top 3: name, level, XP in yellow */
+.leaderboard-podium-me .leaderboard-podium-name,
+.leaderboard-podium-me .leaderboard-podium-level,
+.leaderboard-podium-me .leaderboard-podium-xp {
+  color: #ffd700 !important;
+  font-weight: 600;
+}
+
+.leaderboard-podium-level {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 2px;
+}
+
+.leaderboard-podium-xp {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.leaderboard-podium-2nd .leaderboard-podium-xp { color: #c0c0c0; }
+.leaderboard-podium-1st .leaderboard-podium-xp { color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.4); }
+.leaderboard-podium-3rd .leaderboard-podium-xp { color: #cd9b5a; }
+
+/* Your position row when not in top 15 */
+.leaderboard-me-row-wrap {
+  margin-top: 16px;
+}
+
+.leaderboard-me-row-wrap.hidden {
+  display: none;
+}
+
+.leaderboard-me-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 20px;
+  background: rgba(255, 215, 0, 0.12);
+  border: 1px solid rgba(255, 215, 0, 0.45);
+  border-radius: 10px;
+  font-family: 'Share Tech Mono', monospace;
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.15);
+}
+
+.leaderboard-me-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 215, 0, 0.9);
+}
+
+.leaderboard-me-value {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #ffd700;
+  text-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
+}
+
+.leaderboard-table-wrap {
+  overflow-x: auto;
+}
+
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.9rem;
+}
+
+.leaderboard-th-rank,
+.leaderboard-td-rank {
+  width: 48px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.leaderboard-th-player,
+.leaderboard-td-player {
+  text-align: left;
+  padding: 10px 12px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.leaderboard-th-level,
+.leaderboard-td-level {
+  width: 72px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.leaderboard-th-xp,
+.leaderboard-td-xp {
+  width: 88px;
+  text-align: right;
+  color: #ff3385;
+  font-weight: 600;
+}
+
+.leaderboard-table thead tr {
+  border-bottom: 1px solid rgba(255, 0, 102, 0.3);
+}
+
+.leaderboard-table th {
+  padding: 10px 12px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 600;
+}
+
+.leaderboard-table tbody tr {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.leaderboard-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.leaderboard-row-me .leaderboard-td-rank,
+.leaderboard-row-me .leaderboard-td-player,
+.leaderboard-row-me .leaderboard-td-level,
+.leaderboard-row-me .leaderboard-td-xp {
+  color: #ffd700;
+  font-weight: 600;
+}
+
+.leaderboard-row-me {
+  background: rgba(255, 215, 0, 0.08);
+}
+
+.leaderboard-loading,
+.leaderboard-empty {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.6);
+  padding: 24px;
+  margin: 0;
+}
+
+.leaderboard-loading.hidden,
+.leaderboard-empty.hidden {
+  display: none;
+}
+
+.leaderboard-table-wrap.hidden {
+  display: none;
+}
+
+.leaderboard-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.leaderboard-pagination .leaderboard-prev,
+.leaderboard-pagination .leaderboard-next {
+  padding: 8px 16px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.9rem;
+  color: #ff3385;
+  background: rgba(255, 0, 102, 0.1);
+  border: 1px solid rgba(255, 0, 102, 0.4);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.leaderboard-pagination .leaderboard-prev:hover:not(:disabled),
+.leaderboard-pagination .leaderboard-next:hover:not(:disabled) {
+  background: rgba(255, 0, 102, 0.2);
+  box-shadow: 0 0 12px rgba(255, 0, 102, 0.25);
+}
+
+.leaderboard-pagination .leaderboard-prev:disabled,
+.leaderboard-pagination .leaderboard-next:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.leaderboard-page-info {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+body.leaderboard-modal-open {
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .leaderboard-modal {
+    width: 96vw;
+  }
+  .leaderboard-top3 {
+    gap: 0 8px;
+  }
+  .leaderboard-podium {
+    min-width: 110px;
+    padding: 12px 8px;
+  }
+  .leaderboard-podium-1st {
+    min-width: 150px;
+  }
+  .leaderboard-podium-2nd { margin-top: 16px; }
+  .leaderboard-podium-3rd { margin-top: 24px; }
+}
+
 .profile-header {
   display: flex;
   justify-content: space-between;
@@ -2372,6 +2785,34 @@ body {
   gap: 12px;
 }
 
+/* Leaderboard icon (XP ranking) - left of market */
+.header-leaderboard-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: rgba(255, 0, 102, 0.1);
+  border: 1px solid #ff0066;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+.header-leaderboard-btn:hover {
+  background: rgba(255, 0, 102, 0.25);
+  box-shadow: 0 0 12px rgba(255, 0, 102, 0.4);
+}
+.header-leaderboard-btn.hidden {
+  display: none;
+}
+.header-leaderboard-icon {
+  width: 22px;
+  height: 22px;
+  color: #ff0066;
+}
+
 /* Market icon (costume shop) - left of XP */
 .header-market-btn {
   display: flex;
@@ -3151,6 +3592,13 @@ body.profile-open .daily-quest__panel {
 
 /* When costume market modal is open, hide quests completely */
 body.market-modal-open .daily-quest {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* When XP leaderboard modal is open, hide quests completely */
+body.leaderboard-modal-open .daily-quest {
   visibility: hidden;
   pointer-events: none;
   opacity: 0;

@@ -12,6 +12,7 @@ import { ActionButton } from './components/ActionButton.js';
 import { Header } from './components/Header.js';
 import { ProfileModal } from './components/ProfileModal.js';
 import { MarketModal } from './components/MarketModal.js';
+import { LeaderboardModal } from './components/LeaderboardModal.js';
 import { ProfileService } from './services/ProfileService.js';
 import { LevelUpPopup } from './components/LevelUpPopup.js';
 import { DailyQuestPanel } from './components/DailyQuestPanel.js';
@@ -27,7 +28,8 @@ async function main() {
   const actionButton = new ActionButton();
   const profileModal = new ProfileModal();
   const marketModal = new MarketModal();
-  const header = new Header(profileModal, marketModal);
+  const leaderboardModal = new LeaderboardModal();
+  const header = new Header(profileModal, marketModal, leaderboardModal);
   const levelUpPopup = new LevelUpPopup();
   const dailyQuestPanel = new DailyQuestPanel();
 
