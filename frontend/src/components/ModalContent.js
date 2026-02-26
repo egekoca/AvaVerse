@@ -815,12 +815,225 @@ export function generateMintContent(walletAddress = null) {
         background: rgba(0, 255, 170, 0.08) !important;
         box-shadow: 0 0 20px rgba(0, 255, 170, 0.2) !important;
       }
+      /* Edition Type Selector */
+      .edition-type-selector {
+        display: flex;
+        gap: 6px;
+      }
+      .edition-type-btn {
+        flex: 1;
+        padding: 8px 4px;
+        background: rgba(0,0,0,0.4);
+        border: 1px solid rgba(255,255,255,0.15);
+        color: rgba(255,255,255,0.5);
+        cursor: pointer;
+        font-family: 'Courier New', monospace;
+        font-size: 0.75em;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-radius: 4px;
+        transition: all 0.3s;
+      }
+      .edition-type-btn:hover {
+        border-color: var(--theme-color, #00ffaa);
+        color: var(--theme-color, #00ffaa);
+      }
+      .edition-type-btn.active {
+        background: rgba(0, 255, 170, 0.12);
+        border-color: var(--theme-color, #00ffaa);
+        color: var(--theme-color, #00ffaa);
+        font-weight: bold;
+      }
+      /* Price Toggle */
+      .price-toggle {
+        display: flex;
+        gap: 6px;
+      }
+      .price-toggle-btn {
+        flex: 1;
+        padding: 8px 4px;
+        background: rgba(0,0,0,0.4);
+        border: 1px solid rgba(255,255,255,0.15);
+        color: rgba(255,255,255,0.5);
+        cursor: pointer;
+        font-family: 'Courier New', monospace;
+        font-size: 0.8em;
+        text-transform: uppercase;
+        border-radius: 4px;
+        transition: all 0.3s;
+      }
+      .price-toggle-btn:hover {
+        border-color: var(--theme-color, #00ffaa);
+        color: var(--theme-color, #00ffaa);
+      }
+      .price-toggle-btn.active {
+        background: rgba(0, 255, 170, 0.12);
+        border-color: var(--theme-color, #00ffaa);
+        color: var(--theme-color, #00ffaa);
+        font-weight: bold;
+      }
+      /* Browse Grid */
+      .browse-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: 400px;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+      .browse-grid::-webkit-scrollbar {
+        width: 4px;
+      }
+      .browse-grid::-webkit-scrollbar-thumb {
+        background: rgba(0,255,170,0.3);
+        border-radius: 2px;
+      }
+      .browse-card {
+        display: flex;
+        gap: 12px;
+        background: rgba(0,0,0,0.4);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 6px;
+        padding: 10px;
+        transition: all 0.3s;
+      }
+      .browse-card:hover {
+        border-color: rgba(0,255,170,0.3);
+        box-shadow: 0 0 12px rgba(0,255,170,0.08);
+      }
+      .browse-card-img {
+        width: 70px;
+        height: 70px;
+        border-radius: 4px;
+        object-fit: cover;
+        background: rgba(255,255,255,0.05);
+        flex-shrink: 0;
+      }
+      .browse-card-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .browse-card-name {
+        font-family: 'Courier New', monospace;
+        font-size: 0.9em;
+        color: #fff;
+        font-weight: bold;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .browse-card-meta {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 2px;
+      }
+      .browse-badge {
+        font-family: 'Courier New', monospace;
+        font-size: 0.65em;
+        padding: 2px 6px;
+        border-radius: 3px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        font-weight: bold;
+      }
+      .browse-badge.single { background: rgba(168,85,247,0.2); color: #a855f7; border: 1px solid rgba(168,85,247,0.3); }
+      .browse-badge.limited { background: rgba(59,130,246,0.2); color: #3b82f6; border: 1px solid rgba(59,130,246,0.3); }
+      .browse-badge.open { background: rgba(34,197,94,0.2); color: #22c55e; border: 1px solid rgba(34,197,94,0.3); }
+      .browse-card-supply {
+        font-family: 'Courier New', monospace;
+        font-size: 0.7em;
+        color: rgba(255,255,255,0.5);
+      }
+      .browse-card-bottom {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 4px;
+      }
+      .browse-card-price {
+        font-family: 'Courier New', monospace;
+        font-size: 0.8em;
+        color: var(--theme-color, #00ffaa);
+        font-weight: bold;
+      }
+      .browse-card-deployer {
+        font-family: 'Courier New', monospace;
+        font-size: 0.6em;
+        color: rgba(255,255,255,0.35);
+      }
+      .browse-mint-btn {
+        padding: 5px 14px;
+        background: rgba(0,255,170,0.15);
+        border: 1px solid var(--theme-color, #00ffaa);
+        color: var(--theme-color, #00ffaa);
+        cursor: pointer;
+        font-family: 'Courier New', monospace;
+        font-size: 0.75em;
+        font-weight: bold;
+        text-transform: uppercase;
+        border-radius: 4px;
+        transition: all 0.3s;
+        white-space: nowrap;
+      }
+      .browse-mint-btn:hover:not(:disabled) {
+        background: rgba(0,255,170,0.25);
+        box-shadow: 0 0 10px rgba(0,255,170,0.2);
+      }
+      .browse-mint-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        border-color: rgba(255,255,255,0.2);
+        color: rgba(255,255,255,0.4);
+        background: rgba(255,255,255,0.05);
+      }
+      .browse-filter {
+        display: flex;
+        gap: 0;
+        margin-bottom: 12px;
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .browse-filter-btn {
+        flex: 1;
+        padding: 7px 0;
+        background: transparent;
+        border: none;
+        color: rgba(255,255,255,0.5);
+        font-family: 'Courier New', monospace;
+        font-size: 0.75em;
+        font-weight: bold;
+        cursor: pointer;
+        text-transform: uppercase;
+        transition: all 0.2s;
+      }
+      .browse-filter-btn.active {
+        background: rgba(0,255,170,0.15);
+        color: var(--theme-color, #00ffaa);
+      }
+      .browse-filter-btn:hover:not(.active) {
+        background: rgba(255,255,255,0.05);
+        color: rgba(255,255,255,0.7);
+      }
+      .browse-empty {
+        text-align: center;
+        padding: 40px 0;
+        color: rgba(255,255,255,0.4);
+        font-family: 'Courier New', monospace;
+        font-size: 0.85em;
+      }
     </style>
 
     <!-- Tab Navigation -->
     <div class="nft-tabs">
       <button class="nft-tab active" data-nft-tab="mint">MINT</button>
       <button class="nft-tab" data-nft-tab="deploy">DEPLOY</button>
+      <button class="nft-tab" data-nft-tab="browse">BROWSE</button>
     </div>
 
     <!-- MINT Tab Content -->
@@ -890,6 +1103,42 @@ export function generateMintContent(walletAddress = null) {
         </div>
       </div>
 
+      <!-- Edition Type Selector -->
+      <div class="deploy-input-group">
+        <label class="deploy-input-label">Edition Type</label>
+        <div class="edition-type-selector" id="edition-type-selector">
+          <button class="edition-type-btn active" data-edition="0">SINGLE (1/1)</button>
+          <button class="edition-type-btn" data-edition="1">LIMITED</button>
+          <button class="edition-type-btn" data-edition="2">OPEN</button>
+        </div>
+      </div>
+
+      <!-- Max Supply (only for Limited) -->
+      <div class="deploy-input-group" id="max-supply-group" style="display: none;">
+        <label class="deploy-input-label">Max Supply</label>
+        <div class="deploy-input-row">
+          <input type="number" class="deploy-input" id="deploy-max-supply" placeholder="100" min="2" max="100000" />
+          <span class="deploy-input-suffix">NFTs</span>
+        </div>
+      </div>
+
+      <!-- Price Toggle -->
+      <div class="deploy-input-group" id="price-toggle-group">
+        <label class="deploy-input-label">Mint Price</label>
+        <div class="price-toggle" id="price-toggle">
+          <button class="price-toggle-btn active" data-price="free">FREE</button>
+          <button class="price-toggle-btn" data-price="paid">PAID</button>
+        </div>
+      </div>
+
+      <!-- Price Input (only for Paid) -->
+      <div class="deploy-input-group" id="price-input-group" style="display: none;">
+        <div class="deploy-input-row">
+          <input type="number" class="deploy-input" id="deploy-mint-price" placeholder="0.01" min="0" step="0.001" />
+          <span class="deploy-input-suffix">SOMI</span>
+        </div>
+      </div>
+
       <!-- Info Rows -->
       <div class="defi-row">
         <span class="defi-label">NETWORK</span>
@@ -897,11 +1146,11 @@ export function generateMintContent(walletAddress = null) {
       </div>
       <div class="defi-row">
         <span class="defi-label">TYPE</span>
-        <span class="defi-value">SINGLE EDITION (1/1)</span>
+        <span class="defi-value" id="deploy-type-label">SINGLE EDITION (1/1)</span>
       </div>
       <div class="defi-row">
         <span class="defi-label">PRICE</span>
-        <span class="defi-value">GAS ONLY</span>
+        <span class="defi-value" id="deploy-price-label">FREE (Gas Only)</span>
       </div>
 
       <!-- Deploy Status (hidden initially) -->
@@ -920,6 +1169,26 @@ export function generateMintContent(walletAddress = null) {
       <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-top: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
         <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
         <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+100 XP</div>
+      </div>
+    </div>
+
+    <!-- BROWSE Tab Content -->
+    <div class="nft-tab-content" data-nft-tab-content="browse">
+      <div class="browse-filter">
+        <button class="browse-filter-btn active" data-browse-filter="all">ALL</button>
+        <button class="browse-filter-btn" data-browse-filter="my">MY NFTs</button>
+      </div>
+      <div id="browse-collections" class="browse-grid">
+        <div class="browse-loading">
+          <div style="text-align: center; padding: 40px 0; color: rgba(255,255,255,0.5); font-family: 'Courier New', monospace;">
+            Loading collections...
+          </div>
+        </div>
+      </div>
+      <div id="browse-load-more" style="display: none; text-align: center; margin-top: 15px;">
+        <button class="primary-btn" data-action="browse-load-more" style="padding: 8px 24px; font-size: 0.85em;">
+          <span class="btn-text">LOAD MORE</span>
+        </button>
       </div>
     </div>
   `;

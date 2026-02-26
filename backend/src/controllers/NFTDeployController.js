@@ -82,7 +82,7 @@ export class NFTDeployController {
   /**
    * Upload metadata JSON to Pinata IPFS (public)
    * POST /api/nft-deploy/upload-metadata
-   * Body: { name, description, image }
+   * Body: { name, description, image, editionType, maxSupply, mintPrice }
    */
   static async uploadMetadata(req, res) {
     try {
@@ -91,11 +91,37 @@ export class NFTDeployController {
         return res.status(500).json({ error: 'Pinata JWT not configured on server' });
       }
 
-      const { name, description, image } = req.body;
+      const { name, description, image, editionType, maxSupply, mintPrice } = req.body;
 
       if (!name || !image) {
         return res.status(400).json({ error: 'name and image are required' });
       }
+
+      // Validate edition parameters
+      const eType = typeof editionType === 'number' ? editionType : 0;
+      if (eType < 0 || eType > 2) {
+        return res.status(400).json({ error: 'editionType must be 0 (Single), 1 (Limited), or 2 (Open)' });
+      }
+      if (eType === 1 && (!maxSupply || maxSupply < 2)) {
+        return res.status(400).json({ error: 'Limited edition requires maxSupply >= 2' });
+      }
+      const price = typeof mintPrice === 'number' ? mintPrice : 0;
+      if (price < 0) {
+        return res.status(400).json({ error: 'mintPrice cannot be negative' });
+      }
+
+      // Build edition label
+      let editionLabel;
+      if (eType === 0) {
+        editionLabel = '1/1';
+      } else if (eType === 1) {
+        editionLabel = `Limited (${maxSupply})`;
+      } else {
+        editionLabel = 'Open Edition';
+      }
+
+      // Build price label
+      const priceLabel = price > 0 ? `${price} SOMI` : 'Free';
 
       // Build ERC-721 metadata
       const metadata = {
@@ -103,7 +129,8 @@ export class NFTDeployController {
         description: description || '',
         image,
         attributes: [
-          { trait_type: 'Edition', value: '1/1' },
+          { trait_type: 'Edition', value: editionLabel },
+          { trait_type: 'Mint Price', value: priceLabel },
           { trait_type: 'Platform', value: 'SomiVerse' },
           { trait_type: 'Network', value: 'Somnia' }
         ]

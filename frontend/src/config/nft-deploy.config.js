@@ -1,11 +1,11 @@
 /**
  * NFT Deploy Configuration
- * Pre-compiled SingleEditionNFT contract for Somnia Mainnet deployment
+ * Pre-compiled contracts for Somnia Mainnet deployment
  * 
- * Contract: SingleEditionNFT.sol
- * - Constructor mints token #1 to deployer
- * - No additional minting possible (single edition 1/1)
- * - Standard ERC-721 interface (transfers, approvals)
+ * Contracts:
+ * - SomiVerseEdition: Multi-edition ERC-721 (Single/Limited/Open)
+ * - SomiVerseNFTFactory: Factory + on-chain registry
+ * - SingleEditionNFT: Legacy 1/1 contract (kept for backward compatibility)
  */
 
 import { getNFTConfig } from './nft.config.js';
@@ -23,6 +23,243 @@ export const DEPLOY_CONFIG = {
   maxFileSize: 10 * 1024 * 1024,
   acceptedTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif']
 };
+
+// ─── Factory Contract ───
+export const FACTORY_CONTRACT_ADDRESS = '0xAfd5b553377D50AfFE20f6af959BA4d7ca273117';
+
+// Edition types
+export const EDITION_TYPES = {
+  SINGLE: 0,
+  LIMITED: 1,
+  OPEN: 2
+};
+
+export const EDITION_LABELS = {
+  0: 'SINGLE EDITION (1/1)',
+  1: 'LIMITED EDITION',
+  2: 'OPEN EDITION'
+};
+
+// ─── SomiVerseNFTFactory ABI ───
+export const FACTORY_ABI = [
+  // deploy
+  {
+    inputs: [
+      { internalType: 'string', name: 'name_', type: 'string' },
+      { internalType: 'string', name: 'symbol_', type: 'string' },
+      { internalType: 'string', name: 'tokenURI_', type: 'string' },
+      { internalType: 'uint8', name: 'editionType_', type: 'uint8' },
+      { internalType: 'uint256', name: 'maxSupply_', type: 'uint256' },
+      { internalType: 'uint256', name: 'mintPrice_', type: 'uint256' }
+    ],
+    name: 'deploy',
+    outputs: [{ internalType: 'address', name: 'contractAddress', type: 'address' }],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  // getCollectionCount
+  {
+    inputs: [],
+    name: 'getCollectionCount',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  // getCollection
+  {
+    inputs: [{ internalType: 'uint256', name: 'id', type: 'uint256' }],
+    name: 'getCollection',
+    outputs: [
+      {
+        components: [
+          { internalType: 'address', name: 'contractAddress', type: 'address' },
+          { internalType: 'address', name: 'deployer', type: 'address' },
+          { internalType: 'string', name: 'name', type: 'string' },
+          { internalType: 'string', name: 'symbol', type: 'string' },
+          { internalType: 'string', name: 'tokenURI', type: 'string' },
+          { internalType: 'uint8', name: 'editionType', type: 'uint8' },
+          { internalType: 'uint256', name: 'maxSupply', type: 'uint256' },
+          { internalType: 'uint256', name: 'mintPrice', type: 'uint256' },
+          { internalType: 'uint256', name: 'deployedAt', type: 'uint256' }
+        ],
+        internalType: 'struct SomiVerseNFTFactory.CollectionInfo',
+        name: '',
+        type: 'tuple'
+      }
+    ],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  // getCollections (paginated)
+  {
+    inputs: [
+      { internalType: 'uint256', name: 'offset', type: 'uint256' },
+      { internalType: 'uint256', name: 'limit', type: 'uint256' }
+    ],
+    name: 'getCollections',
+    outputs: [
+      {
+        components: [
+          { internalType: 'address', name: 'contractAddress', type: 'address' },
+          { internalType: 'address', name: 'deployer', type: 'address' },
+          { internalType: 'string', name: 'name', type: 'string' },
+          { internalType: 'string', name: 'symbol', type: 'string' },
+          { internalType: 'string', name: 'tokenURI', type: 'string' },
+          { internalType: 'uint8', name: 'editionType', type: 'uint8' },
+          { internalType: 'uint256', name: 'maxSupply', type: 'uint256' },
+          { internalType: 'uint256', name: 'mintPrice', type: 'uint256' },
+          { internalType: 'uint256', name: 'deployedAt', type: 'uint256' }
+        ],
+        internalType: 'struct SomiVerseNFTFactory.CollectionInfo[]',
+        name: 'result',
+        type: 'tuple[]'
+      },
+      { internalType: 'uint256', name: 'total', type: 'uint256' }
+    ],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  // getCollectionsByDeployer
+  {
+    inputs: [{ internalType: 'address', name: 'deployer', type: 'address' }],
+    name: 'getCollectionsByDeployer',
+    outputs: [{ internalType: 'uint256[]', name: '', type: 'uint256[]' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  // getDeployerCollectionCount
+  {
+    inputs: [{ internalType: 'address', name: 'deployer', type: 'address' }],
+    name: 'getDeployerCollectionCount',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  // Event
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, internalType: 'uint256', name: 'collectionId', type: 'uint256' },
+      { indexed: true, internalType: 'address', name: 'contractAddress', type: 'address' },
+      { indexed: true, internalType: 'address', name: 'deployer', type: 'address' },
+      { indexed: false, internalType: 'string', name: 'name', type: 'string' },
+      { indexed: false, internalType: 'uint8', name: 'editionType', type: 'uint8' },
+      { indexed: false, internalType: 'uint256', name: 'maxSupply', type: 'uint256' },
+      { indexed: false, internalType: 'uint256', name: 'mintPrice', type: 'uint256' }
+    ],
+    name: 'CollectionDeployed',
+    type: 'event'
+  }
+];
+
+// ─── SomiVerseEdition ABI (for minting from deployed collections) ───
+export const EDITION_ABI = [
+  // mint
+  {
+    inputs: [{ internalType: 'address', name: 'to', type: 'address' }],
+    name: 'mint',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'payable',
+    type: 'function'
+  },
+  // withdraw
+  {
+    inputs: [],
+    name: 'withdraw',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function'
+  },
+  // views
+  {
+    inputs: [],
+    name: 'name',
+    outputs: [{ internalType: 'string', name: '', type: 'string' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [],
+    name: 'symbol',
+    outputs: [{ internalType: 'string', name: '', type: 'string' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [],
+    name: 'totalSupply',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [],
+    name: 'maxSupply',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [],
+    name: 'mintPrice',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [],
+    name: 'editionType',
+    outputs: [{ internalType: 'uint8', name: '', type: 'uint8' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [],
+    name: 'owner',
+    outputs: [{ internalType: 'address', name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [{ internalType: 'uint256', name: 'tokenId', type: 'uint256' }],
+    name: 'tokenURI',
+    outputs: [{ internalType: 'string', name: '', type: 'string' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [{ internalType: 'uint256', name: 'tokenId', type: 'uint256' }],
+    name: 'ownerOf',
+    outputs: [{ internalType: 'address', name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [{ internalType: 'address', name: 'addr', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  {
+    inputs: [{ internalType: 'bytes4', name: 'interfaceId', type: 'bytes4' }],
+    name: 'supportsInterface',
+    outputs: [{ internalType: 'bool', name: '', type: 'bool' }],
+    stateMutability: 'pure',
+    type: 'function'
+  },
+  // Transfer events
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, internalType: 'address', name: 'from', type: 'address' },
+      { indexed: true, internalType: 'address', name: 'to', type: 'address' },
+      { indexed: true, internalType: 'uint256', name: 'tokenId', type: 'uint256' }
+    ],
+    name: 'Transfer',
+    type: 'event'
+  }
+];
 
 // Pre-compiled SingleEditionNFT ABI (constructor + key functions)
 export const SINGLE_EDITION_ABI = [
