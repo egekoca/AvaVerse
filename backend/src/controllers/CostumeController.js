@@ -1,9 +1,10 @@
 /**
  * CostumeController
- * Handles costume purchases (verify on-chain tx) and ownership checks.
+ * Handles costume purchases (verify on-chain tx), ownership checks, and XP rewards.
  */
 import { ethers } from 'ethers';
 import { supabase } from '../config/supabase.js';
+import { User } from '../models/User.js';
 
 const TABLE = 'costume_purchases';
 const SOMNIA_RPC = 'https://api.infra.mainnet.somnia.network';
@@ -12,13 +13,12 @@ const provider = new ethers.JsonRpcProvider(
 );
 
 const TREASURY = (process.env.COSTUME_TREASURY_ADDRESS || '').toLowerCase();
-const COSTUME_PRICE = ethers.parseEther('0.1'); // 0.1 SOMI (native) — test price
 
 const COSTUMES = {
-  legendary: { id: 'legendary', name: 'Astral Sovereign', price: '0.1' },
-  legendary_red: { id: 'legendary_red', name: 'Crimson Sovereign', price: '0.1' },
-  legendary_green: { id: 'legendary_green', name: 'Verdant Sovereign', price: '0.1' },
-  legendary_purple: { id: 'legendary_purple', name: 'Violet Sovereign', price: '0.1' },
+  legendary_green: { id: 'legendary_green', name: 'Verdant Sovereign', price: '10', movementSpeed: 5, xpReward: 500 },
+  legendary_purple: { id: 'legendary_purple', name: 'Violet Sovereign', price: '15', movementSpeed: 10, xpReward: 1000 },
+  legendary: { id: 'legendary', name: 'Astral Sovereign', price: '25', movementSpeed: 15, xpReward: 2500 },
+  legendary_red: { id: 'legendary_red', name: 'Crimson Sovereign', price: '50', movementSpeed: 25, xpReward: 5000 },
 };
 
 /**
@@ -141,8 +141,22 @@ export async function purchaseCostume(req, res) {
       return res.status(500).json({ error: 'Failed to record purchase' });
     }
 
-    console.log(`[Costume] ${addr} purchased ${costumeId} via tx ${txHash}`);
-    return res.json({ success: true, costumeId });
+    // Grant one-time XP for this costume (500, 1000, 2500, 5000); ensure user exists (findOrCreate)
+    const xpReward = costume.xpReward || 0;
+    if (xpReward > 0) {
+      try {
+        const user = await User.findOrCreate(addr);
+        if (user) {
+          await user.addXP(xpReward);
+          await supabase.from(TABLE).update({ xp_granted: true }).eq('player_address', addr).eq('costume_id', costumeId);
+        }
+      } catch (xpErr) {
+        console.error('[Costume] XP grant error:', xpErr);
+      }
+    }
+
+    console.log(`[Costume] ${addr} purchased ${costumeId} via tx ${txHash}${xpReward ? `, +${xpReward} XP` : ''}`);
+    return res.json({ success: true, costumeId, xpGranted: xpReward });
   } catch (err) {
     console.error('[Costume] purchaseCostume verification error:', err);
     return res.status(500).json({ error: 'Failed to verify transaction' });
@@ -164,4 +178,46 @@ export async function getCostumeInfo(req, res) {
     ...costume,
     treasuryAddress: TREASURY || null,
   });
+}
+
+/**
+ * GET /sync-xp?playerAddress=0x...
+ * Grants XP for any owned costume that has not yet had XP granted (for existing owners).
+ */
+export async function syncCostumeXP(req, res) {
+  const playerAddress = (req.query.playerAddress || '').toLowerCase();
+  if (!playerAddress) {
+    return res.status(400).json({ error: 'playerAddress is required' });
+  }
+
+  try {
+    const { data: rows } = await supabase
+      .from(TABLE)
+      .select('id, costume_id, xp_granted')
+      .eq('player_address', playerAddress);
+
+    if (!rows || rows.length === 0) {
+      return res.json({ granted: 0, totalXp: 0 });
+    }
+
+    let totalXp = 0;
+    let count = 0;
+    for (const row of rows) {
+      if (row.xp_granted === true) continue;
+      const costume = COSTUMES[row.costume_id];
+      const xpReward = costume?.xpReward || 0;
+      if (xpReward <= 0) continue;
+      const user = await User.findByAddress(playerAddress);
+      if (!user) continue;
+      await user.addXP(xpReward);
+      await supabase.from(TABLE).update({ xp_granted: true }).eq('id', row.id);
+      totalXp += xpReward;
+      count += 1;
+    }
+
+    return res.json({ granted: count, totalXp });
+  } catch (err) {
+    console.error('[Costume] syncCostumeXP error:', err);
+    return res.status(500).json({ error: 'Failed to sync costume XP' });
+  }
 }

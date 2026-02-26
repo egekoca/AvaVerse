@@ -631,6 +631,20 @@ export class Player {
     return this.mesh.position;
   }
 
+  /**
+   * Returns movement speed multiplier when wearing a legendary costume (1.0 = no bonus).
+   * Verdant +5%, Violet +10%, Astral +15%, Crimson +25%.
+   */
+  getLegendaryMovementMultiplier() {
+    if (!this.isLegendary) return 1.0;
+    const hex = (this.currentNeonHex ?? 0xe8f4ff) & 0xffffff;
+    if (hex === 0x22ff88) return 1.05;  // Verdant
+    if (hex === 0xaa66ff) return 1.10;  // Violet
+    if (hex === 0xe8f4ff) return 1.15;  // Astral
+    if (hex === 0xff0022) return 1.25;  // Crimson
+    return 1.15; // default legendary
+  }
+
   resetPosition() {
     this.mesh.position.set(0, 0, 0);
     this.mesh.rotation.set(0, 0, 0);

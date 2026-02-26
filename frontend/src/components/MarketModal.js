@@ -10,12 +10,18 @@ import CostumeService from '../services/CostumeService.js';
 import { ProfileService } from '../services/ProfileService.js';
 import SwapService from '../services/SwapService.js';
 
+// Order: lowest price first (grid: top-left, top-right, bottom-left, bottom-right)
 const COSTUMES = [
-  { id: 'legendary', name: 'Astral Sovereign', description: 'Legendary crystal costume with crown, aura and particle effects.' },
-  { id: 'legendary_red', name: 'Crimson Sovereign', description: 'Legendary costume in crimson red — crown, aura and particle effects.' },
   { id: 'legendary_green', name: 'Verdant Sovereign', description: 'Legendary costume in verdant green — crown, aura and particle effects.' },
   { id: 'legendary_purple', name: 'Violet Sovereign', description: 'Legendary costume in violet purple — crown, aura and particle effects.' },
+  { id: 'legendary', name: 'Astral Sovereign', description: 'Legendary crystal costume with crown, aura and particle effects.' },
+  { id: 'legendary_red', name: 'Crimson Sovereign', description: 'Legendary costume in crimson red — crown, aura and particle effects.' },
 ];
+
+/** Movement speed bonus per costume (from API); fallback for display. */
+const MOVEMENT_SPEED_BY_ID = { legendary_green: 5, legendary_purple: 10, legendary: 15, legendary_red: 25 };
+/** XP reward per costume (from API); fallback for display. */
+const XP_REWARD_BY_ID = { legendary_green: 500, legendary_purple: 1000, legendary: 2500, legendary_red: 5000 };
 
 export class MarketModal {
   constructor() {
@@ -53,6 +59,26 @@ export class MarketModal {
     this.element.addEventListener('click', (e) => {
       if (e.target === this.element) this.close();
     });
+
+    // Purchase success preview modal (first-time purchase: show costume + benefits)
+    this.purchaseSuccessEl = document.createElement('div');
+    this.purchaseSuccessEl.className = 'market-purchase-success-overlay';
+    this.purchaseSuccessEl.innerHTML = `
+      <div class="market-purchase-success-modal">
+        <h3 class="market-purchase-success-title">Costume unlocked!</h3>
+        <p class="market-purchase-success-name"></p>
+        <div class="market-purchase-success-preview-wrap">
+          <div class="market-costume-preview"></div>
+        </div>
+        <div class="market-purchase-success-benefits"></div>
+        <button type="button" class="market-purchase-success-continue">Continue</button>
+      </div>
+    `;
+    document.body.appendChild(this.purchaseSuccessEl);
+    this.purchaseSuccessEl.querySelector('.market-purchase-success-continue').addEventListener('click', () => this.closePurchaseSuccess());
+    this.purchaseSuccessEl.addEventListener('click', (e) => {
+      if (e.target === this.purchaseSuccessEl) this.closePurchaseSuccess();
+    });
   }
 
   async open(walletAddress) {
@@ -83,6 +109,9 @@ export class MarketModal {
     hintEl.classList.add('hidden');
     listEl.innerHTML = '<div class="market-loading">Loading...</div>';
 
+    // Sync XP for any owned costumes that have not had XP granted yet (existing owners)
+    CostumeService.syncCostumeXP(walletAddress).catch(() => {});
+
     const items = await this.loadCostumeItems(walletAddress);
     this.renderCostumeList(listEl, items);
   }
@@ -106,12 +135,14 @@ export class MarketModal {
           CostumeService.getCostumeInfo(c.id).catch(() => ({ price: '0.1', name: c.name })),
           CostumeService.checkOwnership(walletAddress, c.id).catch(() => ({ owned: false })),
         ]);
-        const info = infoResult.status === 'fulfilled' ? infoResult.value : { price: '0.1', name: c.name };
+        const info = infoResult.status === 'fulfilled' ? infoResult.value : { price: '0.1', name: c.name, movementSpeed: MOVEMENT_SPEED_BY_ID[c.id] };
         const owned = ownershipResult.status === 'fulfilled' && ownershipResult.value.owned;
-        return { ...c, price: info.price || '0.1', owned };
+        const movementSpeed = info.movementSpeed != null ? info.movementSpeed : (MOVEMENT_SPEED_BY_ID[c.id] != null ? MOVEMENT_SPEED_BY_ID[c.id] : 0);
+        const xpReward = info.xpReward != null ? info.xpReward : (XP_REWARD_BY_ID[c.id] != null ? XP_REWARD_BY_ID[c.id] : 0);
+        return { ...c, price: info.price || '0.1', owned, movementSpeed, xpReward };
       })
     );
-    return results;
+    return results.sort((a, b) => parseFloat(a.price) - parseFloat(b.price));
   }
 
   renderCostumeList(container, items) {
@@ -132,12 +163,28 @@ export class MarketModal {
         ? '<span class="market-costume-purchased">Purchased</span>'
         : '<button type="button" class="market-costume-buy-btn">Buy</button>';
 
+      const hasSpeed = item.movementSpeed != null && item.movementSpeed > 0;
+      const hasXp = item.xpReward != null && item.xpReward > 0;
+      const speedBadge = hasSpeed
+        ? `<span class="market-costume-speed-badge">
+             <span class="market-costume-speed-icon" aria-hidden="true">⚡</span>
+             <span class="market-costume-speed-value">+${item.movementSpeed}%</span>
+             <span class="market-costume-speed-label">Speed</span>
+           </span>`
+        : '';
+      const xpBadge = hasXp
+        ? `<span class="market-costume-xp-badge"><span class="market-costume-xp-value">+${item.xpReward} XP</span></span>`
+        : '';
+      const statsRow = (hasSpeed || hasXp)
+        ? `<div class="market-costume-stats-row">${speedBadge}${xpBadge}</div>`
+        : '';
       card.innerHTML = `
         ${ownedBadge}
         <div class="market-costume-preview"></div>
         <div class="market-costume-info">
           <h3 class="market-costume-name">${item.name}</h3>
           <p class="market-costume-desc">${item.description || ''}</p>
+          ${statsRow}
           ${priceDisplay}
           <div class="market-costume-action">${actionHtml}</div>
         </div>
@@ -169,7 +216,7 @@ export class MarketModal {
       legendary_green: 0x22ff88,
       legendary_purple: 0xaa66ff,
     };
-    return colors[costumeId] ?? 0xe8f4ff;
+    return colors[costumeId] != null ? colors[costumeId] : 0xe8f4ff;
   }
 
   initCostumePreview(cardEl, item) {
@@ -201,11 +248,11 @@ export class MarketModal {
     const ambientByVariant = { legendary_red: 0x441018, legendary_green: 0x224466, legendary_purple: 0x442266, legendary: 0x6644aa };
     const backByVariant = { legendary_red: 0xcc0018, legendary_green: 0x44ffaa, legendary_purple: 0xbb88ff, legendary: 0x8888ff };
     const variant = item.id in ambientByVariant ? item.id : 'legendary';
-    scene.add(new THREE.AmbientLight(ambientByVariant[variant] ?? 0x6644aa, 0.5));
+    scene.add(new THREE.AmbientLight(ambientByVariant[variant] != null ? ambientByVariant[variant] : 0x6644aa, 0.5));
     const front = new THREE.DirectionalLight(accent, 1.2);
     front.position.set(2, 3, 4);
     scene.add(front);
-    const back = new THREE.DirectionalLight(backByVariant[variant] ?? 0x8888ff, 0.4);
+    const back = new THREE.DirectionalLight(backByVariant[variant] != null ? backByVariant[variant] : 0x8888ff, 0.4);
     back.position.set(-2, 2, -3);
     scene.add(back);
 
@@ -299,7 +346,7 @@ export class MarketModal {
     crownGroup.position.set(0, 2.75, 0);
     const s = 1.5;
     const crownDarkMap = { 0xff0022: 0xcc0018, 0x22ff88: 0x11dd66, 0xaa66ff: 0x8844dd };
-    const crownDark = crownDarkMap[accentColor] ?? 0xd0e8ff;
+    const crownDark = crownDarkMap[accentColor] != null ? crownDarkMap[accentColor] : 0xd0e8ff;
 
     const base = new THREE.Mesh(
       new THREE.TorusGeometry(0.25 * s, 0.03 * s, 16, 32),
@@ -414,7 +461,7 @@ export class MarketModal {
       await tx.wait();
 
       statusDiv.textContent = 'Verifying...';
-      await CostumeService.verifyPurchase(this.currentAddress, tx.hash, item.id);
+      const verifyResult = await CostumeService.verifyPurchase(this.currentAddress, tx.hash, item.id);
 
       if (buyBtn) buyBtn.remove();
       const purchasedSpan = document.createElement('span');
@@ -428,10 +475,12 @@ export class MarketModal {
         detail: { walletAddress: this.currentAddress, costumeId: item.id },
       }));
 
+      this.showPurchaseSuccessModal(item, verifyResult.xpGranted != null ? verifyResult.xpGranted : (item.xpReward != null ? item.xpReward : 0));
+
       // Auto-select and equip the purchased costume so it's worn when market modal closes
       const LEGENDARY_HEX = { legendary: 0xe8f4ff, legendary_red: 0xff0022, legendary_green: 0x22ff88, legendary_purple: 0xaa66ff };
       const colorName = item.id;
-      const neonColor = LEGENDARY_HEX[colorName] ?? 0xe8f4ff;
+      const neonColor = LEGENDARY_HEX[colorName] != null ? LEGENDARY_HEX[colorName] : 0xe8f4ff;
       const visualConfig = {
         lightColor: '#' + neonColor.toString(16).padStart(6, '0'),
         modelType: 'legendary',
@@ -493,7 +542,51 @@ export class MarketModal {
     return fallback;
   }
 
+  /**
+   * Shows the first-time purchase preview modal with costume and benefits (speed, XP).
+   */
+  showPurchaseSuccessModal(item, xpGranted = 0) {
+    if (!this.purchaseSuccessEl) return;
+    const nameEl = this.purchaseSuccessEl.querySelector('.market-purchase-success-name');
+    const benefitsEl = this.purchaseSuccessEl.querySelector('.market-purchase-success-benefits');
+    const previewWrap = this.purchaseSuccessEl.querySelector('.market-purchase-success-preview-wrap');
+    if (nameEl) nameEl.textContent = item.name || item.id;
+    const speed = item.movementSpeed != null ? item.movementSpeed : (MOVEMENT_SPEED_BY_ID[item.id] != null ? MOVEMENT_SPEED_BY_ID[item.id] : 0);
+    const xp = xpGranted || (item.xpReward != null ? item.xpReward : (XP_REWARD_BY_ID[item.id] != null ? XP_REWARD_BY_ID[item.id] : 0));
+    const parts = [];
+    if (speed > 0) parts.push(`+${speed}% Movement Speed`);
+    if (xp > 0) parts.push(`+${xp} XP added to your account`);
+    if (benefitsEl) {
+      benefitsEl.innerHTML = parts.map((p) => `<span class="market-purchase-success-benefit">${p}</span>`).join('');
+    }
+    this.closePurchaseSuccess();
+    if (previewWrap && ['legendary', 'legendary_red', 'legendary_green', 'legendary_purple'].includes(item.id)) {
+      this.initCostumePreview(previewWrap, item);
+    }
+    this.purchaseSuccessEl.classList.add('active');
+  }
+
+  closePurchaseSuccess() {
+    if (!this.purchaseSuccessEl) return;
+    const wrap = this.purchaseSuccessEl.querySelector('.market-purchase-success-preview-wrap');
+    if (wrap) {
+      if (wrap._previewAnimId) {
+        cancelAnimationFrame(wrap._previewAnimId);
+        wrap._previewAnimId = null;
+      }
+      if (wrap._previewRenderer) {
+        wrap._previewRenderer.dispose();
+        wrap._previewRenderer = null;
+      }
+      wrap._previewScene = null;
+      const container = wrap.querySelector('.market-costume-preview');
+      if (container) container.innerHTML = '';
+    }
+    this.purchaseSuccessEl.classList.remove('active');
+  }
+
   close() {
+    this.closePurchaseSuccess();
     this.disposePreviews();
     this.element.classList.remove('active');
     this.isOpen = false;

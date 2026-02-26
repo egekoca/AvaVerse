@@ -49,4 +49,13 @@ export async function verifyPurchase(playerAddress, txHash, costumeId = 'legenda
   });
 }
 
-export default { checkOwnership, getCostumeInfo, verifyPurchase };
+/**
+ * Sync costume XP: grant XP for any owned costume that has not had XP granted yet (for existing owners).
+ * @returns {Promise<{granted: number, totalXp: number}>}
+ */
+export async function syncCostumeXP(playerAddress) {
+  if (!playerAddress) return { granted: 0, totalXp: 0 };
+  return request(`/sync-xp?playerAddress=${encodeURIComponent(playerAddress)}`);
+}
+
+export default { checkOwnership, getCostumeInfo, verifyPurchase, syncCostumeXP };

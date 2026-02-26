@@ -334,8 +334,8 @@ body {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(12px);
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(16px);
   z-index: 1000;
   display: none;
   justify-content: center;
@@ -351,13 +351,17 @@ body {
   width: 960px;
   max-width: 96vw;
   max-height: 90vh;
-  background: linear-gradient(135deg, rgba(15, 5, 25, 0.98), rgba(5, 0, 15, 0.98));
-  border: 1px solid #ff0066;
-  box-shadow: 0 0 40px rgba(255, 0, 102, 0.25), inset 0 0 60px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(160deg, rgba(18, 8, 28, 0.97) 0%, rgba(8, 2, 18, 0.98) 100%);
+  border: 1px solid rgba(255, 0, 102, 0.35);
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+    0 24px 48px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(255, 0, 102, 0.12);
   overflow: hidden;
-  transform: scale(0.95);
+  transform: scale(0.96);
   opacity: 0;
-  transition: all 0.3s ease;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
 }
 
 .market-modal-overlay.active .market-modal {
@@ -370,19 +374,20 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 18px 24px;
-  background: linear-gradient(90deg, rgba(255, 0, 102, 0.15), transparent);
-  border-bottom: 1px solid rgba(255, 0, 102, 0.5);
+  padding: 20px 28px;
+  background: linear-gradient(90deg, rgba(255, 0, 102, 0.08) 0%, transparent 50%);
+  border-bottom: 1px solid rgba(255, 0, 102, 0.2);
 }
 
 .market-modal-balance {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 0, 102, 0.4);
-  border-radius: 8px;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 0, 102, 0.25);
+  border-radius: 10px;
+  box-shadow: 0 0 20px rgba(255, 0, 102, 0.06);
 }
 
 .market-modal-balance-logo {
@@ -392,70 +397,73 @@ body {
 }
 
 .market-modal-balance-label {
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.6);
   text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 1.2px;
 }
 
 .market-modal-balance-value {
   font-family: 'Share Tech Mono', 'Orbitron', monospace;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #ff0066;
-  text-shadow: 0 0 8px rgba(255, 0, 102, 0.5);
+  color: #ff3385;
+  text-shadow: 0 0 12px rgba(255, 0, 102, 0.4);
 }
 
 .market-modal-title {
   font-family: 'Orbitron', sans-serif;
-  font-size: 1.4rem;
+  font-size: 1.35rem;
   font-weight: 700;
-  color: #ff0066;
+  color: rgba(255, 255, 255, 0.95);
   margin: 0;
-  text-shadow: 0 0 10px rgba(255, 0, 102, 0.5);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 24px rgba(255, 0, 102, 0.3);
 }
 
 .market-modal-close {
-  background: transparent;
-  border: 1px solid rgba(255, 0, 102, 0.6);
-  color: #ff0066;
-  width: 36px;
-  height: 36px;
-  font-size: 1.5rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.9);
+  width: 38px;
+  height: 38px;
+  font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: 10px;
   transition: all 0.2s ease;
 }
 
 .market-modal-close:hover {
-  background: rgba(255, 0, 102, 0.2);
+  background: rgba(255, 0, 102, 0.15);
+  border-color: rgba(255, 0, 102, 0.4);
+  color: #ff3385;
 }
 
 .market-modal-body {
-  padding: 24px;
+  padding: 28px;
   overflow-y: auto;
-  max-height: calc(90vh - 80px);
+  max-height: calc(90vh - 88px);
 }
 
 .market-costumes-list {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
+  gap: 24px;
 }
 
 .market-loading {
-  color: #aaa;
+  color: rgba(255, 255, 255, 0.5);
   font-family: 'Share Tech Mono', monospace;
   text-align: center;
-  padding: 24px;
+  padding: 32px;
 }
 
 .market-connect-hint {
-  color: #888;
+  color: rgba(255, 255, 255, 0.45);
   font-family: 'Share Tech Mono', monospace;
   text-align: center;
-  padding: 24px;
+  padding: 32px;
 }
 
 .market-connect-hint.hidden {
@@ -463,35 +471,37 @@ body {
 }
 
 .market-costume-card {
-  background: rgba(255, 0, 102, 0.06);
-  border: 1px solid rgba(255, 0, 102, 0.4);
-  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.2) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
   overflow: hidden;
   display: grid;
   grid-template-columns: 1fr;
   grid-template-rows: auto auto auto;
   gap: 0;
   padding: 0;
-  transition: all 0.2s ease;
+  transition: all 0.25s ease;
   position: relative;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
 }
 
 .market-costume-owned-badge {
   grid-column: 1;
-  background: rgba(0, 255, 153, 0.2);
-  border-bottom: 1px solid rgba(0, 255, 153, 0.5);
-  color: #00ff99;
+  background: linear-gradient(90deg, rgba(0, 255, 153, 0.12), rgba(0, 200, 120, 0.06));
+  border-bottom: 1px solid rgba(0, 255, 153, 0.25);
+  color: #00e68a;
   font-family: 'Share Tech Mono', monospace;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  padding: 6px 12px;
+  letter-spacing: 0.12em;
+  padding: 8px 12px;
   text-align: center;
 }
 
 .market-costume-card:hover {
-  border-color: rgba(255, 0, 102, 0.6);
-  box-shadow: 0 0 20px rgba(255, 0, 102, 0.15);
+  border-color: rgba(255, 0, 102, 0.25);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), 0 0 24px rgba(255, 0, 102, 0.08);
+  transform: translateY(-2px);
 }
 
 .market-costume-preview {
@@ -499,7 +509,7 @@ body {
   min-width: 0;
   height: 200px;
   min-height: 180px;
-  background: linear-gradient(180deg, #0a0612 0%, #050310 100%);
+  background: linear-gradient(180deg, #0c0814 0%, #060410 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -514,31 +524,93 @@ body {
 }
 
 .market-costume-info {
-  padding: 12px 14px 14px;
+  padding: 14px 16px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 0;
 }
 
 .market-costume-info .market-costume-action {
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .market-costume-name {
   font-family: 'Orbitron', sans-serif;
-  font-size: 1.1rem;
-  color: #e8f4ff;
-  margin: 0 0 4px 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 2px 0;
+  letter-spacing: 0.02em;
 }
 
 .market-costume-desc {
-  font-size: 0.85rem;
-  color: #999;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
   margin: 0;
-  line-height: 1.4;
+  line-height: 1.45;
+}
+
+/* Stats row: speed + XP on same line */
+.market-costume-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.market-costume-speed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  background: linear-gradient(135deg, rgba(0, 255, 153, 0.12), rgba(0, 200, 120, 0.06));
+  border: 1px solid rgba(0, 255, 153, 0.4);
+  border-radius: 20px;
+  box-shadow: 0 0 12px rgba(0, 255, 153, 0.15);
+}
+
+.market-costume-speed-icon {
+  font-size: 0.9rem;
+  line-height: 1;
+  filter: drop-shadow(0 0 4px rgba(255, 220, 0, 0.7));
+}
+
+.market-costume-speed-value {
+  font-family: 'Orbitron', 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #00ff99;
+  text-shadow: 0 0 8px rgba(0, 255, 153, 0.5);
+}
+
+.market-costume-speed-label {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.8);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.market-costume-xp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  background: linear-gradient(135deg, rgba(255, 200, 0, 0.15), rgba(255, 150, 0, 0.08));
+  border: 1px solid rgba(255, 200, 0, 0.45);
+  border-radius: 20px;
+  box-shadow: 0 0 12px rgba(255, 204, 0, 0.12);
+}
+
+.market-costume-xp-value {
+  font-family: 'Orbitron', 'Share Tech Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffcc00;
+  text-shadow: 0 0 8px rgba(255, 204, 0, 0.4);
 }
 
 .market-costume-price {
@@ -546,23 +618,28 @@ body {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 6px;
+  padding: 6px 12px;
+  background: rgba(255, 0, 102, 0.06);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 0, 102, 0.2);
 }
 
 .market-costume-price span {
   font-family: 'Share Tech Mono', monospace;
-  color: #ff0066;
-  font-size: 1rem;
+  color: #ff3385;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .market-costume-somi-logo {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   object-fit: contain;
 }
 
 .market-costume-action {
-  margin-top: 8px;
+  margin-top: 6px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -571,22 +648,25 @@ body {
 }
 
 .market-costume-buy-btn {
-  background: rgba(26, 35, 126, 0.5);
-  border: 1px solid #3949ab;
-  color: #c5cae9;
-  padding: 10px 24px;
+  background: linear-gradient(135deg, rgba(255, 0, 102, 0.2), rgba(200, 0, 80, 0.15));
+  border: 1px solid rgba(255, 0, 102, 0.5);
+  color: #ff66a3;
+  padding: 10px 22px;
   font-family: 'Share Tech Mono', monospace;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
+  font-weight: 600;
   cursor: pointer;
-  border-radius: 8px;
-  transition: all 0.2s ease;
+  border-radius: 10px;
+  transition: all 0.25s ease;
   flex-shrink: 0;
+  box-shadow: 0 0 16px rgba(255, 0, 102, 0.15);
 }
 
 .market-costume-buy-btn:hover:not(:disabled) {
-  background: rgba(48, 63, 159, 0.7);
-  border-color: #5c6bc0;
-  box-shadow: 0 0 12px rgba(57, 73, 171, 0.4);
+  background: linear-gradient(135deg, rgba(255, 0, 102, 0.3), rgba(200, 0, 80, 0.25));
+  border-color: rgba(255, 0, 102, 0.7);
+  box-shadow: 0 0 24px rgba(255, 0, 102, 0.25);
+  transform: translateY(-1px);
 }
 
 .market-costume-buy-btn:disabled {
@@ -596,9 +676,10 @@ body {
 
 .market-costume-purchased {
   font-family: 'Share Tech Mono', monospace;
-  font-size: 0.95rem;
-  color: #00ff99;
+  font-size: 0.9rem;
+  color: #00e68a;
   font-weight: 600;
+  letter-spacing: 0.05em;
 }
 
 .market-costume-status {
@@ -613,6 +694,104 @@ body {
 
 .market-costume-status.error {
   color: #ff4444;
+}
+
+/* Purchase success preview modal (first-time costume unlock) */
+.market-purchase-success-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(12px);
+  z-index: 1001;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.market-purchase-success-overlay.active {
+  display: flex;
+}
+
+.market-purchase-success-modal {
+  width: 100%;
+  max-width: 420px;
+  background: linear-gradient(160deg, rgba(18, 8, 28, 0.98) 0%, rgba(8, 2, 18, 0.98) 100%);
+  border: 1px solid rgba(255, 0, 102, 0.4);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset, 0 24px 48px rgba(0, 0, 0, 0.5), 0 0 48px rgba(255, 0, 102, 0.15);
+}
+
+.market-purchase-success-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ff3385;
+  margin: 0 0 8px 0;
+  text-shadow: 0 0 16px rgba(255, 0, 102, 0.4);
+}
+
+.market-purchase-success-name {
+  font-size: 1.1rem;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 16px 0;
+  font-weight: 600;
+}
+
+.market-purchase-success-preview-wrap {
+  width: 100%;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0c0814 0%, #060410 100%);
+}
+
+.market-purchase-success-preview-wrap .market-costume-preview {
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.market-purchase-success-benefits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.market-purchase-success-benefit {
+  display: inline-block;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.market-purchase-success-continue {
+  width: 100%;
+  padding: 12px 24px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 0, 102, 0.35), rgba(200, 0, 80, 0.25));
+  border: 1px solid rgba(255, 0, 102, 0.6);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 0 20px rgba(255, 0, 102, 0.2);
+}
+
+.market-purchase-success-continue:hover {
+  background: linear-gradient(135deg, rgba(255, 0, 102, 0.5), rgba(200, 0, 80, 0.4));
+  box-shadow: 0 0 28px rgba(255, 0, 102, 0.35);
+  transform: translateY(-1px);
 }
 
 @media (max-width: 560px) {

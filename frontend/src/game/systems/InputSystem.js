@@ -64,9 +64,8 @@ export class InputSystem {
     if (!this.enabled) return { dx: 0, dz: 0, isMoving: false };
     
     let baseSpeed = CONFIG.player.speed;
-    // Legendary mode: 10% speed boost
-    if (player && player.isLegendary) {
-      baseSpeed *= 1.1; // 10% faster
+    if (player && typeof player.getLegendaryMovementMultiplier === 'function') {
+      baseSpeed *= player.getLegendaryMovementMultiplier();
     }
     // Isometric camera correction:
     // Our camera view is ~45° isometric, so raw world-axis movement looks diagonally shifted.
