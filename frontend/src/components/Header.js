@@ -276,6 +276,27 @@ export class Header {
                 ProfileService.currentProfile = user;
               }
             }
+
+            // Ensure profile has visual_config so F5/reload shows correct costume (from DB or localStorage fallback)
+            if (profile && (!profile.visual_config || !profile.visual_config.lightColor)) {
+              const colorName = localStorage.getItem(`characterColor_${accounts[0]}`);
+              if (colorName) {
+                const LEGENDARY_IDS = ['legendary', 'legendary_red', 'legendary_green', 'legendary_purple'];
+                const colorToHex = {
+                  legendary: '#e8f4ff', legendary_red: '#ff0022',
+                  legendary_green: '#22ff88', legendary_purple: '#aa66ff',
+                  orange: '#ffaa00', red: '#ff0022', cyan: '#00ffcc'
+                };
+                const hex = colorToHex[colorName] || '#00ffcc';
+                profile.visual_config = {
+                  ...(profile.visual_config || {}),
+                  lightColor: hex,
+                  modelType: LEGENDARY_IDS.includes(colorName) ? 'legendary' : 'standard',
+                  aura: LEGENDARY_IDS.includes(colorName) ? 'rainbow' : (profile.visual_config?.aura || 'none')
+                };
+                ProfileService.currentProfile = profile;
+              }
+            }
             
             // Update UI
             this.element.querySelector('#header-connect').classList.add('hidden');

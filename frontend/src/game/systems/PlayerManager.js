@@ -115,13 +115,16 @@ export class PlayerManager {
         this.ownedCostumes = {};
       }
 
+      // Apply saved costume from profile (database) so F5 / reload shows correct outfit
       if (profile.visual_config && profile.visual_config.lightColor) {
         const hexColor = profile.visual_config.lightColor.replace('#', '').trim();
         const colorInt = parseInt(hexColor, 16);
         if (!isNaN(colorInt)) {
           this.player.setNeonColor(colorInt);
+          const modelType = (profile.visual_config.modelType || '').toLowerCase();
+          const isLegendaryByModel = modelType === 'legendary';
           const isLegendaryHex = [0xe8f4ff, 0xd0e8ff, 0xff0022, 0x22ff88, 0xaa66ff].some(h => (colorInt & 0xffffff) === (h & 0xffffff));
-          if (isLegendaryHex) this.player.setLegendaryMode(true);
+          this.player.setLegendaryMode(!!(isLegendaryByModel || isLegendaryHex));
         }
       }
 

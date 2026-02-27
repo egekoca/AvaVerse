@@ -150,15 +150,15 @@ export class Game {
     window.addEventListener('click', (e) => this.onSceneClick(e));
     window.addEventListener('mousemove', (e) => this.onMouseMove(e));
 
-    // Hide loader
-    if (this.loader) {
-      this.loader.hide();
-    }
-
-    // Player Reset Logic on Wallet Changes
-    window.addEventListener('walletConnected', (e) => {
-      this.handleWalletConnected(e.detail);
+    // Hide loader only after costume is applied (F5) or after timeout if no wallet
+    this.loaderHideTimeout = null;
+    this.loaderHidden = false;
+    window.addEventListener('walletConnected', async (e) => {
+      await this.handleWalletConnected(e.detail);
+      this.hideLoaderOnce();
     });
+    // If no wallet connected, hide loader after a short delay so screen still appears
+    this.loaderHideTimeout = setTimeout(() => this.hideLoaderOnce(), 2800);
 
     // Listen for primary domain changes
     window.addEventListener('primaryDomainSet', async (e) => {
@@ -430,6 +430,16 @@ export class Game {
   createPlayer() {
     this.player = new Player();
     this.sceneManager.add(this.player.getMesh());
+  }
+
+  hideLoaderOnce() {
+    if (this.loaderHidden) return;
+    this.loaderHidden = true;
+    if (this.loaderHideTimeout) {
+      clearTimeout(this.loaderHideTimeout);
+      this.loaderHideTimeout = null;
+    }
+    if (this.loader) this.loader.hide();
   }
 
   async handleWalletConnected(detail) {

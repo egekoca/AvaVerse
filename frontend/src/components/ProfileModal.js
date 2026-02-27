@@ -3,6 +3,7 @@
  * Shows user profile with 3D character viewer
  */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ethers } from 'ethers';
 import { ProfileService } from '../services/ProfileService.js';
 import { NFTService } from '../services/NFTService.js';
@@ -37,6 +38,7 @@ export class ProfileModal {
     this.currentLevel = 1; // Track current level
     this.selectedColor = null; // Selected color (cyan, orange, red, legendary)
     this.legendaryCrown = null; // Crown for legendary skin
+    this.legendaryBackBase = null; // base.glb on back (Somnia logo) for legendary preview
     this.legendaryAnimationTime = 0; // Animation time for legendary effects
     this.currentLegendaryAccentHex = null; // Stored accent for animate (avoids reading black from material)
     this.ownsLegendary = false; // Kept for backward compatibility
@@ -207,11 +209,10 @@ export class ProfileModal {
     this.currentSomName = null;
     this.ownsLegendary = false;
     this.ownedCostumes = {};
-    this.element.classList.add('active');
     this.isOpen = true;
-    document.body.classList.add('profile-open');
-
-    setTimeout(() => this.init3DViewer(), 100);
+    // Don't show modal until profile + costume selection are loaded (so correct costume shows as Selected)
+    this.element.classList.remove('active');
+    document.body.classList.remove('profile-open');
 
     // Resolve domain + check ownership for all legendary costumes in parallel
     const ownershipPromises = LEGENDARY_COSTUME_IDS.map(id =>
@@ -234,6 +235,11 @@ export class ProfileModal {
     });
 
     await this.refreshProfile();
+
+    // Now show modal so user always sees correct costume as Selected
+    this.element.classList.add('active');
+    document.body.classList.add('profile-open');
+    setTimeout(() => this.init3DViewer(), 100);
 
     // If opened from header market icon, show Astral Sovereign purchase overlay
     if (options.openToCostumeMarket) {
@@ -261,23 +267,30 @@ export class ProfileModal {
   async refreshProfile() {
     if (!this.currentAddress) return;
     
+    // Prefer in-memory current profile (what the character is actually wearing in-game) when same wallet
+    const currentProfile = ProfileService.getCurrentProfile && ProfileService.getCurrentProfile();
+    const profileFromGame = currentProfile && String(currentProfile.wallet_address || '').toLowerCase() === String(this.currentAddress).toLowerCase()
+      ? currentProfile
+      : null;
+
     // Fetch fresh data from backend
     const profile = await ProfileService.getProfile(this.currentAddress);
     if (profile) {
       this.updateUI(profile);
       
-      // Load and apply saved costume from database (so "Selected" shows what character actually wears)
       const newLevel = parseInt(profile.level || 1);
       const previousLevel = this.currentLevel || 1;
       this.currentLevel = newLevel;
 
-      if (profile.visual_config && profile.visual_config.lightColor) {
-        const savedColor = this.getColorNameFromHex(profile.visual_config.lightColor, profile);
+      // Primary: use visual_config from the profile that reflects what the character is actually wearing
+      const sourceConfig = profileFromGame?.visual_config || profile.visual_config;
+      if (sourceConfig && sourceConfig.lightColor) {
+        const savedColor = this.getColorNameFromHex(sourceConfig.lightColor, { visual_config: sourceConfig });
         if (savedColor && this.isColorAvailable(savedColor, newLevel)) {
           this.selectedColor = savedColor;
         }
       }
-      // If no saved costume from API (or not available), use localStorage / level so we never show wrong selection
+      // Fallback: localStorage then level-based default
       if (!this.selectedColor) {
         this.selectedColor = this.getSelectedColor(newLevel);
       }
@@ -288,7 +301,7 @@ export class ProfileModal {
       this.updateColorSelector(newLevel);
       this.updateCharacterVisuals(newLevel);
 
-      // Auto-select new color if level increased
+      // Auto-select new color only if level increased (not on every open)
       if (newLevel > previousLevel) {
         const newColor = this.getSelectedColor(newLevel);
         if (newColor !== this.selectedColor) {
@@ -354,9 +367,14 @@ export class ProfileModal {
   }
 
   getColorNameFromHex(hexColor, profile = null) {
-    const hex = (hexColor || '').toString().toLowerCase().replace('#', '');
+    const raw = (hexColor || '').toString().trim();
+    const hex = raw.toLowerCase().replace('#', '').replace(/\s/g, '');
+    if (!hex) return null;
+    const vc = profile?.visual_config || profile;
+    const modelType = (vc?.modelType || vc?.modeltype || '').toLowerCase();
+    const isLegendary = modelType === 'legendary';
     // 0xff0022 = level 7 red and Crimson Sovereign; use modelType to distinguish
-    if (hex === 'ff0022' && profile?.visual_config?.modelType === 'legendary') return 'legendary_red';
+    if (hex === 'ff0022' && isLegendary) return 'legendary_red';
     const colorMap = {
       '00ffff': 'cyan', '00ffcc': 'cyan',
       'ffaa00': 'orange', 'ff0022': 'red',
@@ -365,7 +383,7 @@ export class ProfileModal {
       '22ff88': 'legendary_green', '11dd66': 'legendary_green',
       'aa66ff': 'legendary_purple', '8844dd': 'legendary_purple',
     };
-    return colorMap[hex] || 'cyan';
+    return colorMap[hex] || null;
   }
 
   isColorAvailable(color, level) {
@@ -463,6 +481,18 @@ export class ProfileModal {
           if (child.material.opacity !== undefined) child.material.opacity = 1.0;
         }
       });
+    }
+
+    // Show/hide and color base.glb (Somnia logo on back) for legendary preview
+    if (this.legendaryBackBase) {
+      this.legendaryBackBase.visible = LEGENDARY_COSTUME_IDS.includes(colorName);
+      if (this.legendaryBackBase.visible) {
+        this.legendaryBackBase.traverse((child) => {
+          if (child.isMesh && child.material) {
+            child.material.color.setHex(neonColor);
+          }
+        });
+      }
     }
     
     // Save to database (visual_config)
@@ -1231,14 +1261,16 @@ export class ProfileModal {
     this.createLegendaryCrown();
 
     this.scene.add(this.character);
-    
-    // Apply selected color after character is created
-    if (this.currentLevel) {
-      const selectedColor = this.getSelectedColor(this.currentLevel);
-      this.applyColor(selectedColor);
-      // Update color selector to reflect current selection
-      this.updateColorSelector(this.currentLevel);
-    }
+
+    // Load base.glb on back for legendary (Somnia logo), same as in-game
+    this.loadLegendaryBackBase();
+
+    // Apply selected color after character is created (use already-synced selectedColor from refreshProfile)
+    const colorToApply = this.selectedColor && this.currentLevel && this.isColorAvailable(this.selectedColor, this.currentLevel)
+      ? this.selectedColor
+      : this.getSelectedColor(this.currentLevel);
+    this.applyColor(colorToApply);
+    this.updateColorSelector(this.currentLevel);
   }
 
   createLegendaryCrown() {
@@ -1302,6 +1334,40 @@ export class ProfileModal {
     // No crownGlow mesh added
 
     this.character.add(crownGroup);
+  }
+
+  /**
+   * Load base.glb and attach behind character (Somnia logo on back), same as in-game legendary.
+   */
+  loadLegendaryBackBase() {
+    const group = new THREE.Group();
+    group.position.set(0, 1.35, -0.52);
+    group.rotation.y = Math.PI;
+    group.visible = false;
+    this.legendaryBackBase = group;
+    this.character.add(group);
+
+    const loader = new GLTFLoader();
+    loader.load('/base.glb', (gltf) => {
+      const model = gltf.scene;
+      model.scale.set(0.32, 0.32, 0.32);
+      const hex = this.currentLegendaryAccentHex ?? 0xe8f4ff;
+      model.traverse((child) => {
+        if (child.isMesh) {
+          child.material = new THREE.MeshBasicMaterial({
+            color: hex,
+            transparent: true,
+            opacity: 1.0,
+            fog: false
+          });
+          child.frustumCulled = false;
+        }
+      });
+      group.add(model);
+      group.visible = LEGENDARY_COSTUME_IDS.includes(this.selectedColor);
+    }, undefined, (err) => {
+      console.warn('ProfileModal: base.glb load failed (legendary back preview)', err);
+    });
   }
 
   animate() {
@@ -1401,6 +1467,8 @@ export class ProfileModal {
     }
     
     this.character = null;
+    this.legendaryCrown = null;
+    this.legendaryBackBase = null;
   }
 
   destroy() {
