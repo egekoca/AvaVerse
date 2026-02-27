@@ -1,9 +1,14 @@
 /**
- * Deploy SomiVerseNFTFactory to Somnia Mainnet
- * 
+ * Deploy SomiVerseEdition (implementation) + SomiVerseNFTFactory (clone factory)
+ * to Somnia Mainnet.
+ *
+ * Two-step deploy:
+ *   1. Deploy SomiVerseEdition as the implementation (logic) contract
+ *   2. Deploy SomiVerseNFTFactory, passing the implementation address
+ *
  * Usage:
  *   PRIVATE_KEY=0x... node scripts/deploy-factory.js
- * 
+ *
  * Or set PRIVATE_KEY in backend/.env
  */
 
@@ -37,26 +42,28 @@ async function main() {
     process.exit(1);
   }
 
-  // Load compiled factory contract
+  // Load compiled contracts
+  const editionJsonPath = path.resolve(__dirname, '../frontend/src/contracts/SomiVerseEdition.json');
   const factoryJsonPath = path.resolve(__dirname, '../frontend/src/contracts/SomiVerseNFTFactory.json');
-  if (!fs.existsSync(factoryJsonPath)) {
-    console.error('Error: SomiVerseNFTFactory.json not found. Run compile first:');
-    console.error('  cd contracts && npm run compile');
+
+  if (!fs.existsSync(editionJsonPath) || !fs.existsSync(factoryJsonPath)) {
+    console.error('Error: Compiled contracts not found. Run compile first:');
+    console.error('  node scripts/compile-contract.js');
     process.exit(1);
   }
 
-  const { abi, bytecode } = JSON.parse(fs.readFileSync(factoryJsonPath, 'utf8'));
+  const editionJson = JSON.parse(fs.readFileSync(editionJsonPath, 'utf8'));
+  const factoryJson = JSON.parse(fs.readFileSync(factoryJsonPath, 'utf8'));
 
-  console.log('═══ Deploy SomiVerseNFTFactory ═══');
+  console.log('═══ Deploy SomiVerse NFT Contracts (EIP-1167 Clone Pattern) ═══');
   console.log(`Network: Somnia Mainnet (${CHAIN_ID})`);
-  console.log(`RPC: ${RPC_URL}`);
+  console.log(`RPC: ${RPC_URL}\n`);
 
   // Connect
   const provider = new ethers.JsonRpcProvider(RPC_URL, CHAIN_ID);
   const wallet = new ethers.Wallet(privateKey, provider);
   console.log(`Deployer: ${wallet.address}`);
 
-  // Check balance
   const balance = await provider.getBalance(wallet.address);
   console.log(`Balance: ${ethers.formatEther(balance)} SOMI`);
 
@@ -65,36 +72,57 @@ async function main() {
     process.exit(1);
   }
 
-  // Deploy
-  console.log('\nDeploying factory contract...');
-  const factory = new ethers.ContractFactory(abi, bytecode, wallet);
-  const contract = await factory.deploy();
+  // --- Step 1: Deploy SomiVerseEdition implementation ---
+  console.log('\n── Step 1: Deploy SomiVerseEdition implementation ──');
+  const editionFactory = new ethers.ContractFactory(editionJson.abi, editionJson.bytecode, wallet);
+  const editionImpl = await editionFactory.deploy();
 
-  const tx = contract.deploymentTransaction();
-  console.log(`TX Hash: ${tx.hash}`);
-  console.log(`Explorer: ${EXPLORER}/tx/${tx.hash}`);
+  const editionTx = editionImpl.deploymentTransaction();
+  console.log(`  TX: ${EXPLORER}/tx/${editionTx.hash}`);
+  console.log('  Waiting for confirmation...');
+  await editionImpl.waitForDeployment();
 
-  console.log('Waiting for confirmation...');
-  await contract.waitForDeployment();
+  const implementationAddress = await editionImpl.getAddress();
+  console.log(`  ✓ Implementation deployed at: ${implementationAddress}`);
+  console.log(`    ${EXPLORER}/address/${implementationAddress}`);
 
-  const address = await contract.getAddress();
-  console.log(`\n✓ Factory deployed at: ${address}`);
-  console.log(`  Explorer: ${EXPLORER}/address/${address}`);
+  // --- Step 2: Deploy SomiVerseNFTFactory ---
+  console.log('\n── Step 2: Deploy SomiVerseNFTFactory (clone factory) ──');
+  const factoryFactory = new ethers.ContractFactory(factoryJson.abi, factoryJson.bytecode, wallet);
+  const factoryContract = await factoryFactory.deploy(implementationAddress);
 
-  // Save address to a config file
+  const factoryTx = factoryContract.deploymentTransaction();
+  console.log(`  TX: ${EXPLORER}/tx/${factoryTx.hash}`);
+  console.log('  Waiting for confirmation...');
+  await factoryContract.waitForDeployment();
+
+  const factoryAddress = await factoryContract.getAddress();
+  console.log(`  ✓ Factory deployed at: ${factoryAddress}`);
+  console.log(`    ${EXPLORER}/address/${factoryAddress}`);
+
+  // --- Summary ---
+  console.log('\n═══ Deployment Complete ═══');
+  console.log(`  Implementation: ${implementationAddress}`);
+  console.log(`  Factory:        ${factoryAddress}`);
+
+  // Save deployment config
   const configOutput = {
-    factoryAddress: address,
+    implementationAddress,
+    factoryAddress,
     network: 'Somnia Mainnet',
     chainId: CHAIN_ID,
     deployedAt: new Date().toISOString(),
-    txHash: tx.hash,
-    deployer: wallet.address
+    implementationTxHash: editionTx.hash,
+    factoryTxHash: factoryTx.hash,
+    deployer: wallet.address,
+    pattern: 'EIP-1167 Minimal Proxy (Clone)'
   };
 
   const configPath = path.resolve(__dirname, '../contracts/factory-deployment.json');
   fs.writeFileSync(configPath, JSON.stringify(configOutput, null, 2));
   console.log(`\n  Config saved to: ${configPath}`);
   console.log('\n  Update FACTORY_CONTRACT_ADDRESS in frontend/src/config/nft-deploy.config.js');
+  console.log(`    → ${factoryAddress}`);
 }
 
 main().catch(error => {

@@ -29,6 +29,8 @@ export class NFTHandler {
     this._browseLoaded = false;
     this._browseCollections = [];
     this._browseFilter = 'all'; // 'all' | 'my'
+    this._browseSearchQuery = '';
+    this._searchDebounceTimer = null;
   }
 
   /**
@@ -459,6 +461,7 @@ export class NFTHandler {
             this.loadBrowseCollections();
           }
           this._setupBrowseFilterListeners();
+          this._setupBrowseSearchListener();
         }
       };
 
@@ -894,6 +897,13 @@ export class NFTHandler {
 
         this._browseFilter = filter;
 
+        // Clear search when switching filter
+        const searchInput = this.modal.bodyEl?.querySelector('#browse-search-input');
+        const searchClear = this.modal.bodyEl?.querySelector('#browse-search-clear');
+        if (searchInput) { searchInput.value = ''; }
+        if (searchClear) { searchClear.style.display = 'none'; }
+        this._browseSearchQuery = '';
+
         // Update active state
         const allBtns = this.modal.bodyEl?.querySelectorAll('[data-browse-filter]');
         allBtns?.forEach(b => b.classList.remove('active'));
@@ -908,6 +918,77 @@ export class NFTHandler {
       btn.addEventListener('click', handler);
       this._deployListeners.push({ el: btn, event: 'click', handler });
     });
+  }
+
+  /**
+   * Setup search input listener for filtering by name
+   */
+  _setupBrowseSearchListener() {
+    const input = this.modal.bodyEl?.querySelector('#browse-search-input');
+    const clearBtn = this.modal.bodyEl?.querySelector('#browse-search-clear');
+    if (!input) return;
+
+    const inputHandler = () => {
+      const query = input.value.trim();
+      clearBtn.style.display = query ? 'block' : 'none';
+
+      clearTimeout(this._searchDebounceTimer);
+      this._searchDebounceTimer = setTimeout(() => {
+        this._browseSearchQuery = query.toLowerCase();
+        this._filterBrowseBySearch();
+      }, 250);
+    };
+    input.addEventListener('input', inputHandler);
+    this._deployListeners.push({ el: input, event: 'input', handler: inputHandler });
+
+    if (clearBtn) {
+      const clearHandler = () => {
+        input.value = '';
+        clearBtn.style.display = 'none';
+        this._browseSearchQuery = '';
+        this._filterBrowseBySearch();
+        input.focus();
+      };
+      clearBtn.addEventListener('click', clearHandler);
+      this._deployListeners.push({ el: clearBtn, event: 'click', handler: clearHandler });
+    }
+  }
+
+  /**
+   * Filter currently rendered browse cards by search query (client-side)
+   */
+  _filterBrowseBySearch() {
+    const container = this.modal.bodyEl?.querySelector('#browse-collections');
+    if (!container) return;
+
+    const cards = container.querySelectorAll('.browse-card');
+    let visibleCount = 0;
+
+    cards.forEach(card => {
+      const nameEl = card.querySelector('.browse-card-name');
+      const name = (nameEl?.textContent || '').toLowerCase();
+
+      if (!this._browseSearchQuery || name.includes(this._browseSearchQuery)) {
+        card.style.display = '';
+        visibleCount++;
+      } else {
+        card.style.display = 'none';
+      }
+    });
+
+    // Show/hide empty state for search
+    let emptyEl = container.querySelector('.browse-search-empty');
+    if (visibleCount === 0 && this._browseSearchQuery && cards.length > 0) {
+      if (!emptyEl) {
+        emptyEl = document.createElement('div');
+        emptyEl.className = 'browse-empty browse-search-empty';
+        container.appendChild(emptyEl);
+      }
+      emptyEl.textContent = `No collections matching "${this._browseSearchQuery}"`;
+      emptyEl.style.display = '';
+    } else if (emptyEl) {
+      emptyEl.style.display = 'none';
+    }
   }
 
   /**

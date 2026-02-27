@@ -1,8 +1,11 @@
 {
-  "factoryAddress": "0xAfd5b553377D50AfFE20f6af959BA4d7ca273117",
+  "implementationAddress": "0x29c78c6A899D72A00F911E3B7Fde9399C6C0287c",
+  "factoryAddress": "0xD9b333BB27319846770D04B273F697d5dA98fF51",
   "network": "Somnia Mainnet",
   "chainId": 5031,
-  "deployedAt": "2026-02-26T12:38:25.636Z",
-  "txHash": "0x3ab58d0cfcde7f37e7fac9766047610ccbf3b352241849041ae34af7403df93b",
-  "deployer": "0x6463cF50bCc7e05de6e645e986E1ab837175b180"
+  "deployedAt": "2026-02-26T13:10:37.436Z",
+  "implementationTxHash": "0xacb0c3978fe59904d74d78e9a4ca174edc8710379d9053060ee81520556ab70d",
+  "factoryTxHash": "0xffa76cc307384430505b3ccd2489fc789a21fd75cb5a0ca61790e5e681189167",
+  "deployer": "0x6463cF50bCc7e05de6e645e986E1ab837175b180",
+  "pattern": "EIP-1167 Minimal Proxy (Clone)"
 }

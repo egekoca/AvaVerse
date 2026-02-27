@@ -4,12 +4,33 @@ pragma solidity ^0.8.20;
 import "./SomiVerseEdition.sol";
 
 /**
+ * @title Clones
+ * @dev EIP-1167 Minimal Proxy (https://eips.ethereum.org/EIPS/eip-1167)
+ *      Inlined from OpenZeppelin to avoid external dependencies.
+ */
+library Clones {
+    function clone(address impl) internal returns (address instance) {
+        assembly {
+            let ptr := mload(0x40)
+            mstore(ptr, 0x3d602d80600a3d3981f3363d3d373d3d3d363d73000000000000000000000000)
+            mstore(add(ptr, 0x14), shl(0x60, impl))
+            mstore(add(ptr, 0x28), 0x5af43d82803e903d91602b57fd5bf30000000000000000000000000000000000)
+            instance := create(0, ptr, 0x37)
+        }
+        require(instance != address(0), "Clone deploy failed");
+    }
+}
+
+/**
  * @title SomiVerseNFTFactory
- * @dev Factory contract that deploys SomiVerseEdition contracts and maintains
- *      an on-chain registry for discovery (no database needed).
- *      Supports paginated listing for browse/mint UI.
+ * @dev Factory that creates EIP-1167 minimal proxy clones of a SomiVerseEdition
+ *      implementation contract.  Each clone is ~45 bytes instead of ~11 KB,
+ *      reducing deploy gas by ~90 %.
+ *      Maintains an on-chain registry for discovery (no database needed).
  */
 contract SomiVerseNFTFactory {
+    using Clones for address;
+
     // --- Structs ---
     struct CollectionInfo {
         address contractAddress;
@@ -24,6 +45,7 @@ contract SomiVerseNFTFactory {
     }
 
     // --- Storage ---
+    address public implementation;          // SomiVerseEdition logic contract
     CollectionInfo[] public collections;
     mapping(address => uint256[]) public collectionsByDeployer;
 
@@ -38,16 +60,25 @@ contract SomiVerseNFTFactory {
         uint256 mintPrice
     );
 
+    // --- Constructor ---
+    /**
+     * @param implementation_ Address of the deployed SomiVerseEdition implementation
+     */
+    constructor(address implementation_) {
+        require(implementation_ != address(0), "Zero implementation");
+        implementation = implementation_;
+    }
+
     // --- Deploy ---
     /**
-     * @dev Deploy a new SomiVerseEdition contract
+     * @dev Deploy a new SomiVerseEdition clone (EIP-1167 minimal proxy)
      * @param name_ Collection name
      * @param symbol_ Token symbol
      * @param tokenURI_ IPFS metadata URI
      * @param editionType_ 0=Single, 1=Limited, 2=Open
      * @param maxSupply_ Max supply (ignored for Single/Open)
      * @param mintPrice_ Price per mint in wei (0 = free)
-     * @return contractAddress The address of the deployed edition contract
+     * @return contractAddress The address of the deployed clone
      */
     function deploy(
         string calldata name_,
@@ -57,8 +88,11 @@ contract SomiVerseNFTFactory {
         uint256 maxSupply_,
         uint256 mintPrice_
     ) external returns (address contractAddress) {
-        // Deploy new edition contract with msg.sender as deployer/owner
-        SomiVerseEdition edition = new SomiVerseEdition(
+        // Create minimal proxy clone
+        contractAddress = implementation.clone();
+
+        // Initialize the clone with collection params
+        SomiVerseEdition(payable(contractAddress)).initialize(
             name_,
             symbol_,
             tokenURI_,
@@ -68,7 +102,6 @@ contract SomiVerseNFTFactory {
             msg.sender
         );
 
-        contractAddress = address(edition);
         uint256 collectionId = collections.length;
 
         // Store collection info

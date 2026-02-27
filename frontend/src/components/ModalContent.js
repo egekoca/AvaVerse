@@ -1020,6 +1020,46 @@ export function generateMintContent(walletAddress = null) {
         background: rgba(255,255,255,0.05);
         color: rgba(255,255,255,0.7);
       }
+      .browse-search {
+        position: relative;
+        margin-bottom: 12px;
+      }
+      .browse-search-input {
+        width: 100%;
+        padding: 9px 36px 9px 12px;
+        background: rgba(0,0,0,0.3);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 6px;
+        color: #fff;
+        font-family: 'Courier New', monospace;
+        font-size: 0.8em;
+        outline: none;
+        transition: border-color 0.2s;
+        box-sizing: border-box;
+      }
+      .browse-search-input::placeholder {
+        color: rgba(255,255,255,0.3);
+      }
+      .browse-search-input:focus {
+        border-color: var(--theme-color, #00ffaa);
+      }
+      .browse-search-clear {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: rgba(255,255,255,0.35);
+        font-size: 1em;
+        cursor: pointer;
+        padding: 2px 4px;
+        display: none;
+        font-family: 'Courier New', monospace;
+      }
+      .browse-search-clear:hover {
+        color: rgba(255,255,255,0.7);
+      }
       .browse-empty {
         text-align: center;
         padding: 40px 0;
@@ -1177,6 +1217,10 @@ export function generateMintContent(walletAddress = null) {
       <div class="browse-filter">
         <button class="browse-filter-btn active" data-browse-filter="all">ALL</button>
         <button class="browse-filter-btn" data-browse-filter="my">MY NFTs</button>
+      </div>
+      <div class="browse-search" id="browse-search-wrapper">
+        <input type="text" class="browse-search-input" id="browse-search-input" placeholder="Search by name..." autocomplete="off" />
+        <button class="browse-search-clear" id="browse-search-clear">&times;</button>
       </div>
       <div id="browse-collections" class="browse-grid">
         <div class="browse-loading">

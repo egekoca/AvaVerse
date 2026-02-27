@@ -4,7 +4,8 @@ pragma solidity ^0.8.20;
 /**
  * @title SomiVerseEdition
  * @dev Multi-edition ERC-721 contract supporting Single (1/1), Limited, and Open editions.
- *      - Single (editionType=0): 1 token, auto-minted to deployer in constructor
+ *      Uses initializer pattern (no constructor) for EIP-1167 clone compatibility.
+ *      - Single (editionType=0): 1 token, auto-minted to deployer
  *      - Limited (editionType=1): User-defined maxSupply, public mint
  *      - Open (editionType=2): Unlimited supply, public mint
  *      Supports free or paid minting. Deployer can withdraw collected funds.
@@ -21,6 +22,7 @@ contract SomiVerseEdition {
     uint256 public mintPrice;   // 0 = free mint
     uint256 private _totalSupply;
     uint256 private _nextTokenId;
+    bool private _initialized;
 
     mapping(uint256 => address) private _owners;
     mapping(address => uint256) private _balances;
@@ -32,19 +34,21 @@ contract SomiVerseEdition {
     event Approval(address indexed owner, address indexed approved, uint256 indexed tokenId);
     event ApprovalForAll(address indexed owner, address indexed operator, bool approved);
 
-    // --- Constructor ---
-    constructor(
-        string memory name_,
-        string memory symbol_,
-        string memory tokenURI_,
+    // --- Initializer (replaces constructor for clone pattern) ---
+    function initialize(
+        string calldata name_,
+        string calldata symbol_,
+        string calldata tokenURI_,
         uint8 editionType_,
         uint256 maxSupply_,
         uint256 mintPrice_,
         address deployer_
-    ) {
+    ) external {
+        require(!_initialized, "Already initialized");
         require(editionType_ <= 2, "Invalid edition type");
         require(deployer_ != address(0), "Zero deployer");
 
+        _initialized = true;
         name = name_;
         symbol = symbol_;
         _tokenURI = tokenURI_;
@@ -79,6 +83,7 @@ contract SomiVerseEdition {
      *      Requires payment of mintPrice (can be 0 for free mints).
      */
     function mint(address to) external payable returns (uint256) {
+        require(_initialized, "Not initialized");
         require(editionType != 0, "Single edition: no public mint");
         require(to != address(0), "Zero address");
         require(msg.value >= mintPrice, "Insufficient payment");

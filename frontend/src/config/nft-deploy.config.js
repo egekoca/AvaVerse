@@ -25,7 +25,7 @@ export const DEPLOY_CONFIG = {
 };
 
 // ─── Factory Contract ───
-export const FACTORY_CONTRACT_ADDRESS = '0xAfd5b553377D50AfFE20f6af959BA4d7ca273117';
+export const FACTORY_CONTRACT_ADDRESS = '0xD9b333BB27319846770D04B273F697d5dA98fF51';
 
 // Edition types
 export const EDITION_TYPES = {
@@ -132,6 +132,14 @@ export const FACTORY_ABI = [
     inputs: [{ internalType: 'address', name: 'deployer', type: 'address' }],
     name: 'getDeployerCollectionCount',
     outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function'
+  },
+  // implementation (EIP-1167 logic contract address)
+  {
+    inputs: [],
+    name: 'implementation',
+    outputs: [{ internalType: 'address', name: '', type: 'address' }],
     stateMutability: 'view',
     type: 'function'
   },
