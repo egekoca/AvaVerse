@@ -2145,7 +2145,7 @@ body.leaderboard-modal-open {
 
 /* === GAME MODAL (HUD SYSTEM) === */
 #game-modal {
-  width: 650px;
+  width: 1200px;
   max-width: 90%;
   background: 
     linear-gradient(var(--bg-modal), rgba(0, 0, 0, 0.95)),

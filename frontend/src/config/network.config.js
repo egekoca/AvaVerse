@@ -11,7 +11,7 @@ export const NETWORK_CONFIG = {
   // Native token
   nativeCurrency: {
     name: 'Somnia Token',
-    symbol: 'STT',
+    symbol: 'SOMI',
     decimals: 18
   },
   
