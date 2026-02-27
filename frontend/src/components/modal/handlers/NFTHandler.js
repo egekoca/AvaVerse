@@ -40,6 +40,12 @@ export class NFTHandler {
     // Cleanup previous listeners if any
     this.cleanup();
     
+    // Fix deploy/mint button state in case of race condition
+    // (walletConnected event may have fired before content was generated)
+    if (this.modal.walletAddress) {
+      this.modal.refreshNFTButtons(true);
+    }
+
     // Setup tab switching
     this.setupTabListeners();
 

@@ -46,6 +46,21 @@ async function main() {
   await game.init();
   game.start();
 
+  // Fix race condition: Header.checkConnection() may have dispatched 'walletConnected'
+  // BEFORE Game.init() finished registering its listener. If wallet is already connected
+  // (header has account + isConnected), re-trigger the wallet flow so the game picks it up
+  // (costumes, player label, interaction system wallet address, etc.)
+  if (header.isConnected && header.account) {
+    try {
+      const profile = ProfileService.getCurrentProfile();
+      window.dispatchEvent(new CustomEvent('walletConnected', {
+        detail: { account: header.account, profile, somName: header.somName }
+      }));
+    } catch (err) {
+      console.warn('Failed to replay walletConnected after game init:', err);
+    }
+  }
+
   // Wallet connection events
   window.addEventListener('walletConnected', (e) => {
     // SECURITY: Do not log wallet address / profile in console (even in dev).

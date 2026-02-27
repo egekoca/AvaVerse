@@ -89,11 +89,13 @@ export class InteractionSystem {
     
     // Generate content based on building type
     // Game (GAME), Swap (SWAP), and Lending (LEND) need wallet address
+    // Use modal.walletAddress as fallback in case InteractionSystem missed the walletConnected event (race condition)
+    const walletAddr = this.walletAddress || (this.modal && this.modal.walletAddress) || null;
     let content;
     try {
       if (building.type === 'GAME' || building.type === 'SWAP' || building.type === 'LEND' || building.type === 'DOMAIN' || building.type === 'BRIDGE' || building.type === 'MINT') {
         // Try to await (works for both sync and async functions)
-        const result = building.contentGenerator(this.walletAddress);
+        const result = building.contentGenerator(walletAddr);
         content = result instanceof Promise ? await result : result;
       } else {
         const result = building.contentGenerator();

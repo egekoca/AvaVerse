@@ -143,6 +143,9 @@ export class Modal {
           this.lendingHandler.loadData();
         } else if (this.currentType === 'DOMAIN') {
           this.domainHandler.refreshContent();
+        } else if (this.currentType === 'MINT') {
+          // Update NFT buttons when wallet connects while modal is open
+          this.refreshNFTButtons(true);
         }
       }
     });
@@ -156,6 +159,9 @@ export class Modal {
           this.swapHandler.refreshContent();
         } else if (this.currentType === 'LEND') {
           this.lendingHandler.refreshContent();
+        } else if (this.currentType === 'MINT') {
+          // Update NFT buttons when wallet disconnects while modal is open
+          this.refreshNFTButtons(false);
         }
       }
     });
@@ -856,6 +862,50 @@ export class Modal {
 
   setWalletAddress(address) {
     this.walletAddress = address;
+  }
+
+  /**
+   * Refresh NFT mint/deploy/browse buttons when wallet state changes
+   * @param {boolean} isConnected - Whether wallet is now connected
+   */
+  refreshNFTButtons(isConnected) {
+    if (!this.bodyEl) return;
+
+    // Update deploy button
+    const deployBtn = this.bodyEl.querySelector('[data-action="deploy-nft"]');
+    if (deployBtn) {
+      const btnText = deployBtn.querySelector('.btn-text');
+      if (btnText) {
+        btnText.textContent = isConnected ? 'DEPLOY NFT' : 'CONNECT WALLET';
+      }
+      deployBtn.disabled = !isConnected;
+    }
+
+    // Update mint button (only if not already overridden by eligibility check)
+    const mintBtn = this.bodyEl.querySelector('[data-action="mint"]');
+    if (mintBtn) {
+      const btnText = mintBtn.querySelector('.btn-text');
+      if (btnText) {
+        const currentText = btnText.textContent;
+        // Only update if it's still showing CONNECT WALLET (don't override eligibility states)
+        if (!isConnected || currentText === 'CONNECT WALLET') {
+          btnText.textContent = isConnected ? 'MINT NFT' : 'CONNECT WALLET';
+          mintBtn.disabled = !isConnected;
+        }
+      }
+    }
+
+    // Update browse mint buttons
+    const browseMintBtns = this.bodyEl.querySelectorAll('[data-action="browse-mint"]');
+    browseMintBtns.forEach(btn => {
+      const btnText = btn.querySelector('.btn-text');
+      if (btnText) {
+        if (!isConnected) {
+          btnText.textContent = 'CONNECT WALLET';
+          btn.disabled = true;
+        }
+      }
+    });
   }
 
   // --- LENDING HANDLERS (Gearbox Protocol) ---
