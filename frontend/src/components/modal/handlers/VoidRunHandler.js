@@ -400,6 +400,7 @@ export class VoidRunHandler {
       }
 
       launchBtn.disabled = true;
+      if (shufflePreviewBtn) shufflePreviewBtn.disabled = true;
       setMessage('Checking balance...');
 
       // Pre-check: verify wallet has enough SOMI before creating game on backend
@@ -410,6 +411,7 @@ export class VoidRunHandler {
           const balEth = parseFloat(ethers.formatEther(balance)).toFixed(4);
           setMessage(`Insufficient balance. You have ${balEth} SOMI but need ${betStr} SOMI.`);
           launchBtn.disabled = false;
+          if (shufflePreviewBtn) shufflePreviewBtn.disabled = false;
           return;
         }
       } catch (balErr) {
@@ -468,6 +470,7 @@ export class VoidRunHandler {
         if (isUserRejectedError(e)) {
           setMessage('User rejected');
           launchBtn.disabled = false;
+          if (shufflePreviewBtn) shufflePreviewBtn.disabled = false;
           return;
         }
         const data = e?.data || e?.error?.data || e?.info?.error?.data;
@@ -479,6 +482,7 @@ export class VoidRunHandler {
           setMessage(apiError || 'Launch failed.');
         }
         launchBtn.disabled = false;
+        if (shufflePreviewBtn) shufflePreviewBtn.disabled = false;
       }
     });
   }
