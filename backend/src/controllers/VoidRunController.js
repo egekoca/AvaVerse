@@ -650,6 +650,8 @@ export async function cashout(req, res) {
       console.warn('[VoidRun] failed to log quest activity for cashout:', e?.message || e);
     }
 
+    games.delete(preliminaryGameId);
+
     res.json({
       serverSignature,
       deadline,
@@ -691,6 +693,8 @@ export async function abandonGame(req, res) {
 
     game.isGameOver = true;
     await saveGameToStore(preliminaryGameId, game);
+
+    games.delete(preliminaryGameId);
 
     return res.json({ success: true });
   } catch (error) {
@@ -769,6 +773,8 @@ export async function lose(req, res) {
     } catch (e) {
       console.warn('[VoidRun] failed to log quest activity for lose:', e?.message || e);
     }
+
+    games.delete(preliminaryGameId);
 
     res.json({
       serverSignature,
