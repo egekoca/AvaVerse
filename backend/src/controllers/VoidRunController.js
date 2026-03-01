@@ -291,9 +291,24 @@ export async function create(req, res) {
 
     const preliminaryGameId = generateUuid();
     const seed = generateGameSeed();
-    const finalRowConfigs = rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0
-      ? rowConfigs.map(r => ({ tiles: r.tiles ?? r }))
-      : generateRandomRowConfigs(25);
+    let finalRowConfigs;
+    if (rowConfigs && Array.isArray(rowConfigs) && rowConfigs.length > 0) {
+      if (rowConfigs.length !== 25) {
+        return res.status(400).json({ error: 'rowConfigs must have exactly 25 rows' });
+      }
+      finalRowConfigs = rowConfigs.map(r => {
+        const tiles = Number(r.tiles ?? r);
+        if (!Number.isInteger(tiles) || tiles < 2 || tiles > 7) {
+          return null;
+        }
+        return { tiles };
+      });
+      if (finalRowConfigs.includes(null)) {
+        return res.status(400).json({ error: 'Each row must have 2-7 tiles' });
+      }
+    } else {
+      finalRowConfigs = generateRandomRowConfigs(25);
+    }
 
     const algoVersion = 'v1';
     const baseGameConfig = createGameConfig(finalRowConfigs);

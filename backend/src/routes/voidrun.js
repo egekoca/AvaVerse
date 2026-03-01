@@ -11,7 +11,6 @@ import {
   cashout,
   lose,
   abandonGame,
-  shuffle,
   reshuffle,
   getAllDeathTiles,
   getPotLimits,
@@ -27,7 +26,6 @@ const router = express.Router();
 // Public endpoints (no auth required)
 router.get('/signer-info', getSignerInfo);
 router.get('/leaderboard', getLeaderboard);
-router.post('/shuffle', shuffle);
 router.get('/pot/limits', getPotLimits);
 
 // Authenticated endpoints

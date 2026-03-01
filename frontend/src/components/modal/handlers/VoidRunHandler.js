@@ -5,6 +5,7 @@
 import { ethers } from 'ethers';
 import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../../../config/voidrun.config.js';
 import * as VoidRunService from '../../../services/VoidRunService.js';
+import { shuffle as localShuffle } from '../../../utils/voidrunShuffle.js';
 import { SoundManager } from '../utils/SoundManager.js';
 
 
@@ -192,12 +193,7 @@ export class VoidRunHandler {
       this.potLimits = null;
     }
 
-    try {
-      this.shuffleData = await VoidRunService.shuffle(25);
-    } catch (e) {
-      console.warn('VoidRun shuffle failed, using fallback', e);
-      this.shuffleData = { rows: [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }], rowConfigs: [{ tiles: 3 }, { tiles: 4 }], gameConfig: '{}' };
-    }
+    this.shuffleData = localShuffle(25);
 
     const rows = (this.shuffleData?.rows || []).length ? this.shuffleData.rows : [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }];
     const bottomRowsOnly = rows.slice(0, 6);
@@ -356,29 +352,21 @@ export class VoidRunHandler {
     const previewBoardEl = this.modal.bodyEl.querySelector('#voidrun-game-grid');
     const shufflePreviewBtn = this.modal.bodyEl.querySelector('#voidrun-preview-shuffle');
     if (shufflePreviewBtn && previewBoardEl) {
-      shufflePreviewBtn.addEventListener('click', async () => {
-        shufflePreviewBtn.disabled = true;
+      shufflePreviewBtn.addEventListener('click', () => {
         const shuffleIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>';
-        shufflePreviewBtn.innerHTML = shuffleIcon + '…';
-        try {
-          const next = await VoidRunService.shuffle(25);
-          this.shuffleData = next;
-          const rows = next.rows || [];
-          const bottomRowsOnly = rows.slice(0, 6);
-          const rowsReversed = bottomRowsOnly.map((row, i) => ({ row, rowIdx: i })).reverse();
-          previewBoardEl.innerHTML = rowsReversed.map(({ row }) => `
-            <div class="voidrun-preview-row">
-              <span class="voidrun-preview-mult">${(row.multiplier || 0).toFixed(2)}x</span>
-              <div class="voidrun-preview-tiles">
-                ${Array.from({ length: row.tiles }).map(() => '<span class="voidrun-preview-tile"></span>').join('')}
-              </div>
+        const next = localShuffle(25);
+        this.shuffleData = next;
+        const rows = next.rows || [];
+        const bottomRowsOnly = rows.slice(0, 6);
+        const rowsReversed = bottomRowsOnly.map((row, i) => ({ row, rowIdx: i })).reverse();
+        previewBoardEl.innerHTML = rowsReversed.map(({ row }) => `
+          <div class="voidrun-preview-row">
+            <span class="voidrun-preview-mult">${(row.multiplier || 0).toFixed(2)}x</span>
+            <div class="voidrun-preview-tiles">
+              ${Array.from({ length: row.tiles }).map(() => '<span class="voidrun-preview-tile"></span>').join('')}
             </div>
-          `).join('');
-        } catch (e) {
-          console.warn('Shuffle failed', e);
-        }
-        shufflePreviewBtn.disabled = false;
-        shufflePreviewBtn.innerHTML = shuffleIcon + 'Shuffle';
+          </div>
+        `).join('');
       });
     }
 

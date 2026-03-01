@@ -64,18 +64,7 @@ export async function getGameById(preliminaryGameId) {
   return request(`/game/${encodeURIComponent(preliminaryGameId)}`);
 }
 
-/**
- * Generate random row layout for the bet screen display.
- * Seed is generated server-side at game creation time, not here.
- * @param {number} numRows - Number of rows (default 25)
- * @returns {Promise<{ rowConfigs: Array<{tiles:number}>, gameConfig: string, rows: Array<{tiles:number, multiplier:number}> }>}
- */
-export async function shuffle(numRows = 25) {
-  return request('/shuffle', {
-    method: 'POST',
-    body: JSON.stringify({ numRows }),
-  });
-}
+// shuffle() removed – now handled locally in frontend (see utils/voidrunShuffle.js)
 
 /**
  * Confirm a game after on-chain tx is confirmed. Persists to database.
