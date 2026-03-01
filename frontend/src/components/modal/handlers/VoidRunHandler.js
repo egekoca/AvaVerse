@@ -193,7 +193,9 @@ export class VoidRunHandler {
       this.potLimits = null;
     }
 
-    this.shuffleData = localShuffle(25);
+    if (!this.shuffleData) {
+      this.shuffleData = localShuffle(25);
+    }
 
     const rows = (this.shuffleData?.rows || []).length ? this.shuffleData.rows : [{ tiles: 3, multiplier: 1.13 }, { tiles: 4, multiplier: 1.42 }];
     const bottomRowsOnly = rows.slice(0, 6);
