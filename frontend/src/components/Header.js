@@ -878,8 +878,9 @@ export class Header {
     const adminBtn = this.element.querySelector('#header-admin');
     if (!adminBtn || !account) return;
     try {
-      const isAdmin = await AdminService.isAdmin(account);
-      if (isAdmin) {
+      const perms = await AdminService.getPermissions(account);
+      const canSeeAnyPanel = perms.canViewVoidRun || perms.canViewQuestBadge;
+      if (canSeeAnyPanel) {
         adminBtn.classList.remove('hidden');
       } else {
         adminBtn.classList.add('hidden');
@@ -892,7 +893,7 @@ export class Header {
 
   openAdminPanel() {
     if (!this.adminModal || !this.account) return;
-    this.adminModal.open();
+    this.adminModal.open(this.account);
   }
 
   updateXP(xp, level) {

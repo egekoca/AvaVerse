@@ -8,6 +8,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 // Somnia Mainnet: 0x374c61Ad0d0597443c3866ad19441499Fb25Bc4d
 const CONTRACT_ADDRESS = import.meta.env.VITE_VOIDRUN_CONTRACT_ADDRESS || '0x374c61Ad0d0597443c3866ad19441499Fb25Bc4d';
 const CHAIN_ID = import.meta.env.VITE_VOIDRUN_CHAIN_ID || '0x13a7'; // Somnia Mainnet 5031
+const TREASURY_ADMIN_ADDRESS = import.meta.env.VITE_VOIDRUN_TREASURY_ADMIN_ADDRESS || '';
 
 export const VOIDRUN_CONFIG = {
   API_BASE,
@@ -15,6 +16,8 @@ export const VOIDRUN_CONFIG = {
   CHAIN_ID,
   API_PREFIX: `${API_BASE}/game/voidrun`,
 };
+
+export const VOIDRUN_TREASURY_ADMIN_ADDRESS = TREASURY_ADMIN_ADDRESS;
 
 /**
  * VoidRun contract ABI (createGame, cashOut, markGameAsLost, getOnChainGameId, getGameDetails)

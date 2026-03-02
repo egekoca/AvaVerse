@@ -1,10 +1,10 @@
 /**
  * AdminService
  * Admin-only helpers for viewing and withdrawing on-chain treasuries
- * for VoidRun (DeathFun) and Somnia Quest Badge contracts.
+ * for VoidRun and Somnia Quest Badge contracts.
  */
 import { ethers } from 'ethers';
-import VOIDRUN_CONFIG, { DEATH_FUN_ABI } from '../config/voidrun.config.js';
+import VOIDRUN_CONFIG, { VOID_RUN_ABI, VOIDRUN_TREASURY_ADMIN_ADDRESS } from '../config/voidrun.config.js';
 import { getQuestBadgeConfig, QUEST_BADGE_ABI } from '../config/questbadge.config.js';
 
 class AdminServiceClass {
@@ -36,7 +36,7 @@ class AdminServiceClass {
     const voidrunAddress = VOIDRUN_CONFIG.CONTRACT_ADDRESS;
 
     if (!this.deathFun) {
-      this.deathFun = new ethers.Contract(voidrunAddress, DEATH_FUN_ABI, this.signer);
+      this.deathFun = new ethers.Contract(voidrunAddress, VOID_RUN_ABI, this.signer);
     }
     if (!this.questBadge) {
       this.questBadge = new ethers.Contract(questConfig.contractAddress, QUEST_BADGE_ABI, this.signer);
@@ -44,26 +44,55 @@ class AdminServiceClass {
   }
 
   /**
-   * Check if given account is owner of at least one admin contract.
+   * Get fine-grained admin permissions for the given account.
+   * Controls which panels are visible and which can withdraw.
    */
-  async isAdmin(account) {
-    if (!account) return false;
+  async getPermissions(account) {
+    if (!account) {
+      return {
+        canViewVoidRun: false,
+        canWithdrawVoidRun: false,
+        canViewQuestBadge: false,
+        canWithdrawQuestBadge: false,
+      };
+    }
+
     await this.ensureContracts();
 
-    const checks = [];
+    const lower = account.toLowerCase();
+    const isVoidRunTreasuryAdmin =
+      VOIDRUN_TREASURY_ADMIN_ADDRESS &&
+      VOIDRUN_TREASURY_ADMIN_ADDRESS.toLowerCase() === lower;
+
+    let isQuestBadgeOwner = false;
     try {
-      checks.push(await this.deathFun.owner());
+      const owner = await this.questBadge.owner();
+      if (owner) {
+        isQuestBadgeOwner = owner.toLowerCase() === lower;
+      }
     } catch {
-      checks.push(null);
-    }
-    try {
-      checks.push(await this.questBadge.owner());
-    } catch {
-      checks.push(null);
+      isQuestBadgeOwner = false;
     }
 
-    const lower = account.toLowerCase();
-    return checks.some((addr) => addr && addr.toLowerCase() === lower);
+    return {
+      canViewVoidRun: isVoidRunTreasuryAdmin,
+      canWithdrawVoidRun: isVoidRunTreasuryAdmin,
+      canViewQuestBadge: isQuestBadgeOwner,
+      canWithdrawQuestBadge: isQuestBadgeOwner,
+    };
+  }
+
+  /**
+   * Check if given account has any admin capability.
+   */
+  async isAdmin(account) {
+    const perms = await this.getPermissions(account);
+    return (
+      perms.canViewVoidRun ||
+      perms.canWithdrawVoidRun ||
+      perms.canViewQuestBadge ||
+      perms.canWithdrawQuestBadge
+    );
   }
 
   /**

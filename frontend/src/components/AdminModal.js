@@ -14,6 +14,7 @@ export class AdminModal {
     this.activeTab = 'voidrun';
     this.isOpen = false;
     this.balances = null;
+    this.permissions = null;
     this.create();
   }
 
@@ -145,10 +146,11 @@ export class AdminModal {
     });
   }
 
-  async open() {
+  async open(account) {
     if (this.isOpen) return;
     this.isOpen = true;
     this.backdrop.classList.remove('hidden');
+    await this.applyPermissions(account);
     await this.refresh();
   }
 
@@ -167,6 +169,64 @@ export class AdminModal {
 
     this.element.querySelector('.admin-panel--voidrun').classList.toggle('hidden', tab !== 'voidrun');
     this.element.querySelector('.admin-panel--questbadge').classList.toggle('hidden', tab !== 'questbadge');
+  }
+
+  async applyPermissions(account) {
+    try {
+      const perms = await AdminService.getPermissions(account);
+      this.permissions = perms;
+
+      const voidrunTab = this.element.querySelector('[data-tab="voidrun"]');
+      const questTab = this.element.querySelector('[data-tab="questbadge"]');
+      const voidrunPanel = this.element.querySelector('.admin-panel--voidrun');
+      const questPanel = this.element.querySelector('.admin-panel--questbadge');
+      const voidrunBtn = this.element.querySelector('[data-action="withdraw-voidrun"]');
+      const questBtn = this.element.querySelector('[data-action="withdraw-questbadge"]');
+
+      if (voidrunTab && voidrunPanel) {
+        const canViewVoidRun = perms.canViewVoidRun;
+        voidrunTab.classList.toggle('hidden', !canViewVoidRun);
+        voidrunPanel.classList.toggle('hidden', !canViewVoidRun);
+        if (voidrunBtn) {
+          const canWithdraw = perms.canWithdrawVoidRun;
+          voidrunBtn.disabled = !canWithdraw;
+          voidrunBtn.classList.toggle('admin-withdraw-btn--disabled', !canWithdraw);
+        }
+      }
+
+      if (questTab && questPanel) {
+        const canViewQuestBadge = perms.canViewQuestBadge;
+        questTab.classList.toggle('hidden', !canViewQuestBadge);
+        questPanel.classList.toggle('hidden', !canViewQuestBadge);
+        if (questBtn) {
+          const canWithdraw = perms.canWithdrawQuestBadge;
+          questBtn.disabled = !canWithdraw;
+          questBtn.classList.toggle('admin-withdraw-btn--disabled', !canWithdraw);
+        }
+      }
+
+      // Decide which tab to show initially
+      let initialTab = null;
+      if (perms.canViewVoidRun) {
+        initialTab = 'voidrun';
+      } else if (perms.canViewQuestBadge) {
+        initialTab = 'questbadge';
+      }
+
+      if (!initialTab) {
+        // No permissions at all: immediately close and inform user
+        this.close();
+        NotificationManager.showMessage('You do not have admin permissions for any treasury.', 'warning');
+        return;
+      }
+
+      this.activeTab = initialTab;
+      this.switchTab(initialTab);
+    } catch (error) {
+      console.error('Failed to apply admin permissions:', error);
+      this.close();
+      NotificationManager.showMessage('Failed to determine admin permissions.', 'error');
+    }
   }
 
   async refresh() {
@@ -188,6 +248,21 @@ export class AdminModal {
   }
 
   async handleWithdraw(kind) {
+    if (!this.permissions) {
+      NotificationManager.showMessage('You do not have admin permissions.', 'error');
+      return;
+    }
+
+    if (kind === 'voidrun' && !this.permissions.canWithdrawVoidRun) {
+      NotificationManager.showMessage('You are not allowed to withdraw VoidRun funds.', 'error');
+      return;
+    }
+
+    if (kind === 'questbadge' && !this.permissions.canWithdrawQuestBadge) {
+      NotificationManager.showMessage('You are not allowed to withdraw Quest Badge funds.', 'error');
+      return;
+    }
+
     const btn =
       kind === 'voidrun'
         ? this.element.querySelector('[data-action="withdraw-voidrun"]')
