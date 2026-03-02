@@ -246,8 +246,7 @@ contract VoidRun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeabl
         require(success, "Withdrawal failed");
     }
 
-    function payReferral(uint256 amount, address payable recipient) external nonReentrant {
-        require(isAdmin[msg.sender], "Only admins can pay referrals");
+    function payReferral(uint256 amount, address payable recipient) external onlyTreasuryAdmin nonReentrant {
         require(amount > 0, "Payment amount must be positive");
         require(recipient != address(0), "Invalid recipient address");
         require(amount <= address(this).balance, "Insufficient contract balance");
