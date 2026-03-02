@@ -76,6 +76,18 @@ export const questPostLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// SomniaQuest verification endpoint rate limiter (120 requests per minute - public API for Somnia team)
+export const somniaQuestLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 120, // 120 requests per windowMs
+  message: {
+    error: 'Too many requests',
+    message: 'SomniaQuest verification endpoint rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Auth nonce endpoint rate limiter (30 requests per minute - increased for development)
 export const authNonceLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute

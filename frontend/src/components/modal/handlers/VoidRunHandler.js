@@ -1364,9 +1364,9 @@ export class VoidRunHandler {
         gameState.currentRow = rowIdx + 1;
         gameState.selectedTiles.push(tileIdx);
         this.selectedTile = null;
-        // Show void collapse and red X on the hit tile immediately (before tx)
+        // Show void collapse and red X on the hit tile immediately
         this.renderBoardInPlace();
-        setMsg('Finalizing…');
+        setMsg('Game Over');
         try {
           const loseData = await VoidRunService.lose(
             gameData.onChainGameId,
@@ -1381,19 +1381,10 @@ export class VoidRunHandler {
               this.revealedRows.set(ri, { selected: -1, death: Number(pos) });
             });
           }
-          const provider = new ethers.BrowserProvider(window.ethereum);
-          const signer = await provider.getSigner();
-          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
-          await contract.markGameAsLost(
-            BigInt(gameData.onChainGameId),
-            JSON.stringify({ currentRow: gameState.currentRow, selectedTiles: gameState.selectedTiles }),
-            loseData.gameSeed,
-            BigInt(loseData.deadline),
-            loseData.serverSignature
-          );
+          // No on-chain TX needed for losses — backend already recorded the result
         } catch (e) {
-          console.error('Mark game as lost error', e);
-          setMsg(isUserRejectedError(e) ? 'User rejected' : (e?.message || 'Finalize failed'));
+          console.error('Lose finalization error', e);
+          setMsg(e?.message || 'Finalize failed');
         }
         this.renderBoardInPlace();
         return;

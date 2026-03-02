@@ -132,4 +132,81 @@ export class QuestActivity {
 
     return data && data.length > 0;
   }
+
+  /**
+   * Count activities matching criteria (for Somnia event quests)
+   *
+   * @param {string} walletAddress - User wallet address
+   * @param {string} activityType - Activity type (e.g. 'swap_somi_usdc', 'game_play')
+   * @param {Object} [metadataFilter] - Key-value pairs to match inside metadata JSONB
+   * @param {boolean} [prefixMatch=false] - If true, use LIKE prefix matching on activity_type (e.g. 'swap_' matches all swaps)
+   * @param {number} [minAmount=0] - If > 0, only count activities where metadata.amount >= minAmount
+   * @returns {Promise<number>} Count of matching activities
+   */
+  static async countActivities(walletAddress, activityType, metadataFilter = null, prefixMatch = false, minAmount = 0) {
+    const normalizedAddress = walletAddress.toLowerCase();
+
+    // When minAmount filter is needed, we must fetch rows and compare numerically
+    // because PostgREST gte on JSONB text does lexicographic comparison
+    if (minAmount > 0) {
+      let query = supabase
+        .from('user_quest_activities')
+        .select('metadata')
+        .eq('wallet_address', normalizedAddress);
+
+      if (prefixMatch) {
+        query = query.like('activity_type', `${activityType}%`);
+      } else {
+        query = query.eq('activity_type', activityType);
+      }
+
+      if (metadataFilter) {
+        for (const [key, value] of Object.entries(metadataFilter)) {
+          query = query.eq(`metadata->>${key}`, value);
+        }
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error('Error counting activities:', error);
+        throw error;
+      }
+
+      // Filter by numeric amount in JS
+      return (data || []).filter((row) => {
+        const amt = parseFloat(row.metadata?.amount);
+        return !isNaN(amt) && amt >= minAmount;
+      }).length;
+    }
+
+    // Standard count query (no amount filter)
+    let query = supabase
+      .from('user_quest_activities')
+      .select('id', { count: 'exact', head: true })
+      .eq('wallet_address', normalizedAddress);
+
+    // Activity type: exact match or prefix match
+    if (prefixMatch) {
+      query = query.like('activity_type', `${activityType}%`);
+    } else {
+      query = query.eq('activity_type', activityType);
+    }
+
+    // Apply metadata JSONB filters (e.g. { gameType: 'coinflip' })
+    if (metadataFilter) {
+      for (const [key, value] of Object.entries(metadataFilter)) {
+        query = query.eq(`metadata->>${key}`, value);
+      }
+    }
+
+    const { count, error } = await query;
+
+    if (error) {
+      console.error('Error counting activities:', error);
+      throw error;
+    }
+
+    return count || 0;
+  }
 }

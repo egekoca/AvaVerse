@@ -262,10 +262,11 @@ export class QuestController {
       return res.status(400).json({ error: 'Wallet address and activity type required' });
     }
 
-    // Validate activity type
-    const validTypes = ['swap_somi_wsomi', 'domain_purchase', 'nft_mint', 'nft_deploy', 'game_play'];
-    if (!validTypes.includes(activityType)) {
-      return res.status(400).json({ error: `Invalid activity type. Must be one of: ${validTypes.join(', ')}` });
+    // Validate activity type (exact match or swap_ prefix for all swap pairs)
+    const validExactTypes = ['domain_purchase', 'nft_mint', 'nft_deploy', 'game_play'];
+    const isValidSwap = activityType.startsWith('swap_') && activityType.length > 5;
+    if (!validExactTypes.includes(activityType) && !isValidSwap) {
+      return res.status(400).json({ error: `Invalid activity type. Must be one of: ${validExactTypes.join(', ')} or swap_<from>_<to>` });
     }
 
     try {

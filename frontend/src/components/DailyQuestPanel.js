@@ -32,16 +32,25 @@ export class DailyQuestPanel {
       { key: 'domain_purchase', label: 'Buy a domain (.somi)', buildingType: 'DOMAIN' },
     ];
 
+    this.eventQuests = [
+      { key: 'swap_2', label: 'Swap min 10 SOMI (SOMI ↔ USDC) x2', target: 2, buildingType: 'SWAP' },
+      { key: 'play_5_coinflip', label: 'Play 5 Coinflip games', target: 5, buildingType: 'GAME' },
+      { key: 'play_5_voidrun', label: 'Play 5 VoidRun games', target: 5, buildingType: 'GAME' },
+      { key: 'win_1_game', label: 'Win 1 game', target: 1, buildingType: 'GAME' },
+      { key: 'mint_quest_badge', label: 'Mint a Quest Badge NFT', target: 1, buildingType: 'MINT' },
+    ];
+
     // Quest key to building type mapping
     this.questBuildingMap = {};
-    [...this.dailyQuests, ...this.oneTimeQuests].forEach(q => {
+    [...this.dailyQuests, ...this.oneTimeQuests, ...this.eventQuests].forEach(q => {
       if (q.buildingType) this.questBuildingMap[q.key] = q.buildingType;
     });
 
-    this.activeTab = 'daily'; // 'daily' | 'oneTime'
+    this.activeTab = 'daily'; // 'daily' | 'oneTime' | 'event'
     this.resetTimerId = null;
     this.autoRefreshId = null;
     this.lastSummary = null;
+    this.lastEventData = null;
 
     this.mount();
     this.bindEvents();
@@ -80,6 +89,7 @@ export class DailyQuestPanel {
     tabs.innerHTML = `
       <button type="button" class="daily-quest__tab is-active" data-tab="daily">Daily</button>
       <button type="button" class="daily-quest__tab" data-tab="oneTime">One-time</button>
+      <button type="button" class="daily-quest__tab" data-tab="event">SomniaQuests</button>
     `;
 
     this.statusEl = document.createElement('div');
@@ -108,7 +118,7 @@ export class DailyQuestPanel {
       const btn = e.target?.closest?.('.daily-quest__tab');
       if (!btn) return;
       const tab = btn.getAttribute('data-tab');
-      if (!tab || (tab !== 'daily' && tab !== 'oneTime')) return;
+      if (!tab || !['daily', 'oneTime', 'event'].includes(tab)) return;
       this.setTab(tab);
     });
   }
@@ -182,14 +192,21 @@ export class DailyQuestPanel {
     this.activeTab = tab;
     // Update header title
     const titleEl = this.panelEl.querySelector('.daily-quest__title');
-    if (titleEl) titleEl.textContent = tab === 'daily' ? 'Daily Quests' : 'One-time Quests';
+    const titles = { daily: 'Daily Quests', oneTime: 'One-time Quests', event: 'SomniaQuests' };
+    if (titleEl) titleEl.textContent = titles[tab] || 'Quests';
 
     // Toggle tab active class
     const tabs = Array.from(this.panelEl.querySelectorAll('.daily-quest__tab'));
     tabs.forEach((t) => t.classList.toggle('is-active', t.getAttribute('data-tab') === tab));
 
-    // Re-render from last summary if available
-    if (this.lastSummary) {
+    // Re-render from cached data
+    if (tab === 'event') {
+      if (this.lastEventData) {
+        this.renderEventList(this.lastEventData);
+      } else {
+        this.load();
+      }
+    } else if (this.lastSummary) {
       this.renderFromSummary(this.lastSummary);
     } else {
       this.renderList({});
@@ -220,6 +237,44 @@ export class DailyQuestPanel {
       if (!completed && q.buildingType) {
         row.style.cursor = 'pointer';
         row.addEventListener('click', () => this.guideToQuest(q));
+      }
+
+      this.listEl.appendChild(row);
+    }
+  }
+
+  renderEventList(eventData) {
+    this.listEl.innerHTML = '';
+
+    const wallet = eventData?.wallet;
+    if (wallet) {
+      this.setStatus(`Wallet: ${wallet.slice(0, 6)}…${wallet.slice(-4)}`);
+    }
+
+    const questsArr = eventData?.quests || [];
+    // Build a map for easy lookup
+    const questMap = {};
+    for (const q of questsArr) questMap[q.key] = q;
+
+    for (const def of this.eventQuests) {
+      const q = questMap[def.key] || { current: 0, target: def.target, completed: false };
+      const completed = q.completed;
+      const row = document.createElement('div');
+      row.className = `daily-quest__item ${completed ? 'is-done' : 'is-todo'}`;
+      row.innerHTML = `
+        <div class="daily-quest__item-left">
+          <div class="daily-quest__item-label">${def.label}</div>
+        </div>
+        <div class="daily-quest__item-right">
+          <span class="daily-quest__badge ${completed ? 'is-done' : 'is-todo'}">
+            ${completed ? 'Completed' : `${q.current}/${q.target}`}
+          </span>
+        </div>
+      `;
+
+      if (!completed && def.buildingType) {
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', () => this.guideToQuest(def));
       }
 
       this.listEl.appendChild(row);
@@ -312,10 +367,11 @@ export class DailyQuestPanel {
       this.setStatus(`Wallet: ${wallet.slice(0, 6)}…${wallet.slice(-4)}${countdown ? ` • Resets in ${countdown} (UTC)` : ''}`);
       this.renderList(summary.daily || {});
       if (summary?.daily?.resetAtUtc) this.startResetTimer(summary.daily.resetAtUtc);
-    } else {
+    } else if (this.activeTab === 'oneTime') {
       this.setStatus(`Wallet: ${wallet.slice(0, 6)}…${wallet.slice(-4)}`);
       this.renderList(summary.oneTime || {});
     }
+    // event tab is rendered via renderEventList, not here
   }
 
   async load() {
@@ -332,16 +388,28 @@ export class DailyQuestPanel {
     this.setStatus('Loading quests…');
 
     try {
-      const summary = await QuestService.getQuestSummary(address);
-      if (!summary) {
-        this.setStatus('Unable to load quests. Please try again.');
-        this.renderList({});
-        return;
+      if (this.activeTab === 'event') {
+        // Fetch event progress
+        const eventData = await QuestService.getEventProgress(address);
+        if (!eventData) {
+          this.setStatus('Unable to load event quests. Please try again.');
+          this.listEl.innerHTML = '';
+        } else {
+          this.lastEventData = eventData;
+          this.renderEventList(eventData);
+        }
+      } else {
+        // Fetch daily/one-time summary
+        const summary = await QuestService.getQuestSummary(address);
+        if (!summary) {
+          this.setStatus('Unable to load quests. Please try again.');
+          this.renderList({});
+        } else {
+          this.lastSummary = summary;
+          this.lastAddress = address;
+          this.renderFromSummary(summary);
+        }
       }
-
-      this.lastSummary = summary;
-      this.lastAddress = address;
-      this.renderFromSummary(summary);
     } catch {
       this.setStatus('Unable to load quests. Please try again.');
     } finally {

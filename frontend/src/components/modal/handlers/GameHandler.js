@@ -451,39 +451,16 @@ export class GameHandler {
               coinResult.style.color = '#ffcc00';
             }
           } else {
-            // call markGameAsLost on contract
-            coinResult.textContent = `You lose. Finalizing...`;
-            const lostTx = await contract.markGameAsLost(
-              BigInt(onChainGameId),
-              resolveData.gameState,
-              resolveData.gameSeed,
-              BigInt(resolveData.deadline),
-              resolveData.serverSignature
-            );
-            if (txEl2) {
-              const short3 = `${lostTx.hash.slice(0,10)}...`;
-              txEl2.innerHTML += `<br/>Lose tx: <a href="${NETWORK_CONFIG.blockExplorer}/tx/${lostTx.hash}" target="_blank" rel="noopener noreferrer">${short3}</a>`;
-            }
-            const lostRec = await lostTx.wait();
-            if (lostRec && lostRec.status === 1) {
-              coinResult.textContent = `YOU LOSE! Result: ${JSON.parse(resolveData.gameState).result}`;
-              coinResult.style.color = '#ff0000';
-            } else {
-              coinResult.textContent = 'Finalize transaction failed.';
-              coinResult.style.color = '#ffcc00';
-            }
+            // Loss — no on-chain TX needed, backend already recorded the result
+            coinResult.textContent = `YOU LOSE! Result: ${JSON.parse(resolveData.gameState).result}`;
+            coinResult.style.color = '#ff0000';
           }
 
-          // Update stats & quests
+          // Update stats (quest activity is already logged by backend resolve endpoint)
           try {
             await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
-            await QuestService.logActivity(walletAddress, 'game_play', {
-              gameType: 'coinflip',
-              outcome: resolveData.won ? 'win' : 'lose',
-              result: JSON.parse(resolveData.gameState).result,
-            });
           } catch (e) {
-            console.warn('Failed to update stats/quest for coinflip', e);
+            console.warn('Failed to update stats for coinflip', e);
           }
 
         } catch (e) {

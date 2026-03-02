@@ -135,6 +135,22 @@ class QuestServiceClass {
       return [];
     }
   }
+
+  /**
+   * Get Somnia quest progress (with counts)
+   *
+   * @param {string} walletAddress
+   * @returns {Promise<{wallet:string, quests:Array<{key:string, current:number, target:number, completed:boolean}>, completed:boolean}|null>}
+   */
+  async getEventProgress(walletAddress) {
+    if (!walletAddress) return null;
+    try {
+      return await this.request(`/somniaquests/progress?wallet=${encodeURIComponent(walletAddress)}`, { method: 'GET' });
+    } catch (error) {
+      console.error('Error getting Somnia quest progress:', error);
+      return null;
+    }
+  }
 }
 
 // Singleton instance
