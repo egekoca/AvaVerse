@@ -1,6 +1,6 @@
-# VoidRun (DeathFun) Smart Contract
+# VoidRun Smart Contract
 
-This directory contains the **DeathFun** Solidity contract used by the **VoidRun** game in SomiVerse Game House.
+This directory contains the **VoidRun** Solidity contract used by the **VoidRun** game in SomiVerse Game House.
 
 ## Deployed on Somnia Mainnet
 
@@ -11,7 +11,7 @@ This directory contains the **DeathFun** Solidity contract used by the **VoidRun
 
 ## Overview
 
-- **Contract:** `DeathFun.sol` (upgradeable proxy pattern)
+- **Contract:** `VoidRun.sol` (upgradeable proxy pattern)
 - **Purpose:** On-chain game creation, cash-out payouts, and mark-as-lost for the VoidRun multiplier tile game. All critical actions require a server signature from an admin (backend `VOIDRUN_ADMIN_PRIVATE_KEY`).
 - **Dependencies:** OpenZeppelin Contracts (upgradeable + ECDSA, MessageHashUtils)
 

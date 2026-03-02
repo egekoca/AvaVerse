@@ -5,7 +5,7 @@
  * Note: removeAdmin will fail if adminAddress is owner or if not allowed by contract.
  */
 import { ethers } from 'ethers';
-import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../frontend/src/config/voidrun.config.js';
+import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../frontend/src/config/voidrun.config.js';
 
 const args = process.argv.slice(2);
 if (args.length < 1) {
@@ -25,7 +25,7 @@ async function main() {
   const provider = new ethers.JsonRpcProvider(rpc);
   const signer = new ethers.Wallet(priv, provider);
   const contractAddr = process.env.VOIDRUN_CONTRACT_ADDRESS || VOIDRUN_CONFIG.CONTRACT_ADDRESS;
-  const contract = new ethers.Contract(contractAddr, DEATH_FUN_ABI, signer);
+  const contract = new ethers.Contract(contractAddr, VOID_RUN_ABI, signer);
   console.log('Removing admin:', adminAddr);
   const tx = await contract.removeAdmin(adminAddr);
   console.log('tx:', tx.hash);

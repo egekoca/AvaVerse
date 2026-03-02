@@ -1,6 +1,6 @@
 /**
  * Coinflip Controller
- * Simple coin flip (Heads or Tails) game using the DeathFun contract for on-chain settlement.
+ * Simple coin flip (Heads or Tails) game using the VoidRun contract for on-chain settlement.
  * Flow:
  *  - POST /create  -> backend generates seed, returns preliminaryGameId + gameSeedHash + serverSignature (for createGame)
  *  - POST /resolve -> backend computes deterministic result from seed and returns cashOut OR markGameAsLost signature

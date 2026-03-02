@@ -1,9 +1,9 @@
 /**
- * VoidRun (DeathFun) game handler
+ * VoidRun game handler
  * Bet panel -> createGame tx -> board -> selectTile loop -> cashOut or markGameAsLost
  */
 import { ethers } from 'ethers';
-import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../../../config/voidrun.config.js';
+import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../../../config/voidrun.config.js';
 import * as VoidRunService from '../../../services/VoidRunService.js';
 import { shuffle as localShuffle } from '../../../utils/voidrunShuffle.js';
 import { SoundManager } from '../utils/SoundManager.js';
@@ -429,7 +429,7 @@ export class VoidRunHandler {
 
         const provider = new ethers.BrowserProvider(window.ethereum);
         const signer = await provider.getSigner();
-        const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
+        const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, VOID_RUN_ABI, signer);
 
         const tx = await contract.createGame(
           gameData.preliminaryGameId,
@@ -740,7 +740,7 @@ export class VoidRunHandler {
     try {
       const provider = new ethers.BrowserProvider(window.ethereum);
       const signer = await provider.getSigner();
-      const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
+      const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, VOID_RUN_ABI, signer);
       let onChainGameId = await contract.getOnChainGameId(gameData.preliminaryGameId);
       if (onChainGameId === undefined || onChainGameId === 0n) {
         await new Promise((r) => setTimeout(r, 2000));
@@ -1479,7 +1479,7 @@ export class VoidRunHandler {
 
       const provider = new ethers.BrowserProvider(window.ethereum);
       const signer = await provider.getSigner();
-      const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
+      const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, VOID_RUN_ABI, signer);
       await contract.cashOut(
         BigInt(gameData.onChainGameId),
         payoutWei,

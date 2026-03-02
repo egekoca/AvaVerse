@@ -1,5 +1,5 @@
 /**
- * VoidRun (DeathFun) game API service
+ * VoidRun game API service
  * All requests go to backend /api/game/voidrun/*
  */
 import { VOIDRUN_CONFIG } from '../config/voidrun.config.js';

@@ -1,5 +1,5 @@
 /**
- * VoidRun (DeathFun) game configuration
+ * VoidRun game configuration
  * Contract ABI and env-based settings for the multiplier tile game.
  * Deployed on Somnia Mainnet.
  */
@@ -17,9 +17,9 @@ export const VOIDRUN_CONFIG = {
 };
 
 /**
- * DeathFun contract ABI (createGame, cashOut, markGameAsLost, getOnChainGameId, getGameDetails)
+ * VoidRun contract ABI (createGame, cashOut, markGameAsLost, getOnChainGameId, getGameDetails)
  */
-export const DEATH_FUN_ABI = [
+export const VOID_RUN_ABI = [
   {
     inputs: [
       { internalType: 'string', name: 'preliminaryGameId', type: 'string' },
@@ -78,7 +78,7 @@ export const DEATH_FUN_ABI = [
           { internalType: 'string', name: 'gameConfig', type: 'string' },
           { internalType: 'string', name: 'gameState', type: 'string' },
         ],
-        internalType: 'struct DeathFun.Game',
+        internalType: 'struct VoidRun.Game',
         name: '',
         type: 'tuple',
       },

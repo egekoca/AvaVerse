@@ -1,6 +1,6 @@
 /**
  * VoidRun Controller
- * Game creation, tile selection, cash out, and mark as lost for VoidRun (DeathFun) game.
+ * Game creation, tile selection, cash out, and mark as lost for VoidRun (VoidRun) game.
  * Persists games to Supabase (voidrun_games) when configured, so state survives restarts.
  */
 import { ethers } from 'ethers';

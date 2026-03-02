@@ -9,14 +9,14 @@ import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 
 /**
- * @title DeathFun
+ * @title VoidRun
  * @dev Upgradeable smart contract powering the VoidRun game (SomiVerse Game House).
  *
  * Handles game creation, payout management, and provable fairness for VoidRun:
  * players step through tiles; multiplier increases per row; they cash out or hit a death tile.
  * All critical actions require server-signed parameters (backend VOIDRUN_ADMIN_PRIVATE_KEY).
  */
-contract DeathFun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeable {
+contract VoidRun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeable {
     using Strings for uint256;
 
     uint256 public gameCounter;
