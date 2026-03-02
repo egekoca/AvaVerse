@@ -6,7 +6,7 @@
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 // Somnia Mainnet: 0x366Acf19E631b409D830aa6793e3e9f596762f4E
-const CONTRACT_ADDRESS = import.meta.env.VITE_VOIDRUN_CONTRACT_ADDRESS || '0x366Acf19E631b409D830aa6793e3e9f596762f4E';
+const CONTRACT_ADDRESS = import.meta.env.VITE_VOIDRUN_CONTRACT_ADDRESS || '0x374c61Ad0d0597443c3866ad19441499Fb25Bc4d';
 const CHAIN_ID = import.meta.env.VITE_VOIDRUN_CHAIN_ID || '0x13a7'; // Somnia Mainnet 5031
 
 export const VOIDRUN_CONFIG = {
@@ -91,6 +91,16 @@ export const VOID_RUN_ABI = [
     name: 'getOnChainGameId',
     outputs: [{ internalType: 'uint256', name: 'onChainGameId', type: 'uint256' }],
     stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { internalType: 'uint256', name: 'amount', type: 'uint256' },
+      { internalType: 'address payable', name: 'recipient', type: 'address' },
+    ],
+    name: 'withdrawFunds',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
 ];

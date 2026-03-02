@@ -17,6 +17,7 @@ import { ProfileService } from './services/ProfileService.js';
 import { LevelUpPopup } from './components/LevelUpPopup.js';
 import { DailyQuestPanel } from './components/DailyQuestPanel.js';
 import { initConsoleSecurity } from './utils/logger.js';
+import { getVoidRunAdminWithdrawHtml, initVoidRunAdminWithdraw } from './components/modal/handlers/VoidRunAdminWithdraw.js';
 
 async function main() {
   // SECURITY: prevent leaking wallet/profile/user ids in console by default
@@ -32,6 +33,8 @@ async function main() {
   const header = new Header(profileModal, marketModal, leaderboardModal);
   const levelUpPopup = new LevelUpPopup();
   const dailyQuestPanel = new DailyQuestPanel();
+  let cleanupVoidRunAdmin = null;
+  const ADMIN_WITHDRAW_KEY = String(import.meta.env.VITE_VOIDRUN_WITHDRAW_KEY || '').trim();
 
   // Track previous level for level up detection
   let previousLevel = null;
@@ -45,6 +48,54 @@ async function main() {
 
   await game.init();
   game.start();
+
+  function openVoidRunTreasuryWithdraw() {
+    try {
+      if (cleanupVoidRunAdmin) cleanupVoidRunAdmin();
+      modal.open('VOIDRUN TREASURY', getVoidRunAdminWithdrawHtml(), null, 'VOIDRUN_ADMIN');
+      cleanupVoidRunAdmin = initVoidRunAdminWithdraw(modal);
+      modal.setOnClose(() => {
+        if (cleanupVoidRunAdmin) cleanupVoidRunAdmin();
+        cleanupVoidRunAdmin = null;
+        modal.setOnClose(null);
+      });
+    } catch (e) {
+      console.warn('Failed to open VoidRun admin withdraw panel:', e);
+    }
+  }
+
+  // Hidden access:
+  // - /#admtrea or /#/admtrea
+  // - /#/vrwd=<KEY>
+  // - /?vrwd=<KEY>
+  function maybeOpenHiddenWithdraw() {
+    try {
+      const hash = String(window.location.hash || '');
+      const hashLower = hash.toLowerCase();
+
+      // Simple hidden route (requested): #admtrea or #/admtrea
+      if (hashLower === '#admtrea' || hashLower === '#/admtrea') {
+        openVoidRunTreasuryWithdraw();
+        return;
+      }
+
+      // Key-protected access (optional)
+      if (!ADMIN_WITHDRAW_KEY) return; // require explicit key
+
+      const hashKey = hash.startsWith('#vrwd=') ? hash.slice('#vrwd='.length) : '';
+      const urlKey = new URLSearchParams(window.location.search || '').get('vrwd') || '';
+      const provided = String(hashKey || urlKey || '').trim();
+
+      if (provided && provided === ADMIN_WITHDRAW_KEY) {
+        openVoidRunTreasuryWithdraw();
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  window.addEventListener('hashchange', maybeOpenHiddenWithdraw);
+  maybeOpenHiddenWithdraw();
 
   // Fix race condition: Header.checkConnection() may have dispatched 'walletConnected'
   // BEFORE Game.init() finished registering its listener. If wallet is already connected
