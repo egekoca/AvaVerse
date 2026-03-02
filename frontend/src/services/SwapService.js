@@ -1,18 +1,17 @@
 /**
  * SwapService
- * Handles token swaps via Uniswap V2 Router (testnet) and QuickSwap Algebra V4 (mainnet)
+ * Handles token swaps via QuickSwap Algebra V4 (mainnet)
  * 
  * @class SwapServiceClass
  * @description Service for executing token swaps, getting quotes, and managing swap-related operations
  * on the Somnia blockchain network.
- * - Testnet: Uniswap V2 protocol (STT ↔ USDT)
  * - Mainnet: QuickSwap Algebra V4 (multi-pair swaps) + WETH9 wrap/unwrap (SOMI ↔ WSOMI)
  * 
  * @example
  * ```javascript
  * await SwapService.init();
- * const quote = await SwapService.getSwapQuote('STT', 'USDT', '1');
- * const result = await SwapService.swapTokens('STT', 'USDT', '1');
+ * const quote = await SwapService.getSwapQuote('SOMI', 'USDT', '1');
+ * const result = await SwapService.swapTokens('SOMI', 'USDT', '1');
  * ```
  */
 import { ethers } from 'ethers';
@@ -204,19 +203,19 @@ class SwapServiceClass {
   }
 
   /**
-   * Check if token is native (STT or WSTT)
+   * Check if token is native (SOMI or WSOMI)
    * 
    * @param {string} symbol - Token symbol to check
-   * @returns {boolean} True if token is native (STT or WSTT), false otherwise
+   * @returns {boolean} True if token is native (SOMI or WSOMI), false otherwise
    * 
    * @example
    * ```javascript
-   * const isNative = SwapService.isNativeToken('STT'); // true
+   * const isNative = SwapService.isNativeToken('SOMI'); // true
    * const isNative2 = SwapService.isNativeToken('USDT'); // false
    * ```
    */
   isNativeToken(symbol) {
-    return symbol === 'STT' || symbol === 'WSTT';
+    return symbol === 'SOMI' || symbol === 'WSOMI';
   }
 
   /**

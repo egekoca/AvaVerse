@@ -24,10 +24,6 @@ export const SWAP_CONFIG = {
   
   // Token addresses
   tokens: {
-    // ── Testnet tokens ──
-    STT: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', // Native token placeholder (Testnet)
-    WSTT: '0xF22eF0085f6511f70b01a68F360dCc56261F768a', // Wrapped STT (Testnet)
-    tUSDT: '0xDa4FDE38bE7a2b959BF46E032ECfA21e64019b76', // USDT on Somnia Testnet
     // ── Mainnet tokens (QuickSwap official list) ──
     SOMI: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', // Native SOMI (Mainnet)
     WSOMI: '0x046EDe9564A72571df6F5e44d0405360c0f4dCab', // Wrapped SOMI (Mainnet) - WETH9 contract
@@ -41,33 +37,6 @@ export const SWAP_CONFIG = {
   
   // Token display info
   tokenInfo: {
-    // ── Testnet ──
-    STT: { 
-      symbol: 'STT', 
-      name: 'Somnia Token', 
-      icon: 'S', 
-      decimals: 18,
-      network: 'testnet',
-      logo: '/somniablack.png',
-      chainLogo: '/somniablack.png'
-    },
-    WSTT: { 
-      symbol: 'WSTT', 
-      name: 'Wrapped STT', 
-      icon: '◈', 
-      decimals: 18,
-      network: 'testnet'
-    },
-    tUSDT: { 
-      symbol: 'tUSDT', 
-      name: 'Tether USD (Testnet)', 
-      icon: 'U', 
-      decimals: 18,
-      network: 'testnet',
-      logo: '/somniablack.png',
-      chainLogo: '/somniablack.png'
-    },
-    // ── Mainnet ──
     SOMI: { 
       symbol: 'SOMI', 
       name: 'Somnia Token', 
@@ -116,9 +85,8 @@ export const SWAP_CONFIG = {
   },
   
   // Supported swap tokens (for UI dropdown)
-  // Testnet: STT ↔ tUSDT
   // Mainnet: SOMI, WSOMI, USDC, USDT, WETH (QuickSwap Algebra V4)
-  supportedTokens: ['SOMI', 'WSOMI', 'USDC', 'USDT', 'WETH', 'STT', 'tUSDT'],
+  supportedTokens: ['SOMI', 'WSOMI', 'USDC', 'USDT', 'WETH'],
   
   // Swap settings
   settings: {
@@ -130,8 +98,6 @@ export const SWAP_CONFIG = {
   
   // Fallback rates (when router query fails)
   fallbackRates: {
-    'STT-USDT': 3.5,     // 1 STT = 3.5 USDT
-    'USDT-STT': 0.285,   // 1 USDT = 0.285 STT
     'SOMI-WSOMI': 1.0,   // 1 SOMI = 1 WSOMI (1:1 wrapping)
     'WSOMI-SOMI': 1.0    // 1 WSOMI = 1 SOMI (1:1 unwrapping)
   }
