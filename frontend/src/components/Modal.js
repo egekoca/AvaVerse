@@ -716,7 +716,11 @@ export class Modal {
         await this.nftHandler.handleMint(button);
         break;
       case 'deploy-nft':
-        await this.nftHandler.handleDeploy(button);
+        if (this.nftHandler && typeof this.nftHandler.handleDeploy === 'function') {
+          await this.nftHandler.handleDeploy(button);
+        } else {
+          NotificationManager.showMessage('NFT deploy is disabled in this build.', 'warning');
+        }
         break;
       default:
         console.log('Unknown action:', action);
@@ -884,14 +888,14 @@ export class Modal {
     // Update mint button (only if not already overridden by eligibility check)
     const mintBtn = this.bodyEl.querySelector('[data-action="mint"]');
     if (mintBtn) {
-      const btnText = mintBtn.querySelector('.btn-text');
-      if (btnText) {
-        const currentText = btnText.textContent;
-        // Only update if it's still showing CONNECT WALLET (don't override eligibility states)
-        if (!isConnected || currentText === 'CONNECT WALLET') {
-          btnText.textContent = isConnected ? 'MINT NFT' : 'CONNECT WALLET';
-          mintBtn.disabled = !isConnected;
-        }
+      const btnLabel = mintBtn.querySelector('.btn-label');
+      if (!btnLabel) return;
+
+      const currentLabel = btnLabel.textContent;
+      // Only update if it's still showing CONNECT WALLET (don't override eligibility states)
+      if (!isConnected || currentLabel === 'CONNECT WALLET') {
+        btnLabel.textContent = isConnected ? 'MINT NFT' : 'CONNECT WALLET';
+        mintBtn.disabled = !isConnected;
       }
     }
 

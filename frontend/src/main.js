@@ -16,6 +16,7 @@ import { LeaderboardModal } from './components/LeaderboardModal.js';
 import { ProfileService } from './services/ProfileService.js';
 import { LevelUpPopup } from './components/LevelUpPopup.js';
 import { DailyQuestPanel } from './components/DailyQuestPanel.js';
+import { AdminModal } from './components/AdminModal.js';
 import { initConsoleSecurity } from './utils/logger.js';
 
 async function main() {
@@ -29,7 +30,8 @@ async function main() {
   const profileModal = new ProfileModal();
   const marketModal = new MarketModal();
   const leaderboardModal = new LeaderboardModal();
-  const header = new Header(profileModal, marketModal, leaderboardModal);
+  const adminModal = new AdminModal();
+  const header = new Header(profileModal, marketModal, leaderboardModal, adminModal);
   const levelUpPopup = new LevelUpPopup();
   const dailyQuestPanel = new DailyQuestPanel();
 

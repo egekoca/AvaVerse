@@ -19,4 +19,8 @@ router.get('/verify-player', somniaQuestLimiter, SomniaQuestController.verifyPla
 // GET /api/somniaquests/progress?wallet=0xADDRESS
 router.get('/progress', somniaQuestLimiter, SomniaQuestController.getProgress);
 
+// Internal: Frontend calls this to get a signature for Quest Badge mint (on-chain gate)
+// GET /api/somniaquests/badge-mint-signature?wallet=0xADDRESS
+router.get('/badge-mint-signature', somniaQuestLimiter, SomniaQuestController.getBadgeMintSignature);
+
 export { router as somniaQuestRoutes };

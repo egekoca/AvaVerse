@@ -2785,6 +2785,36 @@ body.leaderboard-modal-open {
   gap: 12px;
 }
 
+.header-admin-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: rgba(0, 255, 170, 0.08);
+  border: 1px solid rgba(0, 255, 170, 0.6);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.header-admin-btn:hover {
+  background: rgba(0, 255, 170, 0.25);
+  box-shadow: 0 0 10px rgba(0, 255, 170, 0.5);
+}
+
+.header-admin-btn.hidden {
+  display: none;
+}
+
+.header-admin-icon {
+  width: 20px;
+  height: 20px;
+  color: #00ffaa;
+}
+
 /* Leaderboard icon (XP ranking) - left of market */
 .header-leaderboard-btn {
   display: flex;
@@ -2924,6 +2954,190 @@ body.leaderboard-modal-open {
   min-width: 150px;
   display: flex;
   flex-direction: column;
+}
+
+/* Admin modal */
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.admin-modal-backdrop.hidden {
+  display: none;
+}
+
+.admin-modal {
+  width: 420px;
+  max-width: 95vw;
+  background: rgba(4, 4, 10, 0.96);
+  border-radius: 10px;
+  border: 1px solid rgba(0, 255, 170, 0.4);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+  font-family: 'Courier New', monospace;
+  color: #fff;
+}
+
+.admin-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-modal-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-modal-close {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.admin-modal-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-tab {
+  flex: 1;
+  padding: 6px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.admin-tab--active {
+  border-color: rgba(0, 255, 170, 0.7);
+  background: rgba(0, 255, 170, 0.12);
+  color: #00ffaa;
+}
+
+.admin-modal-body {
+  padding: 12px 14px 14px;
+}
+
+.admin-panel.hidden {
+  display: none;
+}
+
+.admin-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+}
+
+.admin-label {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.admin-value {
+  color: #00ffaa;
+  font-weight: 600;
+}
+
+.admin-input {
+  width: 140px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-family: 'Courier New', monospace;
+  font-size: 0.8rem;
+}
+
+.admin-withdraw-btn {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+
+.admin-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-token-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.admin-token-amount {
+  font-weight: 600;
+}
+
+.admin-input-with-token {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-input-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(0, 255, 170, 0.1);
+  border: 1px solid rgba(0, 255, 170, 0.4);
+  font-size: 0.75rem;
+}
+
+.admin-token-label {
+  color: #00ffaa;
+}
+
+.admin-percent-row {
+  margin-top: 4px;
+}
+
+.admin-percent-group {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.admin-percent-btn {
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.6);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.7rem;
+  cursor: pointer;
+  font-family: 'Courier New', monospace;
+  transition: all 0.15s ease;
+}
+
+.admin-percent-btn:hover {
+  background: rgba(0, 255, 170, 0.2);
+  border-color: rgba(0, 255, 170, 0.7);
+  color: #00ffaa;
 }
 
 .dropdown-item {

@@ -1,0 +1,12 @@
+{
+  "name": "Somnia Quest Badge",
+  "description": "Awarded for completing SomniaQuests in SomiVerse.",
+  "image": "ipfs://bafkreihtea4mpitkig6vbocyc4x23xwpdt2rrinyj347vtwp3bvy5edple",
+  "external_url": "https://test-app.somiverse.xyz",
+  "attributes": [
+    { "trait_type": "Type", "value": "Quest Badge" },
+    { "trait_type": "Event", "value": "SomniaQuests" },
+    { "trait_type": "Game", "value": "SomiVerse" }
+  ]
+}
+

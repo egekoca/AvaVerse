@@ -16,13 +16,15 @@
 import { ProfileService } from '../services/ProfileService.js';
 import { SomniaNameService } from '../services/SomniaNameService.js';
 import { DomainService } from '../services/DomainService.js';
+import { AdminService } from '../services/AdminService.js';
 
 export class Header {
-  constructor(profileModal = null, marketModal = null, leaderboardModal = null) {
+  constructor(profileModal = null, marketModal = null, leaderboardModal = null, adminModal = null) {
     this.element = null;
     this.profileModal = profileModal;
     this.marketModal = marketModal;
     this.leaderboardModal = leaderboardModal;
+    this.adminModal = adminModal;
     this.isConnected = false;
     this.account = null;
     this.somName = null; // Somnia domain name (.somi)
@@ -60,6 +62,12 @@ export class Header {
       </div>
       
       <div class="header-right">
+        <button type="button" class="header-admin-btn hidden" id="header-admin" title="Admin Panel" aria-label="Admin Panel">
+          <svg class="header-admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 1l7 4v6c0 5-3 9-7 11-4-2-7-6-7-11V5l7-4z"/>
+            <path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+          </svg>
+        </button>
         <button type="button" class="header-leaderboard-btn hidden" id="header-leaderboard" title="XP Leaderboard" aria-label="XP Leaderboard">
           <svg class="header-leaderboard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 21V8h4v13H5z"/>
@@ -129,6 +137,9 @@ export class Header {
 
     // Market icon: open costume market
     this.element.querySelector('#header-market').addEventListener('click', () => this.openCostumeMarket());
+
+    // Admin icon: open admin panel
+    this.element.querySelector('#header-admin').addEventListener('click', () => this.openAdminPanel());
 
     // Profile icon: open My Profile
     this.element.querySelector('#header-profile').addEventListener('click', () => this.openProfile());
@@ -330,6 +341,9 @@ export class Header {
             window.dispatchEvent(new CustomEvent('walletConnected', { 
               detail: { account: accounts[0], profile, somName: this.somName } 
             }));
+
+            // Update admin icon visibility
+            this.updateAdminIcon(accounts[0]);
           } else {
             // No valid session or wallet changed - user needs to connect and sign again
             if (this.isConnected) {
@@ -652,6 +666,9 @@ export class Header {
       window.dispatchEvent(new CustomEvent('walletConnected', { 
         detail: { account, profile, somName: this.somName } 
       }));
+
+      // Update admin icon visibility
+      this.updateAdminIcon(account);
       
       return;
     }
@@ -736,6 +753,9 @@ export class Header {
       window.dispatchEvent(new CustomEvent('walletConnected', { 
         detail: { account, profile, somName: this.somName } 
       }));
+
+      // Update admin icon visibility
+      this.updateAdminIcon(account);
     } catch (error) {
       console.error('Authentication failed:', error);
       
@@ -793,6 +813,10 @@ export class Header {
     
     this.element.querySelector('#header-wallet-info').classList.add('hidden');
 
+    // Hide admin icon
+    const adminBtn = this.element.querySelector('#header-admin');
+    if (adminBtn) adminBtn.classList.add('hidden');
+
     ProfileService.clearCurrentProfile();
 
     // Dispatch event
@@ -848,6 +872,27 @@ export class Header {
   openCostumeMarket() {
     if (!this.marketModal || !this.account) return;
     this.marketModal.open(this.account);
+  }
+
+  async updateAdminIcon(account) {
+    const adminBtn = this.element.querySelector('#header-admin');
+    if (!adminBtn || !account) return;
+    try {
+      const isAdmin = await AdminService.isAdmin(account);
+      if (isAdmin) {
+        adminBtn.classList.remove('hidden');
+      } else {
+        adminBtn.classList.add('hidden');
+      }
+    } catch (err) {
+      console.warn('Failed to determine admin status:', err);
+      adminBtn.classList.add('hidden');
+    }
+  }
+
+  openAdminPanel() {
+    if (!this.adminModal || !this.account) return;
+    this.adminModal.open();
   }
 
   updateXP(xp, level) {

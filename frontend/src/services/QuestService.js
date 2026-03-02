@@ -151,6 +151,23 @@ class QuestServiceClass {
       return null;
     }
   }
+
+  /**
+   * Get a backend signature for Quest Badge mint (on-chain gate).
+   * Backend only returns signature if all required SomniaQuests are completed (except mint).
+   *
+   * @param {string} walletAddress
+   * @returns {Promise<{wallet:string,eligible:boolean,contractAddress:string,chainId:number,deadline:number,signature:string}|null>}
+   */
+  async getQuestBadgeMintSignature(walletAddress) {
+    if (!walletAddress) return null;
+    try {
+      return await this.request(`/somniaquests/badge-mint-signature?wallet=${encodeURIComponent(walletAddress)}`, { method: 'GET' });
+    } catch (error) {
+      console.error('Error getting quest badge mint signature:', error);
+      return null;
+    }
+  }
 }
 
 // Singleton instance

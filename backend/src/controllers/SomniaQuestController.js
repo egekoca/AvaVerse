@@ -8,7 +8,9 @@
  * GET /api/somniaquests/verify-player?wallet=0xADDRESS
  */
 import { QuestActivity } from '../models/QuestActivity.js';
+import { ethers } from 'ethers';
 import { formatErrorResponse, logError } from '../utils/errorMessages.js';
+import { createQuestBadgeMintSignature } from '../utils/questbadge/signature.js';
 
 /**
  * Somnia quest definitions.
@@ -57,7 +59,21 @@ const EVENT_QUESTS = [
   },
 ];
 
+const QUEST_BADGE_REQUIRED_KEYS = ['swap_2', 'play_5_coinflip', 'play_5_voidrun', 'win_1_game'];
+
 export class SomniaQuestController {
+  static async _countQuest(normalizedWallet, q) {
+    if (q.activityTypes) {
+      const counts = await Promise.all(
+        q.activityTypes.map((at) =>
+          QuestActivity.countActivities(normalizedWallet, at, q.metadataFilter, false, q.minAmount)
+        )
+      );
+      return counts.reduce((sum, c) => sum + c, 0);
+    }
+    return QuestActivity.countActivities(normalizedWallet, q.activityType, q.metadataFilter, q.prefixMatch);
+  }
+
   /**
    * Verify player quest progress
    *
@@ -93,19 +109,7 @@ export class SomniaQuestController {
 
     try {
       // Run all quest counts in parallel
-      const counts = await Promise.all(
-        EVENT_QUESTS.map((q) => {
-          if (q.activityTypes) {
-            // Multiple activity types — sum counts from each
-            return Promise.all(
-              q.activityTypes.map((at) =>
-                QuestActivity.countActivities(normalizedWallet, at, q.metadataFilter, false, q.minAmount)
-              )
-            ).then((results) => results.reduce((sum, c) => sum + c, 0));
-          }
-          return QuestActivity.countActivities(normalizedWallet, q.activityType, q.metadataFilter, q.prefixMatch);
-        })
-      );
+      const counts = await Promise.all(EVENT_QUESTS.map((q) => SomniaQuestController._countQuest(normalizedWallet, q)));
 
       // Build response
       const result = { wallet: normalizedWallet };
@@ -146,18 +150,7 @@ export class SomniaQuestController {
     const normalizedWallet = wallet.toLowerCase();
 
     try {
-      const counts = await Promise.all(
-        EVENT_QUESTS.map((q) => {
-          if (q.activityTypes) {
-            return Promise.all(
-              q.activityTypes.map((at) =>
-                QuestActivity.countActivities(normalizedWallet, at, q.metadataFilter, false, q.minAmount)
-              )
-            ).then((results) => results.reduce((sum, c) => sum + c, 0));
-          }
-          return QuestActivity.countActivities(normalizedWallet, q.activityType, q.metadataFilter, q.prefixMatch);
-        })
-      );
+      const counts = await Promise.all(EVENT_QUESTS.map((q) => SomniaQuestController._countQuest(normalizedWallet, q)));
 
       const quests = EVENT_QUESTS.map((q, idx) => ({
         key: q.key,
@@ -176,6 +169,80 @@ export class SomniaQuestController {
     } catch (error) {
       logError(error, 'SomniaQuestController.getProgress');
       return res.status(500).json(formatErrorResponse('Unable to fetch quest progress', error.message));
+    }
+  }
+
+  /**
+   * Get a server signature for Somnia Quest Badge mint.
+   *
+   * This is the on-chain enforcement layer: the Quest Badge contract only allows mint
+   * if the caller has a valid server signature.
+   *
+   * GET /api/somniaquests/badge-mint-signature?wallet=0xADDRESS
+   *
+   * Response:
+   * { wallet, contractAddress, chainId, deadline, signature }
+   */
+  static async getBadgeMintSignature(req, res) {
+    const wallet = req.query.wallet;
+    if (!wallet) return res.status(400).json({ error: 'wallet query parameter is required' });
+    const normalizedWallet = wallet.toLowerCase();
+
+    const contractAddress = process.env.QUEST_BADGE_CONTRACT_ADDRESS;
+    const chainIdRaw = process.env.QUEST_BADGE_CHAIN_ID || process.env.CHAIN_ID || '5031';
+    const chainId = Number(chainIdRaw);
+
+    const pk = process.env.QUEST_BADGE_ADMIN_PRIVATE_KEY || process.env.VOIDRUN_ADMIN_PRIVATE_KEY;
+    if (!pk) return res.status(503).json({ error: 'Quest badge signer is not configured' });
+    if (!contractAddress || !ethers.isAddress(contractAddress)) {
+      return res.status(503).json({ error: 'Quest badge contract is not configured' });
+    }
+    if (!Number.isFinite(chainId) || chainId <= 0) {
+      return res.status(503).json({ error: 'Quest badge chainId is not configured' });
+    }
+
+    try {
+      // Evaluate required quests (exclude mint_quest_badge itself)
+      const required = EVENT_QUESTS.filter((q) => QUEST_BADGE_REQUIRED_KEYS.includes(q.key));
+      const counts = await Promise.all(required.map((q) => SomniaQuestController._countQuest(normalizedWallet, q)));
+
+      const missing = required.map((q, idx) => ({
+        key: q.key,
+        current: counts[idx],
+        target: q.threshold,
+        completed: counts[idx] >= q.threshold,
+      })).filter((q) => !q.completed);
+
+      if (missing.length > 0) {
+        return res.status(403).json({
+          wallet: normalizedWallet,
+          eligible: false,
+          error: 'SomniaQuests incomplete',
+          missing,
+        });
+      }
+
+      const deadline = Math.floor(Date.now() / 1000) + 10 * 60; // 10 minutes
+      const signer = new ethers.Wallet(pk);
+      const signature = await createQuestBadgeMintSignature(
+        signer,
+        contractAddress,
+        chainId,
+        normalizedWallet,
+        deadline
+      );
+
+      return res.json({
+        wallet: normalizedWallet,
+        eligible: true,
+        contractAddress,
+        chainId,
+        deadline,
+        signature,
+      });
+    } catch (error) {
+      logError(error, 'SomniaQuestController.getBadgeMintSignature');
+      return res.status(500).json(formatErrorResponse('Unable to create mint signature', error.message));
     }
   }
 }
