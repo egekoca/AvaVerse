@@ -3,8 +3,19 @@
   "version": "1.0.0",
   "description": "VoidRun smart contracts",
   "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "deploy:voidrun": "hardhat run scripts/deploy-voidrun.js --network somnia-mainnet"
+  },
   "dependencies": {
     "@openzeppelin/contracts": "^4.9.6",
     "@openzeppelin/contracts-upgradeable": "^4.9.6"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.0.5",
+    "@openzeppelin/hardhat-upgrades": "^2.5.0",
+    "dotenv": "^16.4.5",
+    "ethers": "^6.13.2",
+    "hardhat": "^2.22.0"
   }
 }

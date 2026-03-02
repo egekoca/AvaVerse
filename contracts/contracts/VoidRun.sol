@@ -3,10 +3,9 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
-import "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/security/ReentrancyGuardUpgradeable.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
-import "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 
 /**
  * @title VoidRun
@@ -83,7 +82,7 @@ contract VoidRun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeabl
     }
 
     function initialize(string memory _messagePrefix, address initialTreasuryAdmin) public initializer {
-        __Ownable_init(msg.sender);
+        __Ownable_init();
         __ReentrancyGuard_init();
         gameCounter = 0;
         messagePrefix = _messagePrefix;
@@ -293,7 +292,7 @@ contract VoidRun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeabl
     }
 
     function _verifyAnyAdminSignature(bytes32 _hash, bytes calldata _signature) internal view {
-        bytes32 prefixedHash = MessageHashUtils.toEthSignedMessageHash(_hash);
+        bytes32 prefixedHash = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", _hash));
         address recoveredSigner = ECDSA.recover(prefixedHash, _signature);
         if (recoveredSigner == address(0) || !isAdmin[recoveredSigner]) {
             revert InvalidServerSignature();
