@@ -9,19 +9,20 @@ import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 
 /**
- * @title DeathFun
+ * @title VoidRun
  * @dev Upgradeable smart contract powering the VoidRun game (SomiVerse Game House).
  *
  * Handles game creation, payout management, and provable fairness for VoidRun:
  * players step through tiles; multiplier increases per row; they cash out or hit a death tile.
  * All critical actions require server-signed parameters (backend VOIDRUN_ADMIN_PRIVATE_KEY).
  */
-contract DeathFun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeable {
+contract VoidRun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeable {
     using Strings for uint256;
 
     uint256 public gameCounter;
     string public messagePrefix;
     mapping(address => bool) public isAdmin;
+    mapping(address => bool) public isTreasuryAdmin;
     mapping(string => uint256) public preliminaryToOnChainId;
 
     enum GameStatus {
@@ -65,6 +66,8 @@ contract DeathFun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeab
     event DepositReceived(address indexed sender, uint256 amount);
     event AdminAdded(address indexed newAdmin);
     event AdminRemoved(address indexed removedAdmin);
+    event TreasuryAdminAdded(address indexed newTreasuryAdmin);
+    event TreasuryAdminRemoved(address indexed removedTreasuryAdmin);
     event ReferralPaid(address indexed recipient, uint256 amount, address indexed admin);
 
     error GameAlreadyExists(string preliminaryGameId);
@@ -74,13 +77,21 @@ contract DeathFun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeab
     error PayoutFailed(uint256 onChainGameId, uint256 amount);
     error InvalidServerSignature();
 
-    function initialize(string memory _messagePrefix) public initializer {
+    modifier onlyTreasuryAdmin() {
+        require(isTreasuryAdmin[msg.sender], "Only treasury admin");
+        _;
+    }
+
+    function initialize(string memory _messagePrefix, address initialTreasuryAdmin) public initializer {
         __Ownable_init(msg.sender);
         __ReentrancyGuard_init();
         gameCounter = 0;
         messagePrefix = _messagePrefix;
         isAdmin[msg.sender] = true;
         emit AdminAdded(msg.sender);
+        require(initialTreasuryAdmin != address(0), "Invalid initial treasury admin");
+        isTreasuryAdmin[initialTreasuryAdmin] = true;
+        emit TreasuryAdminAdded(initialTreasuryAdmin);
     }
 
     function createGame(
@@ -227,7 +238,7 @@ contract DeathFun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeab
         return preliminaryToOnChainId[preliminaryGameId];
     }
 
-    function withdrawFunds(uint256 amount, address payable recipient) external onlyOwner nonReentrant {
+    function withdrawFunds(uint256 amount, address payable recipient) external onlyTreasuryAdmin nonReentrant {
         require(amount > 0, "Withdraw amount must be positive");
         require(recipient != address(0), "Invalid recipient address");
         require(amount <= address(this).balance, "Insufficient contract balance");
@@ -235,8 +246,7 @@ contract DeathFun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeab
         require(success, "Withdrawal failed");
     }
 
-    function payReferral(uint256 amount, address payable recipient) external nonReentrant {
-        require(isAdmin[msg.sender], "Only admins can pay referrals");
+    function payReferral(uint256 amount, address payable recipient) external onlyTreasuryAdmin nonReentrant {
         require(amount > 0, "Payment amount must be positive");
         require(recipient != address(0), "Invalid recipient address");
         require(amount <= address(this).balance, "Insufficient contract balance");
@@ -261,6 +271,20 @@ contract DeathFun is Initializable, OwnableUpgradeable, ReentrancyGuardUpgradeab
         require(adminToRemove != owner(), "Cannot remove owner");
         isAdmin[adminToRemove] = false;
         emit AdminRemoved(adminToRemove);
+    }
+
+    function addTreasuryAdmin(address newTreasuryAdmin) external onlyTreasuryAdmin {
+        require(newTreasuryAdmin != address(0), "Invalid treasury admin address");
+        require(!isTreasuryAdmin[newTreasuryAdmin], "Already treasury admin");
+        isTreasuryAdmin[newTreasuryAdmin] = true;
+        emit TreasuryAdminAdded(newTreasuryAdmin);
+    }
+
+    function removeTreasuryAdmin(address treasuryAdminToRemove) external onlyTreasuryAdmin {
+        require(isTreasuryAdmin[treasuryAdminToRemove], "Not a treasury admin");
+        require(treasuryAdminToRemove != msg.sender, "Cannot remove yourself");
+        isTreasuryAdmin[treasuryAdminToRemove] = false;
+        emit TreasuryAdminRemoved(treasuryAdminToRemove);
     }
 
     function setGameCounter(uint256 newCounter) external onlyOwner {

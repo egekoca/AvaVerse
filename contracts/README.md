@@ -1,17 +1,17 @@
-# VoidRun (DeathFun) Smart Contract
+# VoidRun Smart Contract
 
-This directory contains the **DeathFun** Solidity contract used by the **VoidRun** game in SomiVerse Game House.
+This directory contains the **VoidRun** Solidity contract used by the **VoidRun** game in SomiVerse Game House.
 
 ## Deployed on Somnia Mainnet
 
-- **Address:** `0x366Acf19E631b409D830aa6793e3e9f596762f4E`
+- **Address:** `0x374c61Ad0d0597443c3866ad19441499Fb25Bc4d`
 - **Network:** Somnia Mainnet (chainId 5031)
 - **RPC:** `https://api.infra.mainnet.somnia.network`
 - **Explorer:** https://explorer.somnia.network
 
 ## Overview
 
-- **Contract:** `DeathFun.sol` (upgradeable proxy pattern)
+- **Contract:** `VoidRun.sol` (upgradeable proxy pattern)
 - **Purpose:** On-chain game creation, cash-out payouts, and mark-as-lost for the VoidRun multiplier tile game. All critical actions require a server signature from an admin (backend `VOIDRUN_ADMIN_PRIVATE_KEY`).
 - **Dependencies:** OpenZeppelin Contracts (upgradeable + ECDSA, MessageHashUtils)
 
@@ -37,7 +37,7 @@ Use **Hardhat** or **Foundry** with OpenZeppelin:
 
 SomiVerse is configured to use the Somnia Mainnet deployment by default:
 
-- **Backend:** Set `VOIDRUN_CONTRACT_ADDRESS=0x366Acf19E631b409D830aa6793e3e9f596762f4E`, `VOIDRUN_ADMIN_PRIVATE_KEY` (must be an admin on the contract), `VOIDRUN_RPC_URL=https://api.infra.mainnet.somnia.network` (optional; this is the default), `VOIDRUN_MESSAGE_PREFIX` (same as in `initialize`, e.g. `VoidRun`).
+- **Backend:** Set `VOIDRUN_CONTRACT_ADDRESS=0x374c61Ad0d0597443c3866ad19441499Fb25Bc4d`, `VOIDRUN_ADMIN_PRIVATE_KEY` (must be an admin on the contract), `VOIDRUN_RPC_URL=https://api.infra.mainnet.somnia.network` (optional; this is the default), `VOIDRUN_MESSAGE_PREFIX` (same as in `initialize`, e.g. `VoidRun`).
 - **Frontend:** Uses the same contract address by default; override with `VITE_VOIDRUN_CONTRACT_ADDRESS` if needed. `VITE_VOIDRUN_CHAIN_ID` defaults to `0x13a7` (Somnia Mainnet).
 
 ## Provably fair

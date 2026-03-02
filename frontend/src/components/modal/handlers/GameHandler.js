@@ -10,7 +10,7 @@ import { SwapService } from '../../../services/SwapService.js';
 import { VoidRunHandler } from './VoidRunHandler.js';
 import { ethers } from 'ethers';
 import COINFLIP_SERVICE from '../../../services/CoinflipService.js';
-import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../../../config/voidrun.config.js';
+import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../../../config/voidrun.config.js';
 import { NETWORK_CONFIG } from '../../../config/network.config.js';
 
 export class GameHandler {
@@ -122,7 +122,7 @@ export class GameHandler {
           let isStale = true;
           try {
             const provider = new ethers.BrowserProvider(window.ethereum);
-            const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, provider);
+            const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, VOID_RUN_ABI, provider);
             const onChainId = await contract.getOnChainGameId(game.preliminaryGameId);
             if (onChainId && onChainId !== 0n) {
               isStale = false;
@@ -384,7 +384,7 @@ export class GameHandler {
           // 2) Call contract.createGame with value
           const provider = new ethers.BrowserProvider(window.ethereum);
           const signer = await provider.getSigner();
-          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, DEATH_FUN_ABI, signer);
+          const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, VOID_RUN_ABI, signer);
 
           const tx = await contract.createGame(
             createData.preliminaryGameId,

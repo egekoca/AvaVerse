@@ -4,7 +4,7 @@
  * Requires env: VOIDRUN_ADMIN_PRIVATE_KEY, VOIDRUN_RPC_URL (optional), VOIDRUN_CONTRACT_ADDRESS
  */
 import { ethers } from 'ethers';
-import { VOIDRUN_CONFIG, DEATH_FUN_ABI } from '../frontend/src/config/voidrun.config.js';
+import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../frontend/src/config/voidrun.config.js';
 
 const args = process.argv.slice(2);
 if (args.length < 1) {
@@ -24,7 +24,7 @@ async function main() {
   const provider = new ethers.JsonRpcProvider(rpc);
   const signer = new ethers.Wallet(priv, provider);
   const contractAddr = process.env.VOIDRUN_CONTRACT_ADDRESS || VOIDRUN_CONFIG.CONTRACT_ADDRESS;
-  const contract = new ethers.Contract(contractAddr, DEATH_FUN_ABI, signer);
+  const contract = new ethers.Contract(contractAddr, VOID_RUN_ABI, signer);
   console.log('Adding admin:', multisig);
   const tx = await contract.addAdmin(multisig);
   console.log('tx:', tx.hash);

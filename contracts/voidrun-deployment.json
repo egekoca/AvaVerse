@@ -1,0 +1,10 @@
+{
+  "network": "Somnia Mainnet",
+  "chainId": 5031,
+  "proxyAddress": "0x374c61Ad0d0597443c3866ad19441499Fb25Bc4d",
+  "implementationAddress": "0x0C05102C3fFF0F8eDf2b522cb774dA1f39dc0afb",
+  "deployedAt": "2026-03-02T15:24:55.669Z",
+  "deployer": "0x6463cF50bCc7e05de6e645e986E1ab837175b180",
+  "messagePrefix": "VoidRun",
+  "initialTreasuryAdmin": "0x072296A481e0eef2d5eA00fa90295b308BA59a88"
+}
