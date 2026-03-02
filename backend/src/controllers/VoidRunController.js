@@ -194,6 +194,23 @@ export function getSignerInfo(_req, res) {
   });
 }
 
+const TREASURY_ADMIN_ADDRESS = (process.env.VOIDRUN_TREASURY_ADMIN_ADDRESS || '').trim().toLowerCase();
+
+/**
+ * GET /api/game/voidrun/treasury-admin-check?address=0x...
+ * Returns whether the given address is the VoidRun treasury admin (from backend .env).
+ * Single source of truth for admin panel visibility.
+ */
+export function getTreasuryAdminCheck(req, res) {
+  const address = (req.query.address || '').trim();
+  if (!address) {
+    return res.json({ isVoidRunTreasuryAdmin: false });
+  }
+  const isVoidRunTreasuryAdmin =
+    TREASURY_ADMIN_ADDRESS.length > 0 && address.toLowerCase() === TREASURY_ADMIN_ADDRESS;
+  res.json({ isVoidRunTreasuryAdmin: !!isVoidRunTreasuryAdmin });
+}
+
 // Minimum max bet floor so small pots can still accept first bets (e.g. 0.01 SOMI)
 const MIN_MAX_BET_WEI = BigInt('10000000000000000'); // 0.01 SOMI
 // Minimum max payout floor so small pots can still complete a few rows (e.g. 0.002 SOMI)

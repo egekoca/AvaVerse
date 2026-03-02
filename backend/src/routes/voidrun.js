@@ -15,6 +15,7 @@ import {
   getAllDeathTiles,
   getPotLimits,
   getSignerInfo,
+  getTreasuryAdminCheck,
   getLeaderboard,
   getLastGame,
   getGameById,
@@ -25,6 +26,7 @@ const router = express.Router();
 
 // Public endpoints (no auth required)
 router.get('/signer-info', getSignerInfo);
+router.get('/treasury-admin-check', getTreasuryAdminCheck);
 router.get('/leaderboard', getLeaderboard);
 router.get('/pot/limits', getPotLimits);
 

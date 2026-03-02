@@ -4,7 +4,7 @@
  * for VoidRun and Somnia Quest Badge contracts.
  */
 import { ethers } from 'ethers';
-import VOIDRUN_CONFIG, { VOID_RUN_ABI, VOIDRUN_TREASURY_ADMIN_ADDRESS } from '../config/voidrun.config.js';
+import VOIDRUN_CONFIG, { VOID_RUN_ABI } from '../config/voidrun.config.js';
 import { getQuestBadgeConfig, QUEST_BADGE_ABI } from '../config/questbadge.config.js';
 
 class AdminServiceClass {
@@ -45,7 +45,7 @@ class AdminServiceClass {
 
   /**
    * Get fine-grained admin permissions for the given account.
-   * Controls which panels are visible and which can withdraw.
+   * VoidRun treasury admin comes from backend (VOIDRUN_TREASURY_ADMIN_ADDRESS); Quest Badge from on-chain owner.
    */
   async getPermissions(account) {
     if (!account) {
@@ -57,13 +57,21 @@ class AdminServiceClass {
       };
     }
 
+    let isVoidRunTreasuryAdmin = false;
+    try {
+      const url = `${VOIDRUN_CONFIG.API_PREFIX}/treasury-admin-check?address=${encodeURIComponent(account)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        isVoidRunTreasuryAdmin = !!data.isVoidRunTreasuryAdmin;
+      }
+    } catch (err) {
+      console.warn('VoidRun treasury admin check failed:', err);
+    }
+
     await this.ensureContracts();
 
     const lower = account.toLowerCase();
-    const isVoidRunTreasuryAdmin =
-      VOIDRUN_TREASURY_ADMIN_ADDRESS &&
-      VOIDRUN_TREASURY_ADMIN_ADDRESS.toLowerCase() === lower;
-
     let isQuestBadgeOwner = false;
     try {
       const owner = await this.questBadge.owner();
