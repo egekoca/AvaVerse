@@ -242,11 +242,10 @@ export class GameHandler {
           <label class="coin-bet-label">Bet (SOMI)</label>
         </div>
         <div class="coin-bet-row">
-          <input id="coin-bet-amount" class="coin-bet-input" value="0.01" placeholder="0.01" />
-          <button type="button" class="coin-bet-btn" data-bet="0.001"><span>0.001</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
-          <button type="button" class="coin-bet-btn active" data-bet="0.01"><span>0.01</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
-          <button type="button" class="coin-bet-btn" data-bet="0.1"><span>0.1</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
-          <button type="button" class="coin-bet-btn" data-bet="1"><span>1</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <input id="coin-bet-amount" class="coin-bet-input" value="1" placeholder="1" />
+          <button type="button" class="coin-bet-btn active" data-bet="1"><span>1</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <button type="button" class="coin-bet-btn" data-bet="5"><span>5</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+          <button type="button" class="coin-bet-btn" data-bet="10"><span>10</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
         </div>
         <div id="coin-payout" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;">Win payout: — SOMI</div>
       </div>
@@ -276,7 +275,7 @@ export class GameHandler {
     const updatePayoutDisplay = () => {
       const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
       if (!payoutEl) return;
-      const betStr = (betInput && betInput.value) ? betInput.value.trim() : '0.01';
+      const betStr = (betInput && betInput.value) ? betInput.value.trim() : '1';
       try {
         const betWei = ethers.parseEther(betStr);
         const payoutWei = (BigInt(betWei) * BigInt(payoutNumerator)) / 100n;
@@ -291,7 +290,7 @@ export class GameHandler {
         const walletAddress = this.modal.walletAddress;
         if (!walletAddress) return;
         const balanceStr = await SwapService.getTokenBalance('SOMI', walletAddress);
-        const betStr = (betInput && betInput.value) ? betInput.value.trim() : '0.01';
+        const betStr = (betInput && betInput.value) ? betInput.value.trim() : '1';
         try {
           const betWei = ethers.parseEther(betStr);
           const balanceWei = ethers.parseEther(balanceStr || '0');
@@ -317,11 +316,27 @@ export class GameHandler {
       });
     });
 
+    const MIN_BET_SOMI = 1;
+    const clampCoinBetInput = () => {
+      if (!betInput) return;
+      const raw = (betInput.value || '').trim();
+      const num = parseFloat(raw);
+      if (raw !== '' && !Number.isNaN(num) && num < MIN_BET_SOMI) {
+        betInput.value = String(MIN_BET_SOMI);
+        betButtons.forEach(b => b.classList.toggle('active', b.dataset.bet === String(MIN_BET_SOMI)));
+      }
+    };
     if (betInput) {
       betInput.addEventListener('input', () => {
+        clampCoinBetInput();
         updatePayoutDisplay();
         if (betInput._debounce) clearTimeout(betInput._debounce);
         betInput._debounce = setTimeout(() => updateBalanceCheck(), 300);
+      });
+      betInput.addEventListener('blur', () => {
+        clampCoinBetInput();
+        updatePayoutDisplay();
+        updateBalanceCheck();
       });
     }
 
@@ -352,8 +367,8 @@ export class GameHandler {
             return;
           }
 
-          // Read bet amount from input (default 0.01 SOMI)
-          let betStr = '0.01';
+          // Read bet amount from input (default 1 SOMI)
+          let betStr = '1';
           if (betInput) betStr = (betInput.value || betStr).trim();
           let betWei;
           try {
@@ -368,8 +383,8 @@ export class GameHandler {
             return;
           }
 
-          if (betWei < ethers.parseEther('0.0001')) {
-            coinResult.textContent = 'Minimum bet is 0.0001 SOMI.';
+          if (betWei < ethers.parseEther('1')) {
+            coinResult.textContent = 'Minimum bet is 1 SOMI.';
             coinResult.style.color = '#ffcc00';
             isFlipping = false;
             headsBtn.disabled = false;

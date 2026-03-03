@@ -299,8 +299,8 @@ export class VoidRunHandler {
                 <label class="voidrun-bet-label" for="voidrun-bet-amount">Bet (SOMI)</label>
               </div>
               <div class="voidrun-bet-row">
-                <input type="text" id="voidrun-bet-amount" value="${this.lastBetAmount != null ? String(this.lastBetAmount) : '0.001'}" placeholder="0.001" />
-                ${['0.001', '0.01', '0.1'].map(amt => `<button type="button" class="voidrun-bet-btn" data-bet="${amt}"><span class="voidrun-bet-amt">${amt}</span> <img src="/SomniaNoBackGround.png" class="voidrun-bet-btn-logo" alt="" aria-hidden="true" /></button>`).join('')}
+                <input type="text" id="voidrun-bet-amount" inputmode="decimal" value="${this.lastBetAmount != null && parseFloat(this.lastBetAmount) >= 1 ? String(this.lastBetAmount) : '1'}" placeholder="1" />
+                ${['1', '5', '10'].map((amt, i) => `<button type="button" class="voidrun-bet-btn${i === 0 ? ' active' : ''}" data-bet="${amt}"><span class="voidrun-bet-amt">${amt}</span> <img src="/SomniaNoBackGround.png" class="voidrun-bet-btn-logo" alt="" aria-hidden="true" /></button>`).join('')}
                 <button type="button" class="voidrun-shuffle-btn" id="voidrun-preview-shuffle" data-action="voidrun-preview-shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>Shuffle</button>
               </div>
             </div>
@@ -343,12 +343,32 @@ export class VoidRunHandler {
       messageEl.style.display = text ? 'block' : 'none';
     };
 
-    this.modal.bodyEl.querySelectorAll('[data-bet]').forEach(btn => {
+    const MIN_BET_SOMI = 1;
+    const clampBetInput = () => {
+      if (!betInput) return;
+      const raw = (betInput.value || '').trim();
+      const num = parseFloat(raw);
+      if (raw !== '' && !Number.isNaN(num) && num < MIN_BET_SOMI) {
+        betInput.value = String(MIN_BET_SOMI);
+        this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.bet === String(MIN_BET_SOMI));
+        });
+      }
+    };
+    betInput.addEventListener('input', clampBetInput);
+    betInput.addEventListener('blur', clampBetInput);
+
+    this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn[data-bet]').forEach(btn => {
       btn.addEventListener('click', () => {
         betInput.value = btn.dataset.bet;
         this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
       });
+    });
+    // Sync active button with initial input value (e.g. lastBetAmount was 5)
+    const initialVal = (betInput?.value || '1').trim();
+    this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn[data-bet]').forEach(b => {
+      b.classList.toggle('active', b.dataset.bet === initialVal);
     });
 
     const previewBoardEl = this.modal.bodyEl.querySelector('#voidrun-game-grid');
@@ -383,7 +403,7 @@ export class VoidRunHandler {
       this.isGameOverWon = false;
       this.selectedTile = null;
       this.cashingOut = false;
-      const betStr = (betInput?.value || '0.001').trim();
+      const betStr = (betInput?.value || '1').trim();
       let betWei;
       try {
         betWei = ethers.parseEther(betStr);
@@ -394,8 +414,8 @@ export class VoidRunHandler {
       // Save last bet for next game
       this.lastBetAmount = betStr;
       localStorage.setItem('voidrun_lastBet', betStr);
-      if (betWei < ethers.parseEther('0.0001')) {
-        setMessage('Minimum bet is 0.0001 SOMI.');
+      if (betWei < ethers.parseEther('1')) {
+        setMessage('Minimum bet is 1 SOMI.');
         return;
       }
 
