@@ -17,8 +17,10 @@ import {
 } from '../utils/voidrun/signature.js';
 import { supabase } from '../config/supabase.js';
 import { QuestActivity } from '../models/QuestActivity.js';
+import { User } from '../models/User.js';
 
 const USE_SUPABASE = !!process.env.SUPABASE_URL;
+const COINFLIP_RESULTS_TABLE = 'coinflip_results';
 
 const MESSAGE_PREFIX = process.env.VOIDRUN_MESSAGE_PREFIX || 'VoidRun';
 const SIGNATURE_DEADLINE_MINUTES = 10;
@@ -547,6 +549,103 @@ export async function getPotLimits(req, res) {
   } catch (error) {
     console.error('Coinflip getPotLimits error:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+/** Return start timestamp (ms) for period filter. coinflip_results.created_at is in ms. */
+function getCoinflipPeriodStart(period) {
+  const now = Date.now();
+  if (period === 'daily') return now - 24 * 60 * 60 * 1000;
+  if (period === 'weekly') return now - 7 * 24 * 60 * 60 * 1000;
+  return null;
+}
+
+/**
+ * GET /leaderboard
+ * Net profit leaderboard: win = payout - bet, loss = -bet. Same design as Void Run.
+ * period=daily|weekly|all, limit=50, me=0xAddress for current user rank.
+ */
+export async function getLeaderboard(req, res) {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 50, 100);
+    const rawPeriod = (req.query.period || 'all').toLowerCase();
+    const period = ['daily', 'weekly'].includes(rawPeriod) ? rawPeriod : 'all';
+    const startMs = getCoinflipPeriodStart(period);
+    const rangeLabel =
+      period === 'daily'
+        ? 'Last 24h'
+        : period === 'weekly'
+          ? 'Last 7 days'
+          : 'All time';
+
+    if (!USE_SUPABASE || !supabase) {
+      return res.json({ entries: [], total: 0, period, rangeLabel });
+    }
+
+    let query = supabase
+      .from(COINFLIP_RESULTS_TABLE)
+      .select('player_address, bet_amount, payout_amount, created_at')
+      .order('created_at', { ascending: false })
+      .limit(5000);
+    if (startMs != null) query = query.gte('created_at', startMs);
+
+    const { data: rows, error } = await query;
+    if (error) {
+      console.warn('[Coinflip] Leaderboard query failed:', error.message);
+      return res.json({ entries: [], total: 0, period, rangeLabel });
+    }
+
+    const byAddress = {};
+    for (const row of rows || []) {
+      const addr = (row.player_address || '').toLowerCase();
+      if (!addr) continue;
+      if (!byAddress[addr]) {
+        byAddress[addr] = { playerAddress: addr, netWei: BigInt(0), gamesWon: 0 };
+      }
+      const betWei = BigInt(row.bet_amount || '0');
+      const payoutWei = BigInt(row.payout_amount || '0');
+      // Net for this game = payout - bet (win: payout > 0, loss: payout = 0)
+      byAddress[addr].netWei += payoutWei - betWei;
+      if (payoutWei > 0n) byAddress[addr].gamesWon += 1;
+    }
+
+    const fullSorted = Object.values(byAddress).sort((a, b) =>
+      a.netWei > b.netWei ? -1 : a.netWei < b.netWei ? 1 : 0
+    );
+    const topEntries = fullSorted.slice(0, limit);
+    const domainMap = await User.getDomainsByAddresses(topEntries.map((r) => r.playerAddress));
+
+    let me = null;
+    const meAddress = typeof req.query.me === 'string' ? req.query.me.trim().toLowerCase() : null;
+    if (meAddress) {
+      const meData = fullSorted.find((r) => r.playerAddress === meAddress);
+      if (meData) {
+        const meRank = fullSorted.indexOf(meData) + 1;
+        const meDomainMap = await User.getDomainsByAddresses([meData.playerAddress]);
+        me = {
+          rank: meRank,
+          playerAddress: meData.playerAddress,
+          domainName: meDomainMap[meData.playerAddress] || null,
+          netProfitWei: meData.netWei.toString(),
+          netProfitEth: ethers.formatEther(meData.netWei),
+          gamesWon: meData.gamesWon,
+        };
+      }
+    }
+
+    const entries = topEntries.map((row, i) => ({
+      rank: i + 1,
+      playerAddress: row.playerAddress,
+      domainName: domainMap[row.playerAddress] || null,
+      netProfitWei: row.netWei.toString(),
+      netProfitEth: ethers.formatEther(row.netWei),
+      gamesWon: row.gamesWon,
+    }));
+
+    return res.json({ entries, total: entries.length, period, rangeLabel, me: me || undefined });
+  } catch (error) {
+    console.error('Coinflip getLeaderboard error:', error);
+    res.status(500).json({ error: error.message });
   }
 }
 

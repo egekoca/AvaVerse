@@ -157,6 +157,8 @@ export class GameHandler {
   showCoinFlipGame() {
     this.modal.setContent(`
       <style>
+        .coin-flip-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: stretch; max-height: calc(100vh - 120px); min-height: 280px; overflow: hidden; }
+        .coin-flip-panel { flex: 1 1 380px; min-width: 280px; display: flex; flex-direction: column; align-items: center; }
         .coin-game-container {
           display: flex;
           flex-direction: column;
@@ -214,9 +216,7 @@ export class GameHandler {
           cursor: not-allowed;
         }
         .back-btn {
-          position: absolute;
-          top: 10px;
-          left: 10px;
+          align-self: flex-start;
           padding: 8px 16px;
           background: rgba(255, 255, 255, 0.1);
           border: 1px solid rgba(255, 255, 255, 0.3);
@@ -225,6 +225,7 @@ export class GameHandler {
           font-family: 'Courier New', monospace;
           font-size: 12px;
           cursor: pointer;
+          margin-bottom: 8px;
         }
         .coin-bet-section { display:flex; flex-direction:column; gap:8px; align-items:center; margin-bottom:8px; }
         .coin-bet-label-wrap { display:flex; align-items:center; gap:6px; justify-content:center; }
@@ -234,32 +235,130 @@ export class GameHandler {
         .coin-bet-btn { padding:8px 10px; border-radius:8px; background: rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ffaa00; cursor:pointer; display:flex; align-items:center; gap:4px; }
         .coin-bet-btn.active { background: rgba(255,170,0,0.2); border-color:#ffaa00; color:#fff; }
         .coin-bet-btn-logo { width:14px; height:14px; border-radius:50%; }
+        #coin-leaderboard-list { max-height: 320px; overflow-y: auto; border-radius: 10px; background: rgba(0,0,0,0.25); padding: 6px 4px; }
+        #coin-leaderboard-list::-webkit-scrollbar { width: 6px; }
+        #coin-leaderboard-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 3px; }
+        #coin-leaderboard-list::-webkit-scrollbar-thumb { background: rgba(255,170,0,0.3); border-radius: 3px; }
       </style>
-      <button class="back-btn" data-action="back-to-games">← BACK</button>
-      <div class="coin-bet-section">
-        <div class="coin-bet-label-wrap">
-          <img src="/SomniaNoBackGround.png" class="coin-bet-logo" alt="SOMI" />
-          <label class="coin-bet-label">Bet (SOMI)</label>
+      <div class="coin-flip-layout">
+        <div class="coin-flip-panel">
+          <button class="back-btn" data-action="back-to-games">← BACK</button>
+          <div class="coin-bet-section">
+            <div class="coin-bet-label-wrap">
+              <img src="/SomniaNoBackGround.png" class="coin-bet-logo" alt="SOMI" />
+              <label class="coin-bet-label">Bet (SOMI)</label>
+            </div>
+            <div class="coin-bet-row">
+              <input id="coin-bet-amount" class="coin-bet-input" value="1" placeholder="1" />
+              <button type="button" class="coin-bet-btn active" data-bet="1"><span>1 SOMI</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+              <button type="button" class="coin-bet-btn" data-bet="5"><span>5 SOMI</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+              <button type="button" class="coin-bet-btn" data-bet="10"><span>10 SOMI</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+            </div>
+            <div id="coin-max-bet-hint" style="font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px;">Max bet: loading…</div>
+            <div id="coin-payout" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;">Win payout: — SOMI</div>
+          </div>
+          <div class="coin-game-container">
+            <div class="coin-display" id="coin-display">🪙</div>
+            <div class="coin-result" id="coin-result">Choose Heads or Tails</div>
+            <div id="coin-tx" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;"></div>
+            <div class="coin-buttons">
+              <button class="coin-btn" data-action="flip-heads">HEADS</button>
+              <button class="coin-btn" data-action="flip-tails">TAILS</button>
+            </div>
+          </div>
         </div>
-        <div class="coin-bet-row">
-          <input id="coin-bet-amount" class="coin-bet-input" value="1" placeholder="1" />
-          <button type="button" class="coin-bet-btn active" data-bet="1"><span>1</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
-          <button type="button" class="coin-bet-btn" data-bet="5"><span>5</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
-          <button type="button" class="coin-bet-btn" data-bet="10"><span>10</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
-        </div>
-        <div id="coin-max-bet-hint" style="font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px;">Max bet: loading…</div>
-        <div id="coin-payout" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;">Win payout: — SOMI</div>
-      </div>
-      <div class="coin-game-container">
-        <div class="coin-display" id="coin-display">🪙</div>
-        <div class="coin-result" id="coin-result">Choose Heads or Tails</div>
-        <div id="coin-tx" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;"></div>
-        <div class="coin-buttons">
-          <button class="coin-btn" data-action="flip-heads">HEADS</button>
-          <button class="coin-btn" data-action="flip-tails">TAILS</button>
+        <div class="voidrun-leaderboard">
+          <h4>Leaderboard</h4>
+          <p class="voidrun-leaderboard-sub">Net profit: (payout − bet on wins) − lost bets</p>
+          <div class="voidrun-lb-tabs">
+            <button type="button" class="voidrun-lb-tab" data-coin-lb-period="daily">Daily</button>
+            <button type="button" class="voidrun-lb-tab" data-coin-lb-period="weekly">Weekly</button>
+            <button type="button" class="voidrun-lb-tab active" data-coin-lb-period="all">All time</button>
+          </div>
+          <div id="coin-lb-range" style="font-size:10px;color:rgba(255,255,255,0.35);margin:-10px 0 12px 0;min-height:14px;"></div>
+          <div id="coin-leaderboard-list">Loading…</div>
         </div>
       </div>
     `);
+
+    const leaderboardListEl = this.modal.bodyEl.querySelector('#coin-leaderboard-list');
+    const lbRangeEl = this.modal.bodyEl.querySelector('#coin-lb-range');
+
+    function formatCoinLbAddr(addr) {
+      if (!addr || typeof addr !== 'string') return '—';
+      const a = String(addr);
+      if (a.length < 12) return a;
+      return `${a.slice(0, 6)}…${a.slice(-4)}`;
+    }
+    function formatCoinLbSomi(ethStr) {
+      const n = parseFloat(ethStr);
+      if (n >= 1000) return n.toFixed(0);
+      if (n >= 1) return n.toFixed(2);
+      if (n >= 0.01) return n.toFixed(4);
+      return n.toFixed(6);
+    }
+
+    async function loadCoinLeaderboard(period) {
+      if (!leaderboardListEl) return;
+      leaderboardListEl.innerHTML = 'Loading…';
+      if (lbRangeEl) lbRangeEl.textContent = period === 'daily' ? 'Last 24h' : period === 'weekly' ? 'Last 7 days' : 'All time';
+      try {
+        let currentAddr = null;
+        try {
+          const { AuthService } = await import('../../../services/AuthService.js');
+          const u = AuthService.getUser();
+          if (u && u.wallet_address) currentAddr = String(u.wallet_address).toLowerCase();
+        } catch (err) {}
+        const { entries = [], me } = await COINFLIP_SERVICE.getLeaderboard({
+          period,
+          limit: 10,
+          me: currentAddr || undefined,
+        });
+        const rows = (entries || []).map((e) => {
+          const displayName = (e.domainName && String(e.domainName).trim())
+            ? `${String(e.domainName).trim()}.somi`
+            : formatCoinLbAddr(e.playerAddress || '');
+          const isMe = currentAddr && e.playerAddress && (String(e.playerAddress).toLowerCase() === currentAddr);
+          const rowClass = isMe ? ' voidrun-lb-row--me' : '';
+          const netEth = e.netProfitEth ?? '0';
+          const netNum = parseFloat(netEth);
+          const isLoss = netNum < 0;
+          const amountClass = isLoss ? ' voidrun-lb-amount--loss' : '';
+          const amountStr = isLoss
+            ? `−${formatCoinLbSomi(String(Math.abs(netNum)))} SOMI`
+            : `+${formatCoinLbSomi(netEth)} SOMI`;
+          return `<div class="voidrun-lb-row${rowClass}"><span class="voidrun-lb-rank">${e.rank}</span><span class="voidrun-lb-addr" title="${(e.playerAddress || '').replace(/"/g, '&quot;')}">${displayName.replace(/</g, '&lt;')}</span><span class="voidrun-lb-amount${amountClass}">${amountStr}</span></div>`;
+        });
+        if (me && (me.rank > 10 || !entries.some((e) => (e.playerAddress || '').toLowerCase() === (me.playerAddress || '').toLowerCase()))) {
+          const meName = (me.domainName && String(me.domainName).trim())
+            ? `${String(me.domainName).trim()}.somi`
+            : formatCoinLbAddr(me.playerAddress || '');
+          const netNum = parseFloat(me.netProfitEth);
+          const isLoss = netNum < 0;
+          const amountClass = isLoss ? ' voidrun-lb-amount--loss' : '';
+          const amountStr = isLoss
+            ? `−${formatCoinLbSomi(String(Math.abs(netNum)))} SOMI`
+            : `+${formatCoinLbSomi(me.netProfitEth)} SOMI`;
+          rows.push(`<div class="voidrun-lb-row voidrun-lb-row--me"><span class="voidrun-lb-rank">${me.rank}</span><span class="voidrun-lb-addr">${meName.replace(/</g, '&lt;')}</span><span class="voidrun-lb-amount${amountClass}">${amountStr}</span></div>`);
+        }
+        if (rows.length === 0) {
+          leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">No players yet</span></div>';
+          return;
+        }
+        leaderboardListEl.innerHTML = rows.join('');
+      } catch (e) {
+        leaderboardListEl.innerHTML = '<div class="voidrun-lb-row"><span class="voidrun-lb-addr">Failed to load</span></div>';
+      }
+    }
+
+    loadCoinLeaderboard('all');
+    this.modal.bodyEl.querySelectorAll('.voidrun-lb-tab[data-coin-lb-period]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        this.modal.bodyEl.querySelectorAll('.voidrun-lb-tab[data-coin-lb-period]').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        loadCoinLeaderboard(tab.dataset.coinLbPeriod || 'all');
+      });
+    });
 
     // Add event listeners
     const headsBtn = this.modal.bodyEl.querySelector('[data-action="flip-heads"]');

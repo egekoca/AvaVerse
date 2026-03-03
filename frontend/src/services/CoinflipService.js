@@ -72,6 +72,7 @@ export default {
   getResultsByAddress,
   getGameById,
   getPotLimits,
+  getLeaderboard,
 };
 
 /**
@@ -98,6 +99,26 @@ export async function getGameById(preliminaryGameId) {
  */
 export async function getPotLimits() {
   const url = `${API_PREFIX}/pot-limits`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || res.statusText);
+  }
+  return res.json();
+}
+
+/**
+ * Get Coin Flip leaderboard by net profit (win: payout - bet, loss: -bet).
+ * @param {{ period?: 'daily'|'weekly'|'all', limit?: number, me?: string }} options
+ * @returns {{ entries, total, period, rangeLabel, me? }}
+ */
+export async function getLeaderboard(options = {}) {
+  const params = new URLSearchParams();
+  if (options.period && options.period !== 'all') params.set('period', options.period);
+  if (options.limit) params.set('limit', String(options.limit));
+  if (options.me) params.set('me', options.me);
+  const qs = params.toString();
+  const url = `${API_PREFIX}/leaderboard${qs ? `?${qs}` : ''}`;
   const res = await fetch(url);
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
