@@ -1,0 +1,9 @@
+{
+  "network": "Somnia Mainnet",
+  "chainId": 5031,
+  "contractAddress": "0x19bd23A04d604d5B361bfb348F4133b22d0D46FC",
+  "signer": "0x6463cF50bCc7e05de6e645e986E1ab837175b180",
+  "tokenURI": "ipfs://bafkreihtea4mpitkig6vbocyc4x23xwpdt2rrinyj347vtwp3bvy5edple",
+  "deployedAt": "2026-03-03T15:36:34.745Z",
+  "deployer": "0x6463cF50bCc7e05de6e645e986E1ab837175b180"
+}
