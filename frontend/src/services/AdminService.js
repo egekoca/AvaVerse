@@ -45,7 +45,8 @@ class AdminServiceClass {
 
   /**
    * Get fine-grained admin permissions for the given account.
-   * VoidRun treasury admin comes from backend (VOIDRUN_TREASURY_ADMIN_ADDRESS); Quest Badge from on-chain owner.
+   * VoidRun: backend VOIDRUN_TREASURY_ADMIN_ADDRESS.
+   * Quest Badge: view = contract owner OR backend SOMNIA_QUEST_BADGE_SIGNER; withdraw = owner only.
    */
   async getPermissions(account) {
     if (!account) {
@@ -57,6 +58,8 @@ class AdminServiceClass {
       };
     }
 
+    const apiBase = VOIDRUN_CONFIG.API_BASE;
+
     let isVoidRunTreasuryAdmin = false;
     try {
       const url = `${VOIDRUN_CONFIG.API_PREFIX}/treasury-admin-check?address=${encodeURIComponent(account)}`;
@@ -67,6 +70,18 @@ class AdminServiceClass {
       }
     } catch (err) {
       console.warn('VoidRun treasury admin check failed:', err);
+    }
+
+    let isQuestBadgeSigner = false;
+    try {
+      const signerCheckUrl = `${apiBase}/somniaquests/quest-badge-signer-check?address=${encodeURIComponent(account)}`;
+      const signerRes = await fetch(signerCheckUrl);
+      if (signerRes.ok) {
+        const data = await signerRes.json();
+        isQuestBadgeSigner = !!data.isQuestBadgeSigner;
+      }
+    } catch (err) {
+      console.warn('Quest Badge signer check failed:', err);
     }
 
     await this.ensureContracts();
@@ -85,7 +100,7 @@ class AdminServiceClass {
     return {
       canViewVoidRun: isVoidRunTreasuryAdmin,
       canWithdrawVoidRun: isVoidRunTreasuryAdmin,
-      canViewQuestBadge: isQuestBadgeOwner,
+      canViewQuestBadge: isQuestBadgeOwner || isQuestBadgeSigner,
       canWithdrawQuestBadge: isQuestBadgeOwner,
     };
   }

@@ -245,6 +245,24 @@ export class SomniaQuestController {
       return res.status(500).json(formatErrorResponse('Unable to create mint signature', error.message));
     }
   }
+
+  /**
+   * Check if the given address is the Quest Badge signer (from backend SOMNIA_QUEST_BADGE_SIGNER).
+   * Used by the admin panel to allow the signer wallet to view the Quest Badge treasury.
+   *
+   * GET /api/somniaquests/quest-badge-signer-check?address=0xADDRESS
+   * Response: { isQuestBadgeSigner: boolean }
+   */
+  static getQuestBadgeSignerCheck(req, res) {
+    const address = (req.query.address || '').trim();
+    if (!address) {
+      return res.json({ isQuestBadgeSigner: false });
+    }
+    const signerAddress = (process.env.SOMNIA_QUEST_BADGE_SIGNER || '').trim().toLowerCase();
+    const isQuestBadgeSigner =
+      signerAddress.length > 0 && address.toLowerCase() === signerAddress;
+    return res.json({ isQuestBadgeSigner: !!isQuestBadgeSigner });
+  }
 }
 
 export default SomniaQuestController;
