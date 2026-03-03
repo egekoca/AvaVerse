@@ -26,6 +26,11 @@ const SIGNATURE_DEADLINE_MINUTES = 10;
 // House percent for coinflip (e.g. 5 for 5%)
 const COINFLIP_HOUSE_PERCENT = Number(process.env.COINFLIP_HOUSE_PERCENT || '5');
 
+// Max bet = 2.5% of pot so that max payout (win) stays ≤ 5% of pot
+const COINFLIP_MAX_BET_PERCENT = 2.5;
+
+const CONTRACT_ADDRESS = process.env.VOIDRUN_CONTRACT_ADDRESS || '0x374c61Ad0d0597443c3866ad19441499Fb25Bc4d';
+
 let signer;
 let provider;
 const SOMNIA_MAINNET_RPC = 'https://api.infra.mainnet.somnia.network';
@@ -38,6 +43,16 @@ if (process.env.VOIDRUN_ADMIN_PRIVATE_KEY) {
   const rpcUrl = process.env.VOIDRUN_RPC_URL || process.env.RPC_URL || SOMNIA_MAINNET_RPC;
   provider = new ethers.JsonRpcProvider(rpcUrl);
   console.warn('[Coinflip] VOIDRUN_ADMIN_PRIVATE_KEY not set. Signatures will fail.');
+}
+
+async function getPotSize() {
+  if (!CONTRACT_ADDRESS || !provider) return BigInt(0);
+  try {
+    return await provider.getBalance(CONTRACT_ADDRESS);
+  } catch (err) {
+    console.error('Coinflip getPotSize error:', err);
+    return BigInt(0);
+  }
 }
 
 // In-memory cache for coinflip previews (fallback if Supabase not configured)
@@ -116,13 +131,19 @@ export async function create(req, res) {
     } catch (err) {
       return res.status(400).json({ error: 'Invalid betAmount format' });
     }
-    const minBet = ethers.parseEther('0.0001');
-    const maxBet = ethers.parseEther('1000');
+    const minBet = ethers.parseEther('1');
     if (betBig < BigInt(minBet)) {
-      return res.status(400).json({ error: 'Minimum bet is 0.0001 SOMI' });
+      return res.status(400).json({ error: 'Minimum bet is 1 SOMI' });
     }
-    if (betBig > BigInt(maxBet)) {
-      return res.status(400).json({ error: 'Bet exceeds maximum allowed' });
+
+    const potSize = await getPotSize();
+    const maxBetWei = (potSize * BigInt(Math.floor(COINFLIP_MAX_BET_PERCENT * 10))) / BigInt(1000);
+    if (maxBetWei > BigInt(0) && betBig > maxBetWei) {
+      return res.status(400).json({
+        error: `Bet exceeds maximum. Max bet is ${ethers.formatEther(maxBetWei)} SOMI (${COINFLIP_MAX_BET_PERCENT}% of pot: ${ethers.formatEther(potSize)} SOMI)`,
+        maxBet: maxBetWei.toString(),
+        potSize: potSize.toString(),
+      });
     }
 
     const preliminaryGameId = generateUuid();
@@ -504,6 +525,28 @@ export async function getGamesByPlayer(req, res) {
   } catch (error) {
     console.error('Coinflip getGamesByPlayer error:', error);
     res.status(500).json({ error: error.message });
+  }
+}
+
+/**
+ * GET /pot-limits
+ * Returns pot size and max bet for Coin Flip (max bet = 2.5% of pot so max payout ≤ 5%).
+ * Public, no auth required.
+ */
+export async function getPotLimits(req, res) {
+  try {
+    const potSize = await getPotSize();
+    const maxBetWei = (potSize * BigInt(Math.floor(COINFLIP_MAX_BET_PERCENT * 10))) / BigInt(1000);
+    res.json({
+      potSize: potSize.toString(),
+      potSizeEth: ethers.formatEther(potSize),
+      maxBet: maxBetWei.toString(),
+      maxBetEth: ethers.formatEther(maxBetWei),
+      maxBetPercentage: COINFLIP_MAX_BET_PERCENT,
+    });
+  } catch (error) {
+    console.error('Coinflip getPotLimits error:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 }
 

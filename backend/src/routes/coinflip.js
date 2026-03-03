@@ -1,9 +1,10 @@
 import express from 'express';
 import { authenticateToken } from '../middleware/auth.js';
-import { create, resolve } from '../controllers/CoinflipController.js';
+import { create, resolve, getPotLimits } from '../controllers/CoinflipController.js';
 
 const router = express.Router();
 
+router.get('/pot-limits', getPotLimits);
 router.post('/create', authenticateToken, create);
 router.post('/resolve', authenticateToken, resolve);
 router.get('/results/me', authenticateToken, (req, res) => {

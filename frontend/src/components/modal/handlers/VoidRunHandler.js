@@ -300,9 +300,10 @@ export class VoidRunHandler {
               </div>
               <div class="voidrun-bet-row">
                 <input type="text" id="voidrun-bet-amount" inputmode="decimal" value="${this.lastBetAmount != null && parseFloat(this.lastBetAmount) >= 1 ? String(this.lastBetAmount) : '1'}" placeholder="1" />
-                ${['1', '5', '10'].map((amt, i) => `<button type="button" class="voidrun-bet-btn${i === 0 ? ' active' : ''}" data-bet="${amt}"><span class="voidrun-bet-amt">${amt}</span> <img src="/SomniaNoBackGround.png" class="voidrun-bet-btn-logo" alt="" aria-hidden="true" /></button>`).join('')}
+                ${['1', '5', '10'].map((amt, i) => `<button type="button" class="voidrun-bet-btn${i === 0 ? ' active' : ''}" data-bet="${amt}"><span class="voidrun-bet-amt">${amt} SOMI</span> <img src="/SomniaNoBackGround.png" class="voidrun-bet-btn-logo" alt="" aria-hidden="true" /></button>`).join('')}
                 <button type="button" class="voidrun-shuffle-btn" id="voidrun-preview-shuffle" data-action="voidrun-preview-shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>Shuffle</button>
               </div>
+              <div id="voidrun-max-bet-hint" style="font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px;">Max bet: loading…</div>
             </div>
             <div class="voidrun-actions">
               <button type="button" class="voidrun-btn voidrun-btn-launch" id="voidrun-launch" data-action="voidrun-launch" ${!walletAddress || !hasContract ? 'disabled' : ''}>Launch Void Run</button>
@@ -344,32 +345,53 @@ export class VoidRunHandler {
     };
 
     const MIN_BET_SOMI = 1;
+    const maxBetEth =
+      this.potLimits && this.potLimits.maxBetEth != null
+        ? parseFloat(this.potLimits.maxBetEth)
+        : null;
+
+    if (maxBetEth != null && Number.isFinite(maxBetEth)) {
+      const hintEl = this.modal.bodyEl.querySelector('#voidrun-max-bet-hint');
+      if (hintEl) {
+        hintEl.textContent = `Max bet: ${maxBetEth < 0.01 ? maxBetEth.toFixed(6) : maxBetEth.toFixed(2)} SOMI`;
+      }
+    } else {
+      const hintEl = this.modal.bodyEl.querySelector('#voidrun-max-bet-hint');
+      if (hintEl) hintEl.textContent = 'Max bet: —';
+    }
+
     const clampBetInput = () => {
       if (!betInput) return;
       const raw = (betInput.value || '').trim();
       const num = parseFloat(raw);
-      if (raw !== '' && !Number.isNaN(num) && num < MIN_BET_SOMI) {
-        betInput.value = String(MIN_BET_SOMI);
-        this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => {
-          b.classList.toggle('active', b.dataset.bet === String(MIN_BET_SOMI));
-        });
+      if (raw === '' || Number.isNaN(num)) return;
+      let clamped = num;
+      if (num < MIN_BET_SOMI) clamped = MIN_BET_SOMI;
+      if (maxBetEth != null && maxBetEth > 0 && clamped > maxBetEth) clamped = maxBetEth;
+      if (clamped !== num) {
+        betInput.value = clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2);
       }
+      this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => {
+        const val = parseFloat(b.dataset.bet || '0');
+        b.classList.toggle('active', !Number.isNaN(val) && Math.abs(val - clamped) < 1e-9);
+      });
     };
     betInput.addEventListener('input', clampBetInput);
     betInput.addEventListener('blur', clampBetInput);
 
     this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn[data-bet]').forEach(btn => {
       btn.addEventListener('click', () => {
-        betInput.value = btn.dataset.bet;
+        let val = parseFloat(btn.dataset.bet || '0');
+        if (maxBetEth != null && maxBetEth > 0 && val > maxBetEth) {
+          val = maxBetEth;
+        }
+        betInput.value = val < 0.01 ? val.toFixed(6) : val.toFixed(2);
         this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
       });
     });
     // Sync active button with initial input value (e.g. lastBetAmount was 5)
-    const initialVal = (betInput?.value || '1').trim();
-    this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn[data-bet]').forEach(b => {
-      b.classList.toggle('active', b.dataset.bet === initialVal);
-    });
+    clampBetInput();
 
     const previewBoardEl = this.modal.bodyEl.querySelector('#voidrun-game-grid');
     const shufflePreviewBtn = this.modal.bodyEl.querySelector('#voidrun-preview-shuffle');
@@ -417,6 +439,14 @@ export class VoidRunHandler {
       if (betWei < ethers.parseEther('1')) {
         setMessage('Minimum bet is 1 SOMI.');
         return;
+      }
+
+      if (maxBetEth != null && maxBetEth > 0) {
+        const maxBetWei = ethers.parseEther(maxBetEth.toString());
+        if (betWei > maxBetWei) {
+          setMessage(`Max bet is ${maxBetEth.toFixed(2)} SOMI.`);
+          return;
+        }
       }
 
       launchBtn.disabled = true;

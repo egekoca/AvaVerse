@@ -247,6 +247,7 @@ export class GameHandler {
           <button type="button" class="coin-bet-btn" data-bet="5"><span>5</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
           <button type="button" class="coin-bet-btn" data-bet="10"><span>10</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
         </div>
+        <div id="coin-max-bet-hint" style="font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px;">Max bet: loading…</div>
         <div id="coin-payout" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;">Win payout: — SOMI</div>
       </div>
       <div class="coin-game-container">
@@ -272,6 +273,28 @@ export class GameHandler {
     const housePercent = Number(import.meta.env.VITE_COINFLIP_HOUSE_PERCENT || '5');
     const payoutNumerator = 200 - 2 * housePercent;
 
+    let coinflipMaxBetEth = null;
+    (async () => {
+      try {
+        const limits = await COINFLIP_SERVICE.getPotLimits();
+        const maxEth = parseFloat(limits.maxBetEth || '0');
+        if (Number.isFinite(maxEth)) {
+          coinflipMaxBetEth = maxEth;
+          const hintEl = this.modal.bodyEl.querySelector('#coin-max-bet-hint');
+          if (hintEl) {
+            hintEl.textContent = `Max bet: ${maxEth < 0.01 ? maxEth.toFixed(6) : maxEth.toFixed(2)} SOMI`;
+          }
+          clampCoinBetInput();
+          updatePayoutDisplay();
+          updateBalanceCheck();
+        }
+      } catch (e) {
+        console.warn('Coinflip pot limits failed', e);
+        const hintEl = this.modal.bodyEl.querySelector('#coin-max-bet-hint');
+        if (hintEl) hintEl.textContent = 'Max bet: —';
+      }
+    })();
+
     const updatePayoutDisplay = () => {
       const payoutEl = this.modal.bodyEl.querySelector('#coin-payout');
       if (!payoutEl) return;
@@ -279,7 +302,7 @@ export class GameHandler {
       try {
         const betWei = ethers.parseEther(betStr);
         const payoutWei = (BigInt(betWei) * BigInt(payoutNumerator)) / 100n;
-        payoutEl.textContent = `Win payout: ${ethers.formatUnits(payoutWei, 18)} SOMI (house ${housePercent}%)`;
+        payoutEl.textContent = `Win payout: ${ethers.formatUnits(payoutWei, 18)} SOMI`;
       } catch (e) {
         payoutEl.textContent = 'Win payout: — SOMI';
       }
@@ -308,9 +331,16 @@ export class GameHandler {
 
     betButtons.forEach(btn => {
       btn.addEventListener('click', () => {
+        let val = btn.dataset.bet;
+        if (coinflipMaxBetEth != null && coinflipMaxBetEth > 0) {
+          const num = parseFloat(val);
+          if (!Number.isNaN(num) && num > coinflipMaxBetEth) {
+            val = coinflipMaxBetEth < 0.01 ? coinflipMaxBetEth.toFixed(6) : coinflipMaxBetEth.toFixed(2);
+          }
+        }
         betButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        if (betInput) betInput.value = btn.dataset.bet;
+        if (betInput) betInput.value = val;
         updatePayoutDisplay();
         updateBalanceCheck();
       });
@@ -321,7 +351,14 @@ export class GameHandler {
       if (!betInput) return;
       const raw = (betInput.value || '').trim();
       const num = parseFloat(raw);
-      if (raw !== '' && !Number.isNaN(num) && num < MIN_BET_SOMI) {
+      if (raw === '' || Number.isNaN(num)) return;
+      let clamped = num;
+      if (num < MIN_BET_SOMI) clamped = MIN_BET_SOMI;
+      if (coinflipMaxBetEth != null && coinflipMaxBetEth > 0 && clamped > coinflipMaxBetEth) clamped = coinflipMaxBetEth;
+      if (clamped !== num) {
+        betInput.value = clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2);
+        betButtons.forEach(b => b.classList.toggle('active', b.dataset.bet === String(clamped)));
+      } else if (num < MIN_BET_SOMI) {
         betInput.value = String(MIN_BET_SOMI);
         betButtons.forEach(b => b.classList.toggle('active', b.dataset.bet === String(MIN_BET_SOMI)));
       }
@@ -393,8 +430,33 @@ export class GameHandler {
             return;
           }
 
+          if (coinflipMaxBetEth != null && coinflipMaxBetEth > 0) {
+            const maxBetWei = ethers.parseEther(coinflipMaxBetEth.toString());
+            if (betWei > maxBetWei) {
+              coinResult.textContent = `Max bet is ${coinflipMaxBetEth.toFixed(2)} SOMI.`;
+              coinResult.style.color = '#ffcc00';
+              isFlipping = false;
+              headsBtn.disabled = false;
+              tailsBtn.disabled = false;
+              coinDisplay.classList.remove('flipping');
+              return;
+            }
+          }
+
           // 1) Create game on backend (get server signature for createGame)
-          const createData = await COINFLIP_SERVICE.createGame(walletAddress, betWei.toString(), choice.toUpperCase());
+          let createData;
+          try {
+            createData = await COINFLIP_SERVICE.createGame(walletAddress, betWei.toString(), choice.toUpperCase());
+          } catch (createErr) {
+            const msg = createErr?.body?.error || createErr?.message || 'Create game failed';
+            coinResult.textContent = msg;
+            coinResult.style.color = '#ffcc00';
+            isFlipping = false;
+            headsBtn.disabled = false;
+            tailsBtn.disabled = false;
+            coinDisplay.classList.remove('flipping');
+            return;
+          }
 
           // 2) Call contract.createGame with value
           const provider = new ethers.BrowserProvider(window.ethereum);

@@ -71,6 +71,7 @@ export default {
   getGamesByPlayer,
   getResultsByAddress,
   getGameById,
+  getPotLimits,
 };
 
 /**
@@ -88,5 +89,20 @@ export async function getResultsByAddress(limit = 50) {
 export async function getGameById(preliminaryGameId) {
   if (!preliminaryGameId) return { game: null };
   return request(`/game/${encodeURIComponent(preliminaryGameId)}`);
+}
+
+/**
+ * Get pot limits for Coin Flip (max bet = 2.5% of pot so max payout ≤ 5%).
+ * Public endpoint, no auth required.
+ * @returns {{ potSize, potSizeEth, maxBet, maxBetEth, maxBetPercentage }}
+ */
+export async function getPotLimits() {
+  const url = `${API_PREFIX}/pot-limits`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || res.statusText);
+  }
+  return res.json();
 }
 
