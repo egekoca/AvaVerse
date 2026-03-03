@@ -6,7 +6,9 @@
   "scripts": {
     "compile": "hardhat compile",
     "deploy:voidrun": "hardhat run scripts/deploy-voidrun.js --network somnia-mainnet",
-    "verify:voidrun": "hardhat run scripts/verify-voidrun.js --network somnia-mainnet"
+    "verify:voidrun": "hardhat run scripts/verify-voidrun.js --network somnia-mainnet",
+    "deploy:somnia-quest-badge": "hardhat run scripts/deploy-somnia-quest-badge.js --network somnia-mainnet",
+    "verify:somnia-quest-badge": "hardhat run scripts/verify-somnia-quest-badge.js --network somnia-mainnet"
   },
   "dependencies": {
     "@openzeppelin/contracts": "5.0.0",
