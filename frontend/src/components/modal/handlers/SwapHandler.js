@@ -883,6 +883,8 @@ export class SwapHandler {
       if (feeEl) {
         if ((fromToken === 'SOMI' && toToken === 'WSOMI') || (fromToken === 'WSOMI' && toToken === 'SOMI')) {
           feeEl.textContent = 'Network fee only';
+        } else if (quote.platformFee) {
+          feeEl.textContent = `${quote.platformFee} ${fromToken} (2.5%)`;
         } else {
           feeEl.textContent = `${quote.fee} ${fromToken}`;
         }

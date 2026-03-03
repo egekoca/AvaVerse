@@ -21,6 +21,9 @@ export const SWAP_CONFIG = {
     factory: '0x0ccff3D02A3a200263eC4e0Fdb5E60a56721B8Ae',
     poolDeployer: '0x0000000000000000000000000000000000000000', // Algebra V4 uses zero address for deployer in quote/swap params
   },
+
+  // FeeSwapRouter - proxy contract that collects 2.5% fee + swaps in a single TX
+  feeSwapRouter: '0xF29Ba4Ef6B755a7C65396be2fDF5ADF51536F755',
   
   // Token addresses
   tokens: {
@@ -92,7 +95,9 @@ export const SWAP_CONFIG = {
   settings: {
     slippageTolerance: 0.15, // 15% slippage (balanced for production)
     deadline: 600, // 10 minutes
-    fee: 0.003, // 0.3% swap fee
+    fee: 0.003, // 0.3% AMM swap fee (display only)
+    platformFee: 0.025, // 2.5% platform fee deducted from input before swap
+    feeRecipient: '0xd7557aAEA058af3B1356e996E39F1Ca4b1f2A0AA', // Treasury wallet for platform fees
     xpReward: 50 // XP reward for successful swap
   },
   
@@ -209,4 +214,10 @@ export const WETH9_ABI = [
 ];
 
 export default SWAP_CONFIG;
+
+// FeeSwapRouter ABI (proxy contract: fee + swap in a single TX)
+export const FEE_SWAP_ROUTER_ABI = [
+  'function swapNativeToToken(address tokenOut, address deployer, uint256 deadline, uint256 amountOutMin, uint160 limitSqrtPrice) payable returns (uint256 amountOut)',
+  'function swapTokenToToken(address tokenIn, address tokenOut, address deployer, uint256 deadline, uint256 amountIn, uint256 amountOutMin, uint160 limitSqrtPrice, bool unwrapToNative) returns (uint256 amountOut)'
+];
 

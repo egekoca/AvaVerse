@@ -25,7 +25,8 @@ import {
   WETH9_ABI,
   ALGEBRA_SWAP_ROUTER_ABI,
   ALGEBRA_QUOTER_V2_ABI,
-  ALGEBRA_FACTORY_ABI
+  ALGEBRA_FACTORY_ABI,
+  FEE_SWAP_ROUTER_ABI
 } from '../config/swap.config.js';
 import { ProfileService } from './ProfileService.js';
 import { QuestService } from './QuestService.js';
@@ -382,76 +383,81 @@ class SwapServiceClass {
 
     const fromDecimals = this.getDecimals(isFromNative ? 'SOMI' : fromToken);
     const toDecimals = this.getDecimals(isToNative ? 'SOMI' : toToken);
-    const amountIn = ethers.parseUnits(amount.toString(), fromDecimals);
-    const routerAddress = ethers.getAddress(SWAP_CONFIG.quickswap.swapRouter);
+    const totalAmountIn = ethers.parseUnits(amount.toString(), fromDecimals);
 
-    // Check balance
+    // ── Platform fee (2.5%) — calculated for quote accuracy ──
+    const feeAmount = totalAmountIn * 250n / 10000n;
+    const netAmountIn = totalAmountIn - feeAmount;
+
+    // Check balance (user needs totalAmountIn = swap + fee)
     const mainnetProvider = this.getMainnetProvider();
     if (isFromNative) {
       const balance = await mainnetProvider.getBalance(userAddress);
-      if (balance < amountIn) {
+      if (balance < totalAmountIn) {
         throw new Error('Insufficient SOMI balance');
       }
     } else {
       const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, mainnetProvider);
       const balance = await tokenContract.balanceOf(userAddress);
-      if (balance < amountIn) {
+      if (balance < totalAmountIn) {
         throw new Error(`Insufficient ${fromToken} balance`);
       }
     }
 
-    // Get quote for minimum output
+    // Get quote for the net amount (after fee) for accurate slippage protection
+    const netAmountStr = ethers.formatUnits(netAmountIn, fromDecimals);
     let quoteResult;
     try {
-      quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, amount, fromDecimals);
+      quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, netAmountStr, fromDecimals);
     } catch (quoteErr) {
       console.error('QuickSwap quote error, using fallback:', quoteErr);
-      // Cannot proceed without a quote for slippage protection
       throw new Error('Could not get price quote. Pool may not exist for this pair.');
     }
 
     const minAmountOut = quoteResult.amountOut * BigInt(Math.floor((1 - SWAP_CONFIG.settings.slippageTolerance) * 10000)) / 10000n;
     const deadline = Math.floor(Date.now() / 1000) + SWAP_CONFIG.settings.deadline;
 
-    // Approve token if not native
+    // ── FeeSwapRouter: fee + swap in a single TX ──
+    const feeRouterAddress = ethers.getAddress(SWAP_CONFIG.feeSwapRouter);
+    const feeRouter = new ethers.Contract(feeRouterAddress, FEE_SWAP_ROUTER_ABI, signer);
+
+    // Approve FeeSwapRouter for ERC-20 input (full amount — contract splits internally)
     if (!isFromNative) {
       const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, signer);
-      const currentAllowance = await tokenContract.allowance(userAddress, routerAddress);
-      if (currentAllowance < amountIn) {
-        const approveTx = await tokenContract.approve(routerAddress, amountIn);
+      const currentAllowance = await tokenContract.allowance(userAddress, feeRouterAddress);
+      if (currentAllowance < totalAmountIn) {
+        const approveTx = await tokenContract.approve(feeRouterAddress, totalAmountIn);
         await approveTx.wait();
       }
     }
 
-    const routerContract = new ethers.Contract(routerAddress, ALGEBRA_SWAP_ROUTER_ABI, signer);
-
     let swapTx;
     try {
-      const swapParams = {
-        tokenIn: tokenInAddress,
-        tokenOut: tokenOutAddress,
-        deployer: SWAP_CONFIG.quickswap.poolDeployer,
-        recipient: isToNative ? ethers.ZeroAddress : userAddress, // address(0) for native out → router unwraps
-        deadline: deadline,
-        amountIn: amountIn,
-        amountOutMinimum: minAmountOut,
-        limitSqrtPrice: 0n // 0 = no price limit
-      };
-
       if (isFromNative) {
-        // Native SOMI in → SwapRouter wraps automatically
+        // Native SOMI → ERC-20 (single TX: fee + swap)
         if (isToNative) {
           throw new Error('Cannot swap SOMI to SOMI');
         }
-        swapTx = await routerContract.exactInputSingle(swapParams, { value: amountIn });
-      } else if (isToNative) {
-        // ERC20 → native SOMI: use multicall to swap + unwrap
-        const swapData = routerContract.interface.encodeFunctionData('exactInputSingle', [swapParams]);
-        const unwrapData = routerContract.interface.encodeFunctionData('unwrapWNativeToken', [minAmountOut, userAddress]);
-        swapTx = await routerContract.multicall([swapData, unwrapData]);
+        swapTx = await feeRouter.swapNativeToToken(
+          tokenOutAddress,
+          SWAP_CONFIG.quickswap.poolDeployer,
+          deadline,
+          minAmountOut,
+          0n,
+          { value: totalAmountIn }
+        );
       } else {
-        // ERC20 → ERC20
-        swapTx = await routerContract.exactInputSingle(swapParams);
+        // ERC-20 → ERC-20 or ERC-20 → native SOMI (single TX: fee + swap + optional unwrap)
+        swapTx = await feeRouter.swapTokenToToken(
+          tokenInAddress,
+          tokenOutAddress,
+          SWAP_CONFIG.quickswap.poolDeployer,
+          deadline,
+          totalAmountIn,
+          minAmountOut,
+          0n,
+          isToNative    // unwrapToNative
+        );
       }
 
       const receipt = await swapTx.wait();
@@ -710,12 +716,18 @@ class SwapServiceClass {
       try {
         const fromDecimals = this.getDecimals(fromToken === 'SOMI' ? 'SOMI' : fromToken);
         const toDecimals = this.getDecimals(toToken === 'SOMI' ? 'SOMI' : toToken);
-        const quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, amount, fromDecimals);
+
+        // Quote with fee-adjusted amount (user pays 2.5% platform fee)
+        const platformFeeRate = SWAP_CONFIG.settings.platformFee; // 0.025
+        const netAmount = (parseFloat(amount) * (1 - platformFeeRate)).toString();
+        const quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, netAmount, fromDecimals);
         const outputAmount = ethers.formatUnits(quoteResult.amountOut, toDecimals);
-        const rate = (parseFloat(outputAmount) / parseFloat(amount)).toFixed(4);
-        // Fee from Algebra is in hundredths of a bip: 3000 = 0.3%
-        const feePercent = Number(quoteResult.fee) / 1000000;
-        const feeAmount = (parseFloat(amount) * feePercent).toFixed(4);
+        const rate = (parseFloat(outputAmount) / parseFloat(netAmount)).toFixed(4);
+        // Platform fee amount in input token
+        const platformFee = (parseFloat(amount) * platformFeeRate).toFixed(4);
+        // AMM fee from Algebra (hundredths of bip: 3000 = 0.3%)
+        const ammFeePercent = Number(quoteResult.fee) / 1000000;
+        const ammFee = (parseFloat(netAmount) * ammFeePercent).toFixed(4);
 
         return {
           fromToken,
@@ -724,7 +736,8 @@ class SwapServiceClass {
           outputAmount: parseFloat(outputAmount).toFixed(4),
           rate,
           priceImpact: '< 0.5%',
-          fee: feeAmount,
+          fee: ammFee,
+          platformFee,
           estimated: false
         };
       } catch (quoteError) {
@@ -738,8 +751,11 @@ class SwapServiceClass {
         }
         estimatedRate = estimatedRate || 1.0;
 
-        const outputAmount = (parseFloat(amount) * estimatedRate * (1 - SWAP_CONFIG.settings.fee)).toFixed(4);
-        const feeAmount = (parseFloat(amount) * SWAP_CONFIG.settings.fee).toFixed(4);
+        const platformFeeRate = SWAP_CONFIG.settings.platformFee;
+        const netAmount = parseFloat(amount) * (1 - platformFeeRate);
+        const outputAmount = (netAmount * estimatedRate * (1 - SWAP_CONFIG.settings.fee)).toFixed(4);
+        const feeAmount = (netAmount * SWAP_CONFIG.settings.fee).toFixed(4);
+        const platformFee = (parseFloat(amount) * platformFeeRate).toFixed(4);
 
         return {
           fromToken,
@@ -749,6 +765,7 @@ class SwapServiceClass {
           rate: estimatedRate.toFixed(4),
           priceImpact: '< 10%',
           fee: feeAmount,
+          platformFee,
           estimated: true
         };
       }
