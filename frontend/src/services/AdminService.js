@@ -164,6 +164,17 @@ class AdminServiceClass {
     const tx = await this.questBadge.withdraw(account, amountWei);
     return await tx.wait();
   }
+
+  /**
+   * Set Quest Badge mint price (owner only).
+   * Pass human-readable SOMI amount (e.g. 5, 0.1); wei is computed via parseEther.
+   */
+  async setQuestBadgeMintPrice(amountSomi) {
+    await this.ensureContracts();
+    const amountWei = ethers.parseEther(amountSomi.toString());
+    const tx = await this.questBadge.setMintPrice(amountWei);
+    return await tx.wait();
+  }
 }
 
 export const AdminService = new AdminServiceClass();

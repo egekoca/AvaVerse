@@ -63,7 +63,7 @@ export class AdminModal {
               <button type="button" class="admin-percent-btn" data-percent="100">100%</button>
             </div>
           </div>
-          <button type="button" class="primary-btn admin-withdraw-btn" data-action="withdraw-voidrun">
+          <button type="button" class="primary-btn admin-action-btn admin-withdraw-btn" data-action="withdraw-voidrun">
             <span class="btn-text">WITHDRAW VOIDRUN FUNDS</span>
             <span class="btn-loader hidden">⏳</span>
           </button>
@@ -89,6 +89,20 @@ export class AdminModal {
             </span>
           </div>
           <div class="admin-row">
+            <span class="admin-label">Set Mint Price (SOMI)</span>
+            <div class="admin-input-with-token">
+              <input type="text" inputmode="decimal" id="admin-questbadge-newprice" class="admin-input" placeholder="e.g. 5" />
+              <span class="admin-input-token">
+                <img src="/somniablack.png" alt="SOMI" class="admin-token-icon" />
+                <span class="admin-token-label">SOMI</span>
+              </span>
+            </div>
+          </div>
+          <button type="button" class="primary-btn admin-action-btn admin-set-price-btn" data-action="set-questbadge-price">
+            <span class="btn-text">SET MINT PRICE</span>
+            <span class="btn-loader hidden">⏳</span>
+          </button>
+          <div class="admin-row admin-block-sep">
             <span class="admin-label">Withdraw Amount</span>
             <div class="admin-input-with-token">
               <input type="number" min="0" step="0.01" id="admin-questbadge-amount" class="admin-input" placeholder="0.00" />
@@ -107,7 +121,7 @@ export class AdminModal {
               <button type="button" class="admin-percent-btn" data-percent="100">100%</button>
             </div>
           </div>
-          <button type="button" class="primary-btn admin-withdraw-btn" data-action="withdraw-questbadge">
+          <button type="button" class="primary-btn admin-action-btn admin-withdraw-btn" data-action="withdraw-questbadge">
             <span class="btn-text">WITHDRAW QUEST BADGE FUNDS</span>
             <span class="btn-loader hidden">⏳</span>
           </button>
@@ -139,6 +153,9 @@ export class AdminModal {
     this.element.querySelector('[data-action="withdraw-questbadge"]').addEventListener('click', () =>
       this.handleWithdraw('questbadge')
     );
+    this.element.querySelector('[data-action="set-questbadge-price"]').addEventListener('click', () =>
+      this.handleSetMintPrice()
+    );
 
     // Percent buttons
     this.element.querySelectorAll('.admin-percent-btn').forEach((btn) => {
@@ -150,6 +167,7 @@ export class AdminModal {
     if (this.isOpen) return;
     this.isOpen = true;
     this.backdrop.classList.remove('hidden');
+    document.body.classList.add('admin-panel-open');
     await this.applyPermissions(account);
     await this.refresh();
   }
@@ -157,6 +175,7 @@ export class AdminModal {
   close() {
     this.isOpen = false;
     this.backdrop.classList.add('hidden');
+    document.body.classList.remove('admin-panel-open');
   }
 
   switchTab(tab) {
@@ -198,10 +217,16 @@ export class AdminModal {
         const canViewQuestBadge = perms.canViewQuestBadge;
         questTab.classList.toggle('hidden', !canViewQuestBadge);
         questPanel.classList.toggle('hidden', !canViewQuestBadge);
+        const canSetPrice = perms.canWithdrawQuestBadge;
+        const setPriceBtn = this.element.querySelector('[data-action="set-questbadge-price"]');
         if (questBtn) {
           const canWithdraw = perms.canWithdrawQuestBadge;
           questBtn.disabled = !canWithdraw;
           questBtn.classList.toggle('admin-withdraw-btn--disabled', !canWithdraw);
+        }
+        if (setPriceBtn) {
+          setPriceBtn.disabled = !canSetPrice;
+          setPriceBtn.classList.toggle('admin-withdraw-btn--disabled', !canSetPrice);
         }
       }
 
@@ -244,6 +269,47 @@ export class AdminModal {
     } catch (error) {
       console.error('Failed to load admin balances:', error);
       NotificationManager.showMessage('Failed to load admin balances', 'error');
+    }
+  }
+
+  async handleSetMintPrice() {
+    if (!this.permissions || !this.permissions.canWithdrawQuestBadge) {
+      NotificationManager.showMessage('Only the contract owner can set the mint price.', 'error');
+      return;
+    }
+    const inputEl = this.element.querySelector('#admin-questbadge-newprice');
+    const raw = (inputEl?.value ?? '').trim().replace(/,/g, '.');
+    if (!raw) {
+      NotificationManager.showMessage('Enter the new mint price (e.g. 5 for 5 SOMI).', 'warning');
+      return;
+    }
+    const num = parseFloat(raw);
+    if (!Number.isFinite(num) || num < 0) {
+      NotificationManager.showMessage('Enter a valid non-negative number.', 'warning');
+      return;
+    }
+    const btn = this.element.querySelector('[data-action="set-questbadge-price"]');
+    const btnText = btn?.querySelector('.btn-text');
+    const btnLoader = btn?.querySelector('.btn-loader');
+    const originalText = btnText?.textContent ?? '';
+    if (btnText) btnText.classList.add('hidden');
+    if (btnLoader) btnLoader.classList.remove('hidden');
+    if (btn) btn.disabled = true;
+    try {
+      await AdminService.setQuestBadgeMintPrice(raw);
+      NotificationManager.showMessage('Mint price updated.', 'success');
+      if (inputEl) inputEl.value = '';
+      await this.refresh();
+    } catch (error) {
+      console.error('Set mint price failed:', error);
+      NotificationManager.showMessage(error?.message ?? 'Failed to set mint price.', 'error');
+    } finally {
+      if (btnText) {
+        btnText.classList.remove('hidden');
+        btnText.textContent = originalText;
+      }
+      if (btnLoader) btnLoader?.classList.add('hidden');
+      if (btn) btn.disabled = false;
     }
   }
 

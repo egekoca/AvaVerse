@@ -3032,7 +3032,7 @@ body.leaderboard-modal-open {
 }
 
 .admin-modal-body {
-  padding: 12px 14px 14px;
+  padding: 14px 16px 16px;
 }
 
 .admin-panel.hidden {
@@ -3043,8 +3043,19 @@ body.leaderboard-modal-open {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-size: 0.8rem;
+  gap: 10px;
+}
+
+.admin-panel .admin-row:last-of-type {
+  margin-bottom: 0;
+}
+
+.admin-block-sep {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .admin-label {
@@ -3057,8 +3068,8 @@ body.leaderboard-modal-open {
 }
 
 .admin-input {
-  width: 140px;
-  padding: 4px 6px;
+  width: 120px;
+  padding: 6px 8px;
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(0, 0, 0, 0.6);
@@ -3067,10 +3078,22 @@ body.leaderboard-modal-open {
   font-size: 0.8rem;
 }
 
-.admin-withdraw-btn {
+/* Admin panel action buttons: compact, consistent size */
+.admin-action-btn {
   width: 100%;
-  margin-top: 4px;
-  font-size: 0.8rem;
+  padding: 10px 12px;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+}
+
+.admin-withdraw-btn {
+  margin-top: 8px;
+}
+
+.admin-action-btn.admin-withdraw-btn--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .admin-token {
@@ -3093,7 +3116,13 @@ body.leaderboard-modal-open {
 .admin-input-with-token {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-label + .admin-input-with-token,
+.admin-row .admin-value {
+  flex-shrink: 0;
 }
 
 .admin-input-token {
@@ -3112,23 +3141,25 @@ body.leaderboard-modal-open {
 }
 
 .admin-percent-row {
-  margin-top: 4px;
+  margin-top: 6px;
+  margin-bottom: 2px;
 }
 
 .admin-percent-group {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 .admin-percent-btn {
-  padding: 2px 6px;
+  padding: 5px 10px;
+  min-width: 2.5rem;
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.3);
   background: rgba(0, 0, 0, 0.6);
   color: rgba(255, 255, 255, 0.8);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   cursor: pointer;
   font-family: 'Courier New', monospace;
   transition: all 0.15s ease;
@@ -3813,6 +3844,13 @@ body.market-modal-open .daily-quest {
 
 /* When XP leaderboard modal is open, hide quests completely */
 body.leaderboard-modal-open .daily-quest {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* When admin panel is open, hide quests completely */
+body.admin-panel-open .daily-quest {
   visibility: hidden;
   pointer-events: none;
   opacity: 0;
