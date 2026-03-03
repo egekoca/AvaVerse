@@ -1151,6 +1151,19 @@ export class VoidRunHandler {
     }
   }
 
+  /**
+   * Refresh the Void Run leaderboard (e.g. after game ends so user sees updated rank and net profit).
+   * No-op if leaderboard elements are not in the current view.
+   */
+  refreshVoidRunLeaderboard() {
+    const leaderboardListEl = this.modal?.bodyEl?.querySelector('#voidrun-leaderboard-list');
+    const lbRangeEl = this.modal?.bodyEl?.querySelector('#voidrun-lb-range');
+    if (!leaderboardListEl) return;
+    const activeTab = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active');
+    const period = (activeTab?.dataset?.lbPeriod) || 'all';
+    loadLeaderboardInto(leaderboardListEl, lbRangeEl || null, period);
+  }
+
   /** Re-render board and controls in place (after tile click, cashout, lose, shuffle). @param {string} [message] - optional message to show in #voidrun-board-msg after render */
   renderBoardInPlace(message = '') {
     const gameData = this.voidrunGameData;
@@ -1463,6 +1476,7 @@ export class VoidRunHandler {
           this.gameHandler.refreshGameHouseBalanceWithDelta(-betEth);
         }
         this.renderBoardInPlace();
+        this.refreshVoidRunLeaderboard();
         return;
       }
 
@@ -1579,6 +1593,7 @@ export class VoidRunHandler {
       if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
         this.gameHandler.refreshGameHouseBalanceWithDelta(profitSomi);
       }
+      this.refreshVoidRunLeaderboard();
     } catch (e) {
       console.error('Cash out error:', e);
       const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');

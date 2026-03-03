@@ -104,13 +104,44 @@ export class SoundManager {
   }
 
   /**
-   * Payout: para sesi – plays public/moneysound.mp3 (e.g. on Void Run cashout).
+   * Coin flip spin: short metallic tick while coin is spinning (loop this every ~400ms).
+   */
+  static playCoinSpinSound(volume = 0.35) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const duration = 0.08;
+      const sampleRate = ctx.sampleRate;
+      const numSamples = Math.floor(duration * sampleRate);
+      const buffer = ctx.createBuffer(1, numSamples, sampleRate);
+      const data = buffer.getChannelData(0);
+      const freq = 720;
+      const gain = volume * 0.5;
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        const envelope = Math.exp(-t * 60);
+        data[i] = Math.sin(2 * Math.PI * freq * t) * envelope * gain;
+      }
+      this.playBuffer(ctx, buffer, Math.min(1, volume));
+    } catch (e) {
+      console.warn('Coin spin sound failed:', e);
+    }
+  }
+
+  /**
+   * Payout: para sesi – plays public/moneysound.mp3 (e.g. on Void Run cashout, Coinflip win).
    */
   static playPayoutCoinsSound(volume = 0.6) {
     try {
-      const audio = new Audio('/moneysound.mp3');
+      const base = typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL
+        ? import.meta.env.BASE_URL.replace(/\/$/, '')
+        : '';
+      const audio = new Audio(`${base}/moneysound.mp3`);
       audio.volume = Math.max(0, Math.min(1, volume));
-      audio.play().catch((err) => console.warn('Payout sound failed:', err));
+      const play = () => audio.play().catch((err) => {
+        console.warn('Payout sound failed:', err);
+        setTimeout(() => audio.play().catch(() => {}), 100);
+      });
+      play();
     } catch (error) {
       console.warn('Payout sound failed:', error);
     }

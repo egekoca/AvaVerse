@@ -243,11 +243,10 @@ export class GameHandler {
           transition: transform 0.3s;
         }
         .coin-display.flipping {
-          animation: coinFlip 1s ease-in-out;
+          animation: coinFlip 0.6s linear infinite;
         }
         @keyframes coinFlip {
           0% { transform: rotateY(0deg); }
-          50% { transform: rotateY(180deg) scale(1.2); }
           100% { transform: rotateY(360deg); }
         }
         .coin-result {
@@ -323,7 +322,6 @@ export class GameHandler {
           <div class="coin-game-container">
             <div class="coin-display" id="coin-display">🪙</div>
             <div class="coin-result" id="coin-result">Choose Heads or Tails</div>
-            <div id="coin-tx" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;"></div>
             <div class="coin-buttons">
               <button class="coin-btn" data-action="flip-heads">HEADS</button>
               <button class="coin-btn" data-action="flip-tails">TAILS</button>
@@ -552,6 +550,7 @@ export class GameHandler {
 
       coinDisplay.classList.add('flipping');
       coinResult.textContent = 'Flipping...';
+      const spinSoundInterval = setInterval(() => SoundManager.playCoinSpinSound(0.35), 380);
 
       (async () => {
         try {
@@ -634,24 +633,15 @@ export class GameHandler {
             createData.serverSignature,
             { value: betWei }
           );
-          // show tx link immediately
-          const txEl = this.modal.bodyEl.querySelector('#coin-tx');
-          if (txEl) {
-            const short = `${tx.hash.slice(0,10)}...`;
-            txEl.innerHTML = `Create tx: <a href="${NETWORK_CONFIG.blockExplorer}/tx/${tx.hash}" target="_blank" rel="noopener noreferrer">${short}</a>`;
-          }
-          coinResult.textContent = 'Confirming transaction...';
+          coinResult.textContent = 'Flipping...';
           const receipt = await tx.wait();
           if (!receipt || receipt.status !== 1) {
             coinResult.textContent = 'Transaction failed.';
-            if (txEl) txEl.innerHTML += ' — failed';
             isFlipping = false;
             headsBtn.disabled = false;
             tailsBtn.disabled = false;
             coinDisplay.classList.remove('flipping');
             return;
-          } else {
-            if (txEl) txEl.innerHTML += ' — confirmed';
           }
 
           // 3) Get onChainGameId
@@ -664,10 +654,8 @@ export class GameHandler {
           // 4) Ask backend to resolve (deterministic result, server will sign cashOut or lost)
           const resolveData = await COINFLIP_SERVICE.resolveGame(createData.preliminaryGameId, walletAddress, onChainGameId.toString());
 
-          const txEl2 = this.modal.bodyEl.querySelector('#coin-tx');
           if (resolveData.won) {
-            // call cashOut on contract
-            coinResult.textContent = `You win! Finalizing payout...`;
+            coinResult.textContent = 'Flipping...';
             const cashTx = await contract.cashOut(
               BigInt(onChainGameId),
               BigInt(resolveData.payoutAmount),
@@ -676,15 +664,13 @@ export class GameHandler {
               BigInt(resolveData.deadline),
               resolveData.serverSignature
             );
-            if (txEl2) {
-              const short2 = `${cashTx.hash.slice(0,10)}...`;
-              txEl2.innerHTML += `<br/>Cashout tx: <a href="${NETWORK_CONFIG.blockExplorer}/tx/${cashTx.hash}" target="_blank" rel="noopener noreferrer">${short2}</a>`;
-            }
             const cashRec = await cashTx.wait();
             if (cashRec && cashRec.status === 1) {
+              clearInterval(spinSoundInterval);
+              SoundManager.playPayoutCoinsSound(0.65);
+              await new Promise((r) => setTimeout(r, 120));
               coinResult.textContent = `YOU WIN! Result: ${JSON.parse(resolveData.gameState).result}`;
               coinResult.style.color = '#00ff00';
-              SoundManager.playActionSuccessSound('game');
               try {
                 await ProfileService.addXP(walletAddress, 30);
                 NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
@@ -694,14 +680,20 @@ export class GameHandler {
               const payoutWei = BigInt(resolveData.payoutAmount);
               const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
               await this.refreshGameHouseBalanceWithDelta(profitSomi);
+              const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
+              loadCoinLeaderboard(coinLbPeriod);
             } else {
+              clearInterval(spinSoundInterval);
               coinResult.textContent = 'Payout transaction failed.';
               coinResult.style.color = '#ffcc00';
             }
           } else {
             // Loss — no on-chain TX needed, backend already recorded the result
+            clearInterval(spinSoundInterval);
+            await new Promise((r) => setTimeout(r, 120));
             coinResult.textContent = `YOU LOSE! Result: ${JSON.parse(resolveData.gameState).result}`;
             coinResult.style.color = '#ff0000';
+            SoundManager.playDeathSound();
             try {
               await ProfileService.addXP(walletAddress, 10);
               NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
@@ -710,6 +702,8 @@ export class GameHandler {
             }
             const lossSomi = -Number(ethers.formatEther(betWei));
             await this.refreshGameHouseBalanceWithDelta(lossSomi);
+            const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
+            loadCoinLeaderboard(coinLbPeriod);
           }
 
           // Update stats (quest activity is already logged by backend resolve endpoint)
@@ -725,6 +719,7 @@ export class GameHandler {
           coinResult.textContent = isUserRejected ? 'User rejected' : (e?.message || 'Coin flip failed');
           coinResult.style.color = '#ffcc00';
         } finally {
+          clearInterval(spinSoundInterval);
           isFlipping = false;
           headsBtn.disabled = false;
           tailsBtn.disabled = false;
