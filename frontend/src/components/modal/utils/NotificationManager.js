@@ -4,11 +4,12 @@
  */
 export class NotificationManager {
   /**
-   * Show XP notification popup
+   * Show XP notification popup (bottom-right, same as other buildings).
    * @param {string} actionName - Action name (e.g., "SWAP COMPLETED")
    * @param {number} xpAmount - XP amount to display
+   * @param {string} [accentColor] - Optional hex color for border/icon (e.g. "#ffaa00" for Game House)
    */
-  static showXPPopup(actionName, xpAmount) {
+  static showXPPopup(actionName, xpAmount, accentColor) {
     // Create notification container if it doesn't exist
     let notificationContainer = document.getElementById('xp-notification-container');
     if (!notificationContainer) {
@@ -106,6 +107,16 @@ export class NotificationManager {
         }
       `;
       document.head.appendChild(style);
+    }
+
+    if (accentColor) {
+      notification.style.borderColor = accentColor;
+      notification.style.borderLeftColor = accentColor;
+      notification.style.boxShadow = `0 4px 20px rgba(0, 0, 0, 0.5), 0 0 20px ${accentColor}40`;
+      const icon = notification.querySelector('.xp-notification-icon');
+      const amount = notification.querySelector('.xp-notification-amount');
+      if (icon) icon.style.color = accentColor;
+      if (amount) amount.style.color = accentColor;
     }
 
     notificationContainer.appendChild(notification);

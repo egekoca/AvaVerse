@@ -8,6 +8,7 @@ import { SoundManager } from '../utils/SoundManager.js';
 import * as VoidRunService from '../../../services/VoidRunService.js';
 import { SwapService } from '../../../services/SwapService.js';
 import { VoidRunHandler } from './VoidRunHandler.js';
+import { NotificationManager } from '../utils/NotificationManager.js';
 import { ethers } from 'ethers';
 import COINFLIP_SERVICE from '../../../services/CoinflipService.js';
 import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../../../config/voidrun.config.js';
@@ -62,15 +63,77 @@ export class GameHandler {
       }
       try {
         const balance = await SwapService.getTokenBalance('SOMI', addr);
-        const num = parseFloat(balance || '0');
-        const text = num >= 1000 ? num.toFixed(0) : num >= 1 ? num.toFixed(2) : num >= 0.01 ? num.toFixed(4) : num.toFixed(6);
+        const text = this.formatBalanceText(balance);
         this.modal.setHeaderCenter(
-          `<span class="modal-header-balance-wrap"><img src="/SomniaNoBackGround.png" alt="Somnia" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span class="somi-balance">${text} SOMI</span></span>`
+          `<span class="modal-header-balance-wrap"><img src="/SomniaNoBackGround.png" alt="Somnia" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span id="game-house-balance" class="somi-balance">${text} SOMI</span></span>`
         );
       } catch (e) {
         this.modal.setHeaderCenter('');
       }
     })();
+  }
+
+  /**
+   * Format balance number for display (same logic as initUI).
+   */
+  formatBalanceText(balanceStr) {
+    const num = parseFloat(balanceStr || '0');
+    return num >= 1000 ? num.toFixed(0) : num >= 1 ? num.toFixed(2) : num >= 0.01 ? num.toFixed(4) : num.toFixed(6);
+  }
+
+  /**
+   * Refresh Game House header balance and show win/loss delta animation.
+   * Call after Void Run or Coin Flip ends. Delta: profit (positive) or loss (negative) in SOMI.
+   * @param {number} deltaSomi - Profit (e.g. 1.05) or loss (e.g. -1) in SOMI
+   */
+  async refreshGameHouseBalanceWithDelta(deltaSomi) {
+    const addr = this.modal?.walletAddress;
+    const modalEl = document.getElementById('game-modal');
+    const centerEl = modalEl?.querySelector('#modal-header-center');
+    if (!addr || !centerEl) return;
+
+    const wrap = centerEl.querySelector('.modal-header-balance-wrap');
+    if (!wrap) return;
+
+    const balanceSpan = wrap.querySelector('.somi-balance, #game-house-balance');
+    const currentText = balanceSpan?.textContent?.trim() || '0 SOMI';
+    const currentNum = parseFloat(currentText.replace(/\s*SOMI$/, '')) || 0;
+    const optimistic = Math.max(0, currentNum + deltaSomi);
+    const displayBalance = this.formatBalanceText(String(optimistic));
+
+    const isWin = deltaSomi > 0;
+    const abs = Math.abs(deltaSomi);
+    let formattedAbs;
+    if (abs >= 1) {
+      formattedAbs = abs.toFixed(2);
+    } else if (abs >= 0.01) {
+      formattedAbs = abs.toFixed(4);
+    } else {
+      formattedAbs = abs.toFixed(6);
+    }
+    const deltaStr = `${isWin ? '+' : '-'}${formattedAbs}`;
+    const deltaClass = isWin ? 'game-house-balance-delta game-house-balance-delta--win' : 'game-house-balance-delta game-house-balance-delta--loss';
+
+    const newHtml = `<span class="modal-header-balance-wrap"><img src="/SomniaNoBackGround.png" alt="Somnia" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span id="game-house-balance" class="somi-balance">${displayBalance} SOMI</span> <span class="${deltaClass}">${deltaStr} SOMI</span></span>`;
+    this.modal.setHeaderCenter(newHtml);
+
+    const removeDelta = () => {
+      const w = document.getElementById('game-modal')?.querySelector('#modal-header-center .modal-header-balance-wrap');
+      const deltaSpan = w?.querySelector('.game-house-balance-delta');
+      if (deltaSpan) deltaSpan.remove();
+    };
+
+    setTimeout(async () => {
+      try {
+        const balance = await SwapService.getTokenBalance('SOMI', addr);
+        const text = this.formatBalanceText(balance);
+        const span = document.getElementById('game-modal')?.querySelector('#game-house-balance');
+        if (span) span.textContent = `${text} SOMI`;
+      } catch (e) {
+        console.warn('Game House balance refresh failed', e);
+      }
+      removeDelta();
+    }, 2800);
   }
 
   /**
@@ -622,6 +685,15 @@ export class GameHandler {
               coinResult.textContent = `YOU WIN! Result: ${JSON.parse(resolveData.gameState).result}`;
               coinResult.style.color = '#00ff00';
               SoundManager.playActionSuccessSound('game');
+              try {
+                await ProfileService.addXP(walletAddress, 30);
+                NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
+              } catch (xpErr) {
+                console.warn('Coin Flip XP grant failed:', xpErr);
+              }
+              const payoutWei = BigInt(resolveData.payoutAmount);
+              const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
+              await this.refreshGameHouseBalanceWithDelta(profitSomi);
             } else {
               coinResult.textContent = 'Payout transaction failed.';
               coinResult.style.color = '#ffcc00';
@@ -630,6 +702,14 @@ export class GameHandler {
             // Loss — no on-chain TX needed, backend already recorded the result
             coinResult.textContent = `YOU LOSE! Result: ${JSON.parse(resolveData.gameState).result}`;
             coinResult.style.color = '#ff0000';
+            try {
+              await ProfileService.addXP(walletAddress, 10);
+              NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
+            } catch (xpErr) {
+              console.warn('Coin Flip loss XP grant failed:', xpErr);
+            }
+            const lossSomi = -Number(ethers.formatEther(betWei));
+            await this.refreshGameHouseBalanceWithDelta(lossSomi);
           }
 
           // Update stats (quest activity is already logged by backend resolve endpoint)

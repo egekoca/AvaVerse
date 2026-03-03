@@ -2269,6 +2269,34 @@ body.leaderboard-modal-open {
   text-shadow: 0 0 8px rgba(255, 170, 0, 0.3);
 }
 
+.game-house-balance-delta {
+  margin-left: 8px;
+  font-weight: 700;
+  font-size: 0.95em;
+  animation: game-house-delta-in 0.4s ease-out;
+}
+
+.game-house-balance-delta--win {
+  color: #00ff64;
+  text-shadow: 0 0 10px rgba(0, 255, 100, 0.6);
+}
+
+.game-house-balance-delta--loss {
+  color: #ff4444;
+  text-shadow: 0 0 8px rgba(255, 68, 68, 0.5);
+}
+
+@keyframes game-house-delta-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .modal-header-actions {
   display: flex;
   align-items: center;

@@ -5,8 +5,10 @@
 import { ethers } from 'ethers';
 import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../../../config/voidrun.config.js';
 import * as VoidRunService from '../../../services/VoidRunService.js';
+import { ProfileService } from '../../../services/ProfileService.js';
 import { shuffle as localShuffle } from '../../../utils/voidrunShuffle.js';
 import { SoundManager } from '../utils/SoundManager.js';
+import { NotificationManager } from '../utils/NotificationManager.js';
 
 
 /**
@@ -1007,35 +1009,60 @@ export class VoidRunHandler {
     }).join('');
   }
 
+  /**
+   * Normalize bet amount from gameData to ETH (number). Handles wei string, ETH string (e.g. "1", "5"), decimal string, and fallback.
+   * UI and launch pass betAmount as ETH string ("1", "5", "10"); API/resume may pass wei string (long integer).
+   * @param {Object} gameData - May have betAmount or bet_amount
+   * @returns {number} Bet in SOMI (ETH)
+   */
+  normalizeBetToEth(gameData) {
+    const raw = gameData?.betAmount ?? gameData?.bet_amount;
+    const fallback = parseFloat(String(this.lastBetAmount || '1')) || 1;
+    let betEth = 0;
+    try {
+      if (typeof raw === 'string' && /^[0-9]+$/.test(raw)) {
+        // Long integer string (e.g. 18+ digits) = wei; short string (e.g. "1", "5") = already in ETH
+        const isWei = raw.length >= 18;
+        betEth = isWei ? parseFloat(ethers.formatEther(raw)) : parseFloat(raw);
+      } else if (typeof raw === 'number' && Number.isFinite(raw)) {
+        betEth = raw;
+      } else {
+        betEth = parseFloat(String(raw ?? '').replace(/,/g, '.'));
+      }
+    } catch (e) {
+      betEth = 0;
+    }
+    if (!Number.isFinite(betEth) || betEth <= 0) return fallback;
+    return betEth;
+  }
+
+  /** Payout in SOMI = bet × multiplier. Ensures display is never 0 when multiplier is valid. */
+  getPayoutSomi(gameData, gameState, rows) {
+    const currentRowIndex = gameState.currentRow;
+    const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
+    const betEth = this.normalizeBetToEth(gameData);
+    const payout = betEth * cashOutMultiplier;
+    return { betEth, cashOutMultiplier, payoutSomi: payout > 0 ? payout : betEth * cashOutMultiplier };
+  }
+
+  /** Format payout SOMI for display (bet × multiplier). */
+  formatPayoutSomi(payoutSomi) {
+    if (!Number.isFinite(payoutSomi) || payoutSomi < 0) return '0.00';
+    return payoutSomi >= 0.01 ? payoutSomi.toFixed(2) : payoutSomi >= 0.0001 ? payoutSomi.toFixed(4) : payoutSomi.toFixed(6);
+  }
+
   /** Build controls HTML for in-panel (playing / won / lost). */
   buildPanelControlsHtml(gameData, gameState, allowNew = true) {
     const gameConfig = typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig;
     const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
+    const { cashOutMultiplier, payoutSomi } = this.getPayoutSomi(gameData, gameState, rows);
     const currentRowIndex = gameState.currentRow;
-    const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
-    // Normalize bet amount to ETH float (handle wei strings)
-    let betEth = 0;
-    try {
-      if (typeof gameData.betAmount === 'string' && /^[0-9]+$/.test(gameData.betAmount)) {
-        // wei string
-        betEth = parseFloat(ethers.formatEther(gameData.betAmount));
-      } else {
-        betEth = parseFloat(String(gameData.betAmount || '0.001'));
-      }
-    } catch (e) {
-      try {
-        betEth = parseFloat(String(gameData.betAmount || '0.001'));
-      } catch (ee) {
-        betEth = 0.001;
-      }
-    }
-    const payoutAmount = betEth * cashOutMultiplier;
     const isFirstStep = currentRowIndex === 0;
     const isGameOverWon = !!this.isGameOverWon;
     const isGameOverLost = !!this.isGameOverLost;
 
     if (isGameOverWon) {
-      const payoutText = payoutAmount >= 0.0001 ? payoutAmount.toFixed(4) : payoutAmount.toFixed(6);
+      const payoutText = this.formatPayoutSomi(payoutSomi);
       return `
         <div class="voidrun-lastgame-won" role="alert">
           <span class="voidrun-lastgame-won-icon">🏆</span>
@@ -1055,10 +1082,11 @@ export class VoidRunHandler {
         </div>
       `;
     }
+    const payoutText = this.formatPayoutSomi(payoutSomi);
     return `
       <div id="voidrun-board-msg" class="voidrun-msg" style="display: none;"></div>
       <div class="voidrun-cashout-section">
-        <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x · ${payoutAmount.toFixed(4)} SOMI</div>
+        <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x · ${payoutText} SOMI</div>
         <button type="button" class="voidrun-cashout ${isFirstStep ? 'voidrun-cashout--disabled' : ''}" id="voidrun-cashout-btn" ${this.cashingOut || isFirstStep ? 'disabled' : ''}>CASH OUT</button>
       </div>
     `;
@@ -1198,20 +1226,8 @@ export class VoidRunHandler {
     const walletAddress = gameData._playerAddress || this.modal.walletAddress;
     const gameConfig = typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig;
     const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
+    const { cashOutMultiplier, payoutSomi } = this.getPayoutSomi(gameData, gameState, rows);
     const currentRowIndex = gameState.currentRow;
-    const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
-    // Normalize bet amount to ETH float (handle wei strings)
-    let betEth = 0;
-    try {
-      if (typeof gameData.betAmount === 'string' && /^[0-9]+$/.test(gameData.betAmount)) {
-        betEth = parseFloat(ethers.formatEther(gameData.betAmount));
-      } else {
-        betEth = parseFloat(String(gameData.betAmount || '0.001'));
-      }
-    } catch (e) {
-      try { betEth = parseFloat(String(gameData.betAmount || '0.001')); } catch (ee) { betEth = 0.001; }
-    }
-    const payoutAmount = betEth * cashOutMultiplier;
     const isFirstStep = currentRowIndex === 0;
     const revealedRows = this.revealedRows instanceof Map ? this.revealedRows : new Map();
     const isGameOverLost = !!this.isGameOverLost;
@@ -1326,7 +1342,7 @@ export class VoidRunHandler {
           <div id="voidrun-board-rows">${rowsHtml}</div>
           <div id="voidrun-board-msg" class="voidrun-msg" style="display: none;"></div>
           <div class="voidrun-cashout-section">
-          <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x <span>·</span> ${payoutAmount >= 0.0001 ? payoutAmount.toFixed(4) : payoutAmount.toFixed(6)} SOMI</div>
+          <div class="voidrun-payout-display">${cashOutMultiplier.toFixed(2)}x <span>·</span> ${this.formatPayoutSomi(payoutSomi)} SOMI</div>
             <button type="button" class="voidrun-cashout ${isFirstStep ? 'voidrun-cashout--disabled' : ''}" id="voidrun-cashout-btn" ${this.cashingOut || isFirstStep ? 'disabled' : ''}>CASH OUT</button>
           </div>
         `}
@@ -1436,6 +1452,16 @@ export class VoidRunHandler {
           console.error('Lose finalization error', e);
           setMsg(e?.message || 'Finalize failed');
         }
+        try {
+          await ProfileService.addXP(playerAddr, 10);
+          NotificationManager.showXPPopup('VOID RUN', 10, '#ffaa00');
+        } catch (xpErr) {
+          console.warn('Void Run loss XP grant failed:', xpErr);
+        }
+        const betEth = this.normalizeBetToEth(gameData);
+        if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
+          this.gameHandler.refreshGameHouseBalanceWithDelta(-betEth);
+        }
         this.renderBoardInPlace();
         return;
       }
@@ -1543,6 +1569,16 @@ export class VoidRunHandler {
       this.isGameOver = true;
       SoundManager.playPayoutCoinsSound(0.65);
       this.renderBoardInPlace();
+      try {
+        await ProfileService.addXP(walletAddress, 30);
+        NotificationManager.showXPPopup('VOID RUN WIN', 30, '#ffaa00');
+      } catch (xpErr) {
+        console.warn('Void Run XP grant failed:', xpErr);
+      }
+      const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
+      if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
+        this.gameHandler.refreshGameHouseBalanceWithDelta(profitSomi);
+      }
     } catch (e) {
       console.error('Cash out error:', e);
       const msgEl = this.modal.bodyEl.querySelector('#voidrun-board-msg');
