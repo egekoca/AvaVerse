@@ -266,9 +266,9 @@ function validateBetAmount(betAmount) {
   if (betAmountBigInt < MIN_BET_WEI) {
     return { valid: false, error: `Bet amount must be at least 0.0001 SOMI (${MIN_BET_WEI.toString()} wei)` };
   }
-  const MAX_BET_WEI = BigInt('1000000000000000000');
+  const MAX_BET_WEI = BigInt('10000000000000000000');
   if (betAmountBigInt > MAX_BET_WEI) {
-    return { valid: false, error: 'Bet amount exceeds maximum limit of 1 SOMI' };
+    return { valid: false, error: 'Bet amount exceeds maximum limit of 10 SOMI' };
   }
   return { valid: true };
 }

@@ -1454,7 +1454,7 @@ export class VoidRunHandler {
     if (this.isGameOverWon || this.isGameOverLost) return;
     const currentRowIndex = gameState.currentRow;
     const cashOutMultiplier = currentRowIndex === 0 ? 1.0 : (rows[currentRowIndex - 1]?.multiplier ?? 1);
-    const betWei = ethers.parseEther(gameData.betAmount || '0.001');
+    const betWei = ethers.parseEther(gameData.betAmount);
     const multiplierScaled = Math.floor(cashOutMultiplier * 10000);
     const payoutWei = (betWei * BigInt(multiplierScaled)) / 10000n;
 
