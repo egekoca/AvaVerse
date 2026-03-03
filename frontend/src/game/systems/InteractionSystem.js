@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { ensureSomniaMainnet } from '../../utils/networkGuard.js';
+import { NotificationManager } from '../../components/modal/utils/NotificationManager.js';
 
 /**
  * Interaction System
- * Player and building interaction management
+ * Player and building interaction management.
+ * Building actions (GAME, SWAP, LEND, DOMAIN, BRIDGE, MINT) require wallet connected and Somnia Mainnet.
  */
 export class InteractionSystem {
   constructor(camera, actionButton, modal) {
@@ -86,15 +89,31 @@ export class InteractionSystem {
     if (!this.activeBuilding) return false;
 
     const building = this.activeBuilding;
-    
-    // Generate content based on building type
-    // Game (GAME), Swap (SWAP), and Lending (LEND) need wallet address
-    // Use modal.walletAddress as fallback in case InteractionSystem missed the walletConnected event (race condition)
+    const needsWallet = ['GAME', 'SWAP', 'LEND', 'DOMAIN', 'BRIDGE', 'MINT'].includes(building.type);
+
+    // Require wallet for building transactions
     const walletAddr = this.walletAddress || (this.modal && this.modal.walletAddress) || null;
+    if (needsWallet && !walletAddr) {
+      NotificationManager.showMessage('Connect your wallet to use this building.', 'warning');
+      window.dispatchEvent(new CustomEvent('requestWalletConnect'));
+      return true;
+    }
+
+    // Require Somnia Mainnet for all building actions (transactions must run on Somnia only)
+    if (needsWallet) {
+      try {
+        await ensureSomniaMainnet();
+      } catch (err) {
+        const msg = err?.message || 'Please switch to Somnia Mainnet in your wallet.';
+        NotificationManager.showMessage(msg, 'warning');
+        return true;
+      }
+    }
+
+    // Generate content based on building type
     let content;
     try {
-      if (building.type === 'GAME' || building.type === 'SWAP' || building.type === 'LEND' || building.type === 'DOMAIN' || building.type === 'BRIDGE' || building.type === 'MINT') {
-        // Try to await (works for both sync and async functions)
+      if (needsWallet) {
         const result = building.contentGenerator(walletAddr);
         content = result instanceof Promise ? await result : result;
       } else {
@@ -103,11 +122,9 @@ export class InteractionSystem {
       }
     } catch (error) {
       console.error('Error generating content:', error);
-      // Fallback to empty content or error message
       content = '<div>Error loading content. Please try again.</div>';
     }
 
-    // Open modal with type for action handling
     this.modal.open(
       building.title,
       content,

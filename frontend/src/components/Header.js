@@ -243,7 +243,10 @@ export class Header {
           // User must click Connect button to sign
         }
       });
-      window.ethereum.on('chainChanged', () => window.location.reload());
+      // Do not reload on chain change so that adding/switching to Somnia Mainnet does not refresh the page
+      window.ethereum.on('chainChanged', () => {
+        window.dispatchEvent(new CustomEvent('chainChanged'));
+      });
     }
   }
 
@@ -337,6 +340,14 @@ export class Header {
               console.warn('Failed to resolve domain name:', err);
             }
             
+            // Ensure Somnia Mainnet (building transactions require it); non-blocking on failure
+            try {
+              const { ensureSomniaMainnet } = await import('../utils/networkGuard.js');
+              await ensureSomniaMainnet();
+            } catch (e) {
+              console.warn('Somnia Mainnet check on load:', e?.message || e);
+            }
+
             // Dispatch event with full profile (includes visual_config)
             window.dispatchEvent(new CustomEvent('walletConnected', { 
               detail: { account: accounts[0], profile, somName: this.somName } 
@@ -453,9 +464,21 @@ export class Header {
       
       if (accounts.length > 0) {
         const currentAddress = accounts[0].toLowerCase();
-        this.walletConnected = true;
         this.account = accounts[0];
-        
+
+        // All building transactions must run on Somnia Mainnet – switch or add network before proceeding
+        try {
+          const { ensureSomniaMainnet } = await import('../utils/networkGuard.js');
+          await ensureSomniaMainnet();
+        } catch (networkErr) {
+          const msg = networkErr?.message || 'Please switch to Somnia Mainnet in your wallet.';
+          alert(msg);
+          this.account = null;
+          return;
+        }
+
+        this.walletConnected = true;
+
         // If we already have a valid stored token for this address, skip sign
         try {
           const { AuthService } = await import('../services/AuthService.js');
