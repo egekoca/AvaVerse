@@ -710,22 +710,28 @@ class SwapServiceClass {
         const fromDecimals = this.getDecimals(fromToken === 'SOMI' ? 'SOMI' : fromToken);
         const toDecimals = this.getDecimals(toToken === 'SOMI' ? 'SOMI' : toToken);
 
-        // Quote with fee-adjusted amount (user pays 2.5% platform fee)
-        const platformFeeRate = SWAP_CONFIG.settings.platformFee; // 0.025
-        // Use BigInt arithmetic to avoid floating-point producing more decimals
-        // than the token supports (e.g. USDC has 6 decimals)
+        // Platform fee (2.5%) deducted via BigInt to avoid floating-point
+        // rounding beyond token's decimal precision (e.g. USDC has 6 decimals)
         const amountWei = ethers.parseUnits(parseFloat(amount).toFixed(fromDecimals), fromDecimals);
         const feeWei = amountWei * 250n / 10000n;
         const netWei = amountWei - feeWei;
         const netAmount = ethers.formatUnits(netWei, fromDecimals);
         const quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, netAmount, fromDecimals);
+
+        // All calculations in BigInt — only format to string for display at the end
         const outputAmount = ethers.formatUnits(quoteResult.amountOut, toDecimals);
-        const rate = (parseFloat(outputAmount) / parseFloat(netAmount)).toFixed(4);
-        // Platform fee amount in input token
-        const platformFee = (parseFloat(amount) * platformFeeRate).toFixed(4);
+
+        // Rate: amountOut / netWei adjusted for decimal difference (4 dp precision)
+        const rateBig = quoteResult.amountOut * 10n ** BigInt(fromDecimals) * 10000n
+                      / (netWei * 10n ** BigInt(toDecimals));
+        const rate = (Number(rateBig) / 10000).toFixed(4);
+
+        // Platform fee: already computed as feeWei above
+        const platformFee = ethers.formatUnits(feeWei, fromDecimals);
+
         // AMM fee from Algebra (hundredths of bip: 3000 = 0.3%)
-        const ammFeePercent = Number(quoteResult.fee) / 1000000;
-        const ammFee = (parseFloat(netAmount) * ammFeePercent).toFixed(4);
+        const ammFeeWei = netWei * quoteResult.fee / 1_000_000n;
+        const ammFee = ethers.formatUnits(ammFeeWei, fromDecimals);
 
         return {
           fromToken,
@@ -734,8 +740,8 @@ class SwapServiceClass {
           outputAmount: parseFloat(outputAmount).toFixed(4),
           rate,
           priceImpact: '< 0.5%',
-          fee: ammFee,
-          platformFee,
+          fee: parseFloat(ammFee).toFixed(4),
+          platformFee: parseFloat(platformFee).toFixed(4),
           estimated: false
         };
       } catch (quoteError) {
