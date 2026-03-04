@@ -282,6 +282,14 @@ export async function resolve(req, res) {
         console.warn('[Coinflip] failed to log quest activity (win):', e?.message || e);
       }
 
+      // Update gamesPlayed stat server-side (not exposed to client)
+      try {
+        const user = await User.findByAddress(game.playerAddress);
+        if (user) await user.updateStat('gamesPlayed', 1);
+      } catch (e) {
+        console.warn('[Coinflip] failed to update gamesPlayed stat (win):', e?.message || e);
+      }
+
       return res.json({
         won: true,
         payoutAmount: payoutAmount.toString(),
@@ -330,6 +338,14 @@ export async function resolve(req, res) {
         });
       } catch (e) {
         console.warn('[Coinflip] failed to log quest activity (lose):', e?.message || e);
+      }
+
+      // Update gamesPlayed stat server-side (not exposed to client)
+      try {
+        const user = await User.findByAddress(game.playerAddress);
+        if (user) await user.updateStat('gamesPlayed', 1);
+      } catch (e) {
+        console.warn('[Coinflip] failed to update gamesPlayed stat (lose):', e?.message || e);
       }
 
       return res.json({

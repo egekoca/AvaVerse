@@ -706,12 +706,7 @@ export class GameHandler {
             loadCoinLeaderboard(coinLbPeriod);
           }
 
-          // Update stats (quest activity is already logged by backend resolve endpoint)
-          try {
-            await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
-          } catch (e) {
-            console.warn('Failed to update stats for coinflip', e);
-          }
+          // gamesPlayed stat is now updated server-side in coinflip resolve endpoint
 
         } catch (e) {
           console.error('Coinflip error:', e);
