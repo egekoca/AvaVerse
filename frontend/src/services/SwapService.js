@@ -719,7 +719,12 @@ class SwapServiceClass {
 
         // Quote with fee-adjusted amount (user pays 2.5% platform fee)
         const platformFeeRate = SWAP_CONFIG.settings.platformFee; // 0.025
-        const netAmount = (parseFloat(amount) * (1 - platformFeeRate)).toString();
+        // Use BigInt arithmetic to avoid floating-point producing more decimals
+        // than the token supports (e.g. USDC has 6 decimals)
+        const amountWei = ethers.parseUnits(parseFloat(amount).toFixed(fromDecimals), fromDecimals);
+        const feeWei = amountWei * 250n / 10000n;
+        const netWei = amountWei - feeWei;
+        const netAmount = ethers.formatUnits(netWei, fromDecimals);
         const quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, netAmount, fromDecimals);
         const outputAmount = ethers.formatUnits(quoteResult.amountOut, toDecimals);
         const rate = (parseFloat(outputAmount) / parseFloat(netAmount)).toFixed(4);
