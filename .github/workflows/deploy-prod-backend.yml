@@ -1,0 +1,48 @@
+name: Deploy prod (backend)
+
+on:
+  workflow_dispatch: # Manual trigger
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies (workspaces)
+        run: npm ci
+
+      - name: Copy Backend Files to Server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          source: "package.json,package-lock.json,backend/src,backend/package.json"
+          target: "${{ vars.APIFOLDER }}"
+
+      - name: Install on Server and Restart PM2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            cd ${{ vars.APIFOLDER }}
+
+            # Install prod dependencies on server
+            npm ci --omit=dev --workspace backend
+
+            # PM2 Reload / Start (ecosystem file is managed on the server)
+            pm2 restart ecosystem.config.js || pm2 start ecosystem.config.js
