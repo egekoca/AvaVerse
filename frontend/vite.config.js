@@ -17,9 +17,9 @@ export default defineConfig({
     assetsDir: 'assets'
   },
   preview: {
-    port: 3021,
+    port: 3020,
     host: true,
-    allowedHosts: ['test-app.somiverse.xyz']
+    allowedHosts: ['test-app.somiverse.xyz','app.somiverse.xyz']
   },
   test: {
     globals: true,
