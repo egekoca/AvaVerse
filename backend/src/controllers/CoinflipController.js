@@ -282,12 +282,15 @@ export async function resolve(req, res) {
         console.warn('[Coinflip] failed to log quest activity (win):', e?.message || e);
       }
 
-      // Update gamesPlayed stat server-side (not exposed to client)
+      // Update gamesPlayed stat + XP server-side (not exposed to client)
       try {
         const user = await User.findByAddress(game.playerAddress);
-        if (user) await user.updateStat('gamesPlayed', 1);
+        if (user) {
+          await user.updateStat('gamesPlayed', 1);
+          await user.addXP(30);
+        }
       } catch (e) {
-        console.warn('[Coinflip] failed to update gamesPlayed stat (win):', e?.message || e);
+        console.warn('[Coinflip] failed to update stats/XP (win):', e?.message || e);
       }
 
       return res.json({
@@ -340,12 +343,15 @@ export async function resolve(req, res) {
         console.warn('[Coinflip] failed to log quest activity (lose):', e?.message || e);
       }
 
-      // Update gamesPlayed stat server-side (not exposed to client)
+      // Update gamesPlayed stat + XP server-side (not exposed to client)
       try {
         const user = await User.findByAddress(game.playerAddress);
-        if (user) await user.updateStat('gamesPlayed', 1);
+        if (user) {
+          await user.updateStat('gamesPlayed', 1);
+          await user.addXP(10);
+        }
       } catch (e) {
-        console.warn('[Coinflip] failed to update gamesPlayed stat (lose):', e?.message || e);
+        console.warn('[Coinflip] failed to update stats/XP (lose):', e?.message || e);
       }
 
       return res.json({

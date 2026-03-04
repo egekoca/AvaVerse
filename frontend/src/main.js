@@ -156,7 +156,6 @@ async function main() {
   // Global access for debugging
   window.game = game;
   window.header = header;
-  window.profile = ProfileService;
   window.dailyQuests = dailyQuestPanel;
 }
 

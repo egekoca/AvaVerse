@@ -17,17 +17,42 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 
 class QuestServiceClass {
+  constructor() {
+    this.authService = null;
+  }
+
   /**
-   * Helper for API requests
+   * Lazy load AuthService to avoid circular dependencies
+   */
+  async getAuthService() {
+    if (!this.authService) {
+      const { AuthService } = await import('./AuthService.js');
+      this.authService = AuthService;
+    }
+    return this.authService;
+  }
+
+  /**
+   * Helper for API requests with authentication
    */
   async request(endpoint, options = {}) {
     try {
+      const authService = await this.getAuthService();
+      const token = authService.getToken();
+
+      const headers = {
+        'Content-Type': 'application/json',
+        ...options.headers
+      };
+
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       const url = `${API_URL}${endpoint}`;
       const response = await fetch(url, {
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        ...options
+        ...options,
+        headers
       });
 
       if (!response.ok) {

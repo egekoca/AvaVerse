@@ -643,9 +643,11 @@ class GearboxServiceClass {
       throw new Error('Transaction failed');
     }
 
-    // Add XP reward
-    ProfileService.addXP(userAddress, GEARBOX_CONFIG.settings.xpReward);
-    ProfileService.updateStats(userAddress, 'lendingActions');
+    // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+    ProfileService.claimReward(depositTx.hash, 'lending_deposit', {
+      tokenSymbol: actualTokenSymbol,
+      amount: amount.toString()
+    });
 
     // Dispatch success event
     window.dispatchEvent(new CustomEvent('lendingDeposited', {
@@ -974,12 +976,14 @@ class GearboxServiceClass {
       }
     }
 
-    // Add XP reward (smaller than deposit)
-    ProfileService.addXP(userAddress, Math.floor(GEARBOX_CONFIG.settings.xpReward * 0.67));
-    ProfileService.updateStats(userAddress, 'lendingActions');
-
     // Get actual WSOMI received from transaction (from events or calculate)
     const actualWSOMIReceived = previewWSOMI;
+
+    // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+    ProfileService.claimReward(withdrawTx.hash, 'lending_withdraw', {
+      tokenSymbol: actualTokenSymbol,
+      amount: ethers.formatUnits(actualWSOMIReceived, 18)
+    });
 
     // Dispatch success event
     window.dispatchEvent(new CustomEvent('lendingWithdrawn', {

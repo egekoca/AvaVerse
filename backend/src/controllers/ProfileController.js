@@ -15,6 +15,8 @@
 import { User } from '../models/User.js';
 import { formatErrorResponse, logError } from '../utils/errorMessages.js';
 import { resolvePrimaryDomain } from '../utils/domainResolver.js';
+import { verifyTransaction, recordVerifiedTransaction } from '../utils/txVerifier.js';
+import { QuestActivity } from '../models/QuestActivity.js';
 
 export class ProfileController {
   /**
@@ -445,6 +447,111 @@ export class ProfileController {
         primaryDomain: null,
         hasPrimary: false
       });
+    }
+  }
+
+  // ── Reward configuration (server-side, not exposed to client) ──
+  static REWARD_CONFIG = {
+    swap:              { xp: 50,  stat: 'swapsCompleted' },
+    wrap:              { xp: 50,  stat: 'swapsCompleted' },
+    unwrap:            { xp: 50,  stat: 'swapsCompleted' },
+    lending_deposit:   { xp: 75,  stat: 'lendingActions' },
+    lending_withdraw:  { xp: 50,  stat: 'lendingActions' },
+    nft_mint:          { xp: 0,   stat: 'nftsMinted' },
+  };
+
+  /**
+   * Claim reward for a verified on-chain transaction.
+   * Verifies the tx hash on-chain, checks dedup, grants XP + stat, logs quest activity.
+   *
+   * POST /api/profile/me/claim-reward
+   * Body: { txHash, actionType, metadata? }
+   * Requires: authenticateToken (wallet address from JWT)
+   *
+   * Response: { xp, level, stat, statValue, actionType }
+   */
+  static async claimReward(req, res) {
+    const walletAddress = req.user.walletAddress;
+    const { txHash, actionType, metadata } = req.body;
+
+    if (!txHash || !actionType) {
+      return res.status(400).json({ error: 'txHash and actionType are required' });
+    }
+
+    const rewardDef = ProfileController.REWARD_CONFIG[actionType];
+    if (!rewardDef) {
+      return res.status(400).json({ error: `Invalid actionType: ${actionType}` });
+    }
+
+    // 1. Verify transaction on-chain + dedup check
+    const verification = await verifyTransaction(txHash, walletAddress);
+    if (!verification.valid) {
+      const status = verification.error === 'Transaction already claimed' ? 409 : 400;
+      return res.status(status).json({ error: verification.error });
+    }
+
+    try {
+      const user = await User.findByAddress(walletAddress);
+      if (!user) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+
+      // 2. Grant XP
+      let updatedUser = user;
+      if (rewardDef.xp > 0) {
+        updatedUser = await user.addXP(rewardDef.xp);
+      }
+
+      // 3. Update stat
+      let statValue = null;
+      if (rewardDef.stat) {
+        const stats = await updatedUser.updateStat(rewardDef.stat, 1);
+        statValue = stats[rewardDef.stat];
+      }
+
+      // 4. Record in dedup table
+      await recordVerifiedTransaction(
+        txHash,
+        walletAddress,
+        actionType,
+        rewardDef.xp,
+        rewardDef.stat
+      );
+
+      // 5. Log quest activity (non-blocking)
+      try {
+        let questActivityType = actionType;
+        // Map action types to quest activity types
+        if (actionType === 'swap' || actionType === 'wrap' || actionType === 'unwrap') {
+          const from = metadata?.fromToken?.toLowerCase() || '';
+          const to = metadata?.toToken?.toLowerCase() || '';
+          questActivityType = `swap_${from}_${to}`;
+        } else if (actionType === 'nft_mint') {
+          questActivityType = 'nft_mint';
+        } else if (actionType.startsWith('lending')) {
+          questActivityType = 'lending';
+        }
+        await QuestActivity.logActivity(walletAddress, questActivityType, {
+          ...metadata,
+          txHash,
+          xpGranted: rewardDef.xp,
+        });
+      } catch (e) {
+        console.warn('[claimReward] Failed to log quest activity:', e?.message || e);
+      }
+
+      res.json({
+        xp: updatedUser.xp,
+        level: updatedUser.level,
+        added: rewardDef.xp,
+        stat: rewardDef.stat,
+        statValue,
+        actionType,
+        visual_config: updatedUser.visual_config,
+      });
+    } catch (error) {
+      logError(error, 'ProfileController.claimReward');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 }

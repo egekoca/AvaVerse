@@ -1465,12 +1465,8 @@ export class VoidRunHandler {
           console.error('Lose finalization error', e);
           setMsg(e?.message || 'Finalize failed');
         }
-        try {
-          await ProfileService.addXP(playerAddr, 10);
-          NotificationManager.showXPPopup('VOID RUN', 10, '#ffaa00');
-        } catch (xpErr) {
-          console.warn('Void Run loss XP grant failed:', xpErr);
-        }
+        // XP is now granted server-side in VoidRun lose endpoint
+        NotificationManager.showXPPopup('VOID RUN', 10, '#ffaa00');
         const betEth = this.normalizeBetToEth(gameData);
         if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
           this.gameHandler.refreshGameHouseBalanceWithDelta(-betEth);
@@ -1583,12 +1579,8 @@ export class VoidRunHandler {
       this.isGameOver = true;
       SoundManager.playPayoutCoinsSound(0.65);
       this.renderBoardInPlace();
-      try {
-        await ProfileService.addXP(walletAddress, 30);
-        NotificationManager.showXPPopup('VOID RUN WIN', 30, '#ffaa00');
-      } catch (xpErr) {
-        console.warn('Void Run XP grant failed:', xpErr);
-      }
+      // XP is now granted server-side in VoidRun cashout endpoint
+      NotificationManager.showXPPopup('VOID RUN WIN', 30, '#ffaa00');
       const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
       if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
         this.gameHandler.refreshGameHouseBalanceWithDelta(profitSomi);

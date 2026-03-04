@@ -149,6 +149,54 @@ class ProfileServiceClass {
   }
 
   /**
+   * Claim reward by submitting a verified transaction hash.
+   * Backend verifies the tx on-chain and grants XP + stat update.
+   * @param {string} txHash - The on-chain transaction hash
+   * @param {string} actionType - e.g. 'swap', 'wrap', 'unwrap', 'bridge', 'lending_deposit', 'lending_withdraw', 'nft_mint'
+   * @param {object} [metadata] - Optional metadata for quest logging
+   */
+  async claimReward(txHash, actionType, metadata = {}) {
+    try {
+      const response = await this.request('/profile/me/claim-reward', {
+        method: 'POST',
+        body: JSON.stringify({ txHash, actionType, metadata })
+      });
+
+      if (response) {
+        // Update local cache
+        if (this.currentProfile) {
+          if (response.xp !== undefined) {
+            this.currentProfile.xp = response.xp;
+            this.currentProfile.level = response.level;
+          }
+          if (response.stats) {
+            this.currentProfile.stats = response.stats;
+          }
+        }
+
+        // Dispatch XP event if XP was granted
+        if (response.xpGranted > 0) {
+          window.dispatchEvent(new CustomEvent('xpGained', {
+            detail: { amount: response.xpGranted, totalXP: response.xp, level: response.level }
+          }));
+        }
+
+        // Dispatch stats event if stat was updated
+        if (response.statKey) {
+          window.dispatchEvent(new CustomEvent('statsUpdated', {
+            detail: { statKey: response.statKey, stats: response.stats }
+          }));
+        }
+      }
+
+      return response;
+    } catch (error) {
+      console.error('Error claiming reward:', error);
+      return null;
+    }
+  }
+
+  /**
    * Add XP to profile
    */
   async addXP(walletAddress, amount) {

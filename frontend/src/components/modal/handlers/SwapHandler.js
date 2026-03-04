@@ -856,10 +856,10 @@ export class SwapHandler {
 
       // Update output amount
       if (toAmountInput) {
-        // Format output amount properly (1:1 wrap/unwrap should show same value)
-        const outputAmount = parseFloat(quote.outputAmount || 0);
-        // to-amount is a div, not input, so use textContent
-        toAmountInput.textContent = outputAmount > 0 ? formatTokenAmount(outputAmount, toToken) : '0';
+        // quote.outputAmount is already formatted (e.g. "2.2604") — use it directly
+        // to avoid floating-point precision artifacts from parseFloat → toFixed(18)
+        const outStr = quote.outputAmount || '0';
+        toAmountInput.textContent = parseFloat(outStr) > 0 ? outStr : '0';
       }
 
       // Show quote details

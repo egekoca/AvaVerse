@@ -667,6 +667,17 @@ export async function cashout(req, res) {
       console.warn('[VoidRun] failed to log quest activity for cashout:', e?.message || e);
     }
 
+    // Update gamesPlayed stat + XP server-side (not exposed to client)
+    try {
+      const user = await User.findByAddress(game.playerAddress);
+      if (user) {
+        await user.updateStat('gamesPlayed', 1);
+        await user.addXP(30);
+      }
+    } catch (e) {
+      console.warn('[VoidRun] failed to update stats/XP (win):', e?.message || e);
+    }
+
     games.delete(preliminaryGameId);
 
     res.json({
@@ -789,6 +800,17 @@ export async function lose(req, res) {
       });
     } catch (e) {
       console.warn('[VoidRun] failed to log quest activity for lose:', e?.message || e);
+    }
+
+    // Update gamesPlayed stat + XP server-side (not exposed to client)
+    try {
+      const user = await User.findByAddress(game.playerAddress);
+      if (user) {
+        await user.updateStat('gamesPlayed', 1);
+        await user.addXP(10);
+      }
+    } catch (e) {
+      console.warn('[VoidRun] failed to update stats/XP (lose):', e?.message || e);
     }
 
     games.delete(preliminaryGameId);

@@ -417,23 +417,16 @@ export class NFTHandler {
         }
 
         // Log quest activity for SomniaQuest
-        if (this.modal.walletAddress) {
+        // Claim reward via backend (verifies tx on-chain, grants stat + quest log)
+        if (this.modal.walletAddress && result.txHash) {
           try {
-            await QuestService.logActivity(this.modal.walletAddress, 'nft_mint', {
+            await ProfileService.claimReward(result.txHash, 'nft_mint', {
               nftId: nftId,
-              nftName: nftName,
-              txHash: result.txHash
+              nftName: nftName
             });
           } catch (error) {
-            console.error('Failed to log quest activity:', error);
+            console.error('Failed to claim NFT mint reward:', error);
           }
-        }
-
-        // Update profile stats
-        try {
-          await ProfileService.updateStats(this.modal.walletAddress, 'nftsMinted', 1);
-        } catch (error) {
-          console.error('Failed to update profile stats:', error);
         }
 
         // Refresh domain name in header after mint

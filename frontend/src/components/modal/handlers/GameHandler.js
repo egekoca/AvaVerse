@@ -671,12 +671,8 @@ export class GameHandler {
               await new Promise((r) => setTimeout(r, 120));
               coinResult.textContent = `YOU WIN! Result: ${JSON.parse(resolveData.gameState).result}`;
               coinResult.style.color = '#00ff00';
-              try {
-                await ProfileService.addXP(walletAddress, 30);
-                NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
-              } catch (xpErr) {
-                console.warn('Coin Flip XP grant failed:', xpErr);
-              }
+              // XP is now granted server-side in coinflip resolve
+              NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
               const payoutWei = BigInt(resolveData.payoutAmount);
               const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
               await this.refreshGameHouseBalanceWithDelta(profitSomi);
@@ -694,12 +690,8 @@ export class GameHandler {
             coinResult.textContent = `YOU LOSE! Result: ${JSON.parse(resolveData.gameState).result}`;
             coinResult.style.color = '#ff0000';
             SoundManager.playDeathSound();
-            try {
-              await ProfileService.addXP(walletAddress, 10);
-              NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
-            } catch (xpErr) {
-              console.warn('Coin Flip loss XP grant failed:', xpErr);
-            }
+            // XP is now granted server-side in coinflip resolve
+            NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
             const lossSomi = -Number(ethers.formatEther(betWei));
             await this.refreshGameHouseBalanceWithDelta(lossSomi);
             const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
@@ -897,27 +889,8 @@ export class GameHandler {
           diceResult.style.color = '#ff0000';
         }
 
-        // Update games played stat
-        const walletAddress = this.modal.walletAddress;
-        if (walletAddress) {
-          await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
-          
-          // Log quest activity for SomniaQuest (any game played counts)
-          console.log('Game played! Logging quest activity for dice...', { walletAddress, result, selectedNumber, won });
-          const activityResult = await QuestService.logActivity(walletAddress, 'game_play', {
-            gameType: 'dice',
-            outcome: won ? 'win' : 'lose',
-            result: result,
-            selectedNumber: selectedNumber
-          });
-          if (activityResult) {
-            console.log('Quest activity logged successfully:', activityResult);
-          } else {
-            console.error('Failed to log quest activity for dice');
-          }
-        } else {
-          console.warn('No wallet address found, cannot log quest activity');
-        }
+        // Dice stats and quest activity handled by server for verified games only
+        // (Dice is a frontend-only game — no on-chain tx, so no server-side reward)
 
         isRolling = false;
         rollBtn.disabled = false;

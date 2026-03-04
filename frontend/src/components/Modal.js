@@ -771,10 +771,7 @@ export class Modal {
     if (btnLoader) btnLoader.classList.add('hidden');
     button.disabled = false;
 
-    // Add XP locally for demo
-    if (window.profile && typeof window.profile.addXP === 'function') {
-        window.profile.addXP(this.walletAddress, xpReward);
-    }
+    // XP is now granted server-side via claimReward with tx hash verification
   }
 
   // Notification methods moved to NotificationManager - use NotificationManager directly

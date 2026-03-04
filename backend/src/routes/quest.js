@@ -6,11 +6,12 @@ import { Router } from 'express';
 import { QuestController } from '../controllers/QuestController.js';
 import { validateWalletAddress } from '../middleware/validation.js';
 import { questGetLimiter, questPostLimiter } from '../middleware/rateLimiter.js';
+import { authenticateToken } from '../middleware/auth.js';
 
 const router = Router();
 
-// Log activity (POST /api/quest/activity)
-router.post('/activity', questPostLimiter, QuestController.logActivity);
+// Log activity (POST /api/quest/activity) — requires authentication
+router.post('/activity', questPostLimiter, authenticateToken, QuestController.logActivity);
 
 // Quest summary (daily + one-time)
 // GET /api/quest/summary/:address

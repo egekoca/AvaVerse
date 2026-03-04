@@ -29,7 +29,6 @@ import {
   FEE_SWAP_ROUTER_ABI
 } from '../config/swap.config.js';
 import { ProfileService } from './ProfileService.js';
-import { QuestService } from './QuestService.js';
 
 class SwapServiceClass {
   /**
@@ -467,15 +466,9 @@ class SwapServiceClass {
 
       const outputAmount = ethers.formatUnits(quoteResult.amountOut, toDecimals);
 
-      // Add XP reward
-      const xpReward = SWAP_CONFIG.settings.xpReward;
-      ProfileService.addXP(userAddress, xpReward);
-      ProfileService.updateStats(userAddress, 'swapsCompleted');
-
-      // Log quest activity
-      QuestService.logActivity(userAddress, `swap_${fromToken.toLowerCase()}_${toToken.toLowerCase()}`, {
+      // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+      ProfileService.claimReward(swapTx.hash, 'swap', {
         amount: amount.toString(),
-        txHash: swapTx.hash,
         fromToken,
         toToken
       });
@@ -488,7 +481,7 @@ class SwapServiceClass {
           amount,
           outputAmount,
           txHash: swapTx.hash,
-          xpReward
+          xpReward: 50
         }
       }));
 
@@ -1064,10 +1057,12 @@ class SwapServiceClass {
         throw new Error('Transaction failed');
       }
 
-      // Add XP reward
-      const xpReward = SWAP_CONFIG.settings.xpReward;
-      ProfileService.addXP(userAddress, xpReward);
-      ProfileService.updateStats(userAddress, 'swapsCompleted');
+      // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+      ProfileService.claimReward(swapTx.hash, 'swap', {
+        fromToken,
+        toToken,
+        amount: amount.toString()
+      });
 
       // Dispatch success event
       window.dispatchEvent(new CustomEvent('swapCompleted', {
@@ -1077,7 +1072,7 @@ class SwapServiceClass {
           amount,
           outputAmount: quote.outputAmount,
           txHash: swapTx.hash,
-          xpReward
+          xpReward: 50
         }
       }));
 
@@ -1316,15 +1311,9 @@ class SwapServiceClass {
         throw new Error('Transaction failed');
       }
 
-      // Add XP reward
-      const xpReward = SWAP_CONFIG.settings.xpReward;
-      ProfileService.addXP(userAddress, xpReward);
-      ProfileService.updateStats(userAddress, 'swapsCompleted');
-
-      // Log quest activity for SomniaQuest
-      QuestService.logActivity(userAddress, 'swap_somi_wsomi', {
+      // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+      ProfileService.claimReward(wrapTx.hash, 'wrap', {
         amount: amount.toString(),
-        txHash: wrapTx.hash,
         fromToken: 'SOMI',
         toToken: 'WSOMI'
       });
@@ -1337,7 +1326,7 @@ class SwapServiceClass {
           amount,
           outputAmount: amount, // 1:1 wrapping
           txHash: wrapTx.hash,
-          xpReward
+          xpReward: 50
         }
       }));
 
@@ -1454,10 +1443,12 @@ class SwapServiceClass {
         throw new Error('Transaction failed');
       }
 
-      // Add XP reward
-      const xpReward = SWAP_CONFIG.settings.xpReward;
-      ProfileService.addXP(userAddress, xpReward);
-      ProfileService.updateStats(userAddress, 'swapsCompleted');
+      // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+      ProfileService.claimReward(unwrapTx.hash, 'unwrap', {
+        amount: amount.toString(),
+        fromToken: 'WSOMI',
+        toToken: 'SOMI'
+      });
 
       // Dispatch success event
       window.dispatchEvent(new CustomEvent('swapCompleted', {
@@ -1466,8 +1457,7 @@ class SwapServiceClass {
           toToken: 'SOMI',
           amount,
           outputAmount: amount, // 1:1 unwrapping
-          txHash: unwrapTx.hash,
-          xpReward
+          txHash: unwrapTx.hash
         }
       }));
 
