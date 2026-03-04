@@ -6,14 +6,11 @@ import { Router } from 'express';
 import { ProfileController } from '../controllers/ProfileController.js';
 import {
   validateWalletAddress,
-  validateXPAmount,
   validatePosition,
-  validateStats,
   validateNFT,
   validateLeaderboardLimit
 } from '../middleware/validation.js';
 import { authenticateToken, verifyWalletAddress } from '../middleware/auth.js';
-import { xpLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 

@@ -9,8 +9,8 @@
  * 
  * @example
  * ```javascript
- * const profile = await ProfileService.getOrCreateProfile(walletAddress);
- * await ProfileService.addXP(walletAddress, 100);
+ * const profile = await ProfileService.getProfile(walletAddress);
+ * await ProfileService.claimReward(txHash, 'swap', {});
  * ```
  */
 
@@ -99,33 +99,6 @@ class ProfileServiceClass {
   }
 
   /**
-   * Get or create profile (Login)
-   * Note: This now requires authentication. Use AuthService.authenticate() first.
-   */
-  async getOrCreateProfile(walletAddress) {
-    if (!walletAddress) return null;
-
-    try {
-      // SECURITY: Wallet address is extracted from JWT token on backend
-      // No need to send it in URL (prevents it from appearing in logs/history)
-      // Backend will use req.user.walletAddress from authenticateToken middleware
-      const profile = await this.request(`/profile/me`, {
-        method: 'POST', // Using POST for "create or update" semantics
-        body: JSON.stringify({}) 
-      });
-
-      if (profile) {
-        this.currentProfile = profile;
-      }
-
-      return profile;
-    } catch (error) {
-      console.error('Error getting/creating profile:', error);
-      return null;
-    }
-  }
-
-  /**
    * Get profile by wallet address
    */
   async getProfile(walletAddress) {
@@ -194,102 +167,6 @@ class ProfileServiceClass {
       console.error('Error claiming reward:', error);
       return null;
     }
-  }
-
-  /**
-   * Add XP to profile
-   */
-  async addXP(walletAddress, amount) {
-    try {
-      const response = await this.request(`/profile/${walletAddress}/xp`, {
-        method: 'POST',
-        body: JSON.stringify({ amount })
-      });
-
-      if (response) {
-        // Update local cache if it matches current profile
-        if (this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-          this.currentProfile.xp = response.xp;
-          this.currentProfile.level = response.level;
-          this.currentProfile.visual_config = response.visual_config;
-        }
-
-        // Dispatch XP event
-        window.dispatchEvent(new CustomEvent('xpGained', {
-          detail: { amount, totalXP: response.xp, level: response.level }
-        }));
-        
-        // If visual config changed, we might want to dispatch an event for that too
-        if (response.visual_config) {
-           window.dispatchEvent(new CustomEvent('visualsUpdated', {
-              detail: response.visual_config
-           }));
-        }
-      }
-
-      return response;
-    } catch (error) {
-      console.error('Error adding XP:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Add NFT to profile
-   */
-  async addNFT(walletAddress, nft) {
-    try {
-      const newNFT = await this.request(`/profile/${walletAddress}/nfts`, {
-        method: 'POST',
-        body: JSON.stringify(nft)
-      });
-
-      if (newNFT && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-        this.currentProfile.nfts.push(newNFT);
-      }
-
-      return newNFT;
-    } catch (error) {
-      console.error('Error adding NFT:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Update stats
-   */
-  async updateStats(walletAddress, statKey, increment = 1) {
-    try {
-      const stats = await this.request(`/profile/${walletAddress}/stats`, {
-        method: 'POST',
-        body: JSON.stringify({ stat: statKey, increment })
-      });
-
-      if (stats && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-        this.currentProfile.stats = stats;
-      }
-
-      // Notify UI (e.g., ProfileModal) that stats changed
-      if (stats) {
-        window.dispatchEvent(new CustomEvent('statsUpdated', {
-          detail: { walletAddress, statKey, increment, stats }
-        }));
-      }
-
-      return stats;
-    } catch (error) {
-      console.error('Error updating stats:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Update position
-   * DISABLED: Position saving is disabled for performance
-   */
-  async updatePosition(walletAddress, pos) {
-    // Position saving is disabled - do nothing
-    return;
   }
 
   /**

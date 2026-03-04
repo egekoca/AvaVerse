@@ -10,10 +10,11 @@ vi.mock('../../controllers/ProfileController.js', () => ({
   ProfileController: {
     getProfile: vi.fn(),
     createOrUpdateProfile: vi.fn(),
-    addXP: vi.fn(),
+    refreshDomain: vi.fn(),
+    claimReward: vi.fn(),
     addNFT: vi.fn(),
-    updateStats: vi.fn(),
     updatePosition: vi.fn(),
+    updateVisualConfig: vi.fn(),
     getLeaderboard: vi.fn(),
     getSomniaDomain: vi.fn(),
   },
@@ -117,36 +118,26 @@ describe('Profile Routes', () => {
   });
 
   describe('POST /api/profile/:address/xp', () => {
-    it('should add XP to profile', async () => {
-      const mockResponse = {
-        xp: 150,
-        level: 2,
-        added: 50,
-        visual_config: { lightColor: '#00ffff' },
-      };
-
-      ProfileController.addXP.mockImplementation((req, res) => {
-        res.json(mockResponse);
-      });
-
+    it('should return 410 Gone (deprecated, use claim-reward)', async () => {
       const response = await request(app)
         .post('/api/profile/0x1234567890123456789012345678901234567890/xp')
         .send({ amount: 50 })
-        .expect(200);
+        .expect(410);
 
-      expect(response.body).toEqual(mockResponse);
-      expect(ProfileController.addXP).toHaveBeenCalled();
+      expect(response.body.error).toContain('Deprecated');
+      expect(response.body.error).toContain('claim-reward');
     });
+  });
 
-    it('should return 400 for invalid XP amount', async () => {
-      ProfileController.addXP.mockImplementation((req, res) => {
-        res.status(400).json({ error: 'Wallet address and XP amount required' });
-      });
+  describe('POST /api/profile/:address/stats', () => {
+    it('should return 410 Gone (deprecated, use claim-reward)', async () => {
+      const response = await request(app)
+        .post('/api/profile/0x1234567890123456789012345678901234567890/stats')
+        .send({ stat: 'swapsCompleted', increment: 1 })
+        .expect(410);
 
-      await request(app)
-        .post('/api/profile/0x1234567890123456789012345678901234567890/xp')
-        .send({ amount: 'invalid' })
-        .expect(400);
+      expect(response.body.error).toContain('Deprecated');
+      expect(response.body.error).toContain('claim-reward');
     });
   });
 

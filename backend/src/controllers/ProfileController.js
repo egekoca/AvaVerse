@@ -9,7 +9,7 @@
  * @example
  * ```javascript
  * router.get('/:address', ProfileController.getProfile);
- * router.post('/:address/xp', ProfileController.addXP);
+ * router.post('/me/claim-reward', ProfileController.claimReward);
  * ```
  */
 import { User } from '../models/User.js';
@@ -113,54 +113,6 @@ export class ProfileController {
   }
 
   /**
-   * Add XP to profile
-   * 
-   * @param {Object} req - Express request object
-   * @param {Object} req.params - Request parameters
-   * @param {string} req.params.address - Wallet address
-   * @param {Object} req.body - Request body
-   * @param {number} req.body.amount - XP amount to add
-   * @param {Object} res - Express response object
-   * @returns {Promise<void>}
-   * @description Adds experience points to a user profile and updates level if threshold is reached.
-   * Returns updated XP, level, and visual_config. Returns 404 if profile not found,
-   * 400 if address or amount is invalid, or 500 on server error.
-   * 
-   * @example
-   * POST /api/profile/0x1234.../xp
-   * Body: { amount: 100 }
-   * Response: { xp: 150, level: 2, added: 100, visual_config: {...} }
-   */
-  static async addXP(req, res) {
-    const { address } = req.params;
-    const { amount } = req.body;
-
-    if (!address || typeof amount !== 'number') {
-      return res.status(400).json({ error: 'Wallet address and XP amount required' });
-    }
-
-    try {
-      let user = await User.findByAddress(address);
-      
-      if (!user) {
-        return res.status(404).json({ error: 'Profile not found' });
-      }
-
-      user = await user.addXP(amount);
-
-      res.json({
-        xp: user.xp,
-        level: user.level,
-        added: amount,
-        visual_config: user.visual_config // Return visual updates
-      });
-    } catch (error) {
-      logError(error, 'ProfileController.addXP');
-      res.status(500).json(formatErrorResponse('Internal server error', error.message));
-    }
-  }
-
-  /**
    * Update visual config (costume/appearance)
    * 
    * @param {Object} req - Express request object
@@ -241,48 +193,6 @@ export class ProfileController {
       res.json(newNFT);
     } catch (error) {
       logError(error, 'ProfileController.addNFT');
-      res.status(500).json(formatErrorResponse('Internal server error', error.message));
-    }
-  }
-
-  /**
-   * Update stats
-   * 
-   * @param {Object} req - Express request object
-   * @param {Object} req.params - Request parameters
-   * @param {string} req.params.address - Wallet address
-   * @param {Object} req.body - Request body
-   * @param {string} req.body.stat - Stat key to update (e.g., 'swapsCompleted', 'lendingActions')
-   * @param {number} [req.body.increment=1] - Increment amount (default: 1)
-   * @param {Object} res - Express response object
-   * @returns {Promise<void>}
-   * @description Updates a specific stat for a user profile. Returns 404 if profile not found,
-   * 400 if address or stat key is missing, or 500 on server error.
-   * 
-   * @example
-   * POST /api/profile/0x1234.../stats
-   * Body: { stat: 'swapsCompleted', increment: 1 }
-   * Response: { swapsCompleted: 5, lendingActions: 2, ... }
-   */
-  static async updateStats(req, res) {
-    const { address } = req.params;
-    const { stat, increment = 1 } = req.body;
-
-    if (!address || !stat) {
-      return res.status(400).json({ error: 'Wallet address and stat key required' });
-    }
-
-    try {
-      let user = await User.findByAddress(address);
-
-      if (!user) {
-        return res.status(404).json(formatErrorResponse('Profile not found', null, 404));
-      }
-
-      const stats = await user.updateStat(stat, increment);
-      res.json(stats);
-    } catch (error) {
-      logError(error, 'ProfileController.updateStats');
       res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
