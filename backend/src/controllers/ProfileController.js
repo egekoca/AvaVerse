@@ -454,8 +454,11 @@ export class ProfileController {
         xp: updatedUser.xp,
         level: updatedUser.level,
         added: rewardDef.xp,
+        xpGranted: rewardDef.xp,
         stat: rewardDef.stat,
+        statKey: rewardDef.stat,
         statValue,
+        stats: updatedUser.stats,
         actionType,
         visual_config: updatedUser.visual_config,
       });

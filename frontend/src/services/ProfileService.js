@@ -147,17 +147,19 @@ class ProfileServiceClass {
           }
         }
 
-        // Dispatch XP event if XP was granted
-        if (response.xpGranted > 0) {
+        // Dispatch XP event if XP was granted (backend may send xpGranted or added)
+        const xpGranted = response.xpGranted ?? response.added ?? 0;
+        if (xpGranted > 0) {
           window.dispatchEvent(new CustomEvent('xpGained', {
-            detail: { amount: response.xpGranted, totalXP: response.xp, level: response.level }
+            detail: { amount: xpGranted, totalXP: response.xp, level: response.level }
           }));
         }
 
-        // Dispatch stats event if stat was updated
-        if (response.statKey) {
+        // Dispatch stats event if stat was updated (backend may send statKey or stat)
+        const statKey = response.statKey ?? response.stat;
+        if (statKey && (response.stats || this.currentProfile?.stats)) {
           window.dispatchEvent(new CustomEvent('statsUpdated', {
-            detail: { statKey: response.statKey, stats: response.stats }
+            detail: { statKey, stats: response.stats || this.currentProfile.stats }
           }));
         }
       }
