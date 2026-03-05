@@ -33,6 +33,7 @@ function formatSomi(value) {
  * @param {boolean} [data.showPnl=true] - Show PNL row
  * @param {boolean} [data.showInvested=true] - Show Invested row
  * @param {boolean} [data.showResult=true] - Show Result row
+ * @param {boolean} [data.showTotalWon=true] - Show total amount won (main metric)
  * @param {boolean} [data.showUsername=true] - Show username
  * @param {boolean} [data.showTagline=true] - Show tagline (domain · Play to earn)
  */
@@ -48,13 +49,15 @@ export function getWinShareCardHtml(data) {
     showPnl = true,
     showInvested = true,
     showResult = true,
+    showTotalWon = true,
     showUsername = true,
     showTagline = true
   } = data;
 
   const totalWon = Number.isFinite(totalWonSomi) ? totalWonSomi : investedSomi + profitSomi;
-  const totalWonStr = `+${formatSomi(totalWon)}`;
+  const totalWonStr = `+${formatSomi(totalWon)} SOMI`;
   const investedStr = formatSomi(investedSomi);
+  const hasMultiplier = positionText && (positionText.includes('x') || positionText.includes('X'));
   const pnl = Number.isFinite(pnlPercent)
     ? pnlPercent
     : investedSomi > 0
@@ -74,7 +77,7 @@ export function getWinShareCardHtml(data) {
     statsRows.push(`
       <div class="win-share-card-stat-row">
         <span class="win-share-card-stat-label">Invested</span>
-        <span class="win-share-card-stat-value">S ${investedStr}</span>
+        <span class="win-share-card-stat-value">${investedStr} SOMI</span>
       </div>`);
   }
   if (showResult) {
@@ -93,16 +96,24 @@ export function getWinShareCardHtml(data) {
             <span class="win-share-card-logo-icon"></span>
             <span class="win-share-card-title">${escapeHtml(gameName.toUpperCase())}</span>
           </div>
-          <div class="win-share-card-metric win-share-card-metric--win">
-            <span class="win-share-card-symbol">S</span> ${totalWonStr}
-          </div>
+          ${showTotalWon || positionText ? `
+          <div class="win-share-card-main-row">
+            ${showTotalWon ? `
+            <div class="win-share-card-metric win-share-card-metric--win">
+              ${totalWonStr}
+            </div>` : ''}
+            ${positionText ? `
+            <div class="win-share-card-mult ${hasMultiplier ? 'win-share-card-mult--x' : ''}">
+              ${escapeHtml(positionText)}
+            </div>` : ''}
+          </div>` : ''}
           ${statsRows.length ? `<div class="win-share-card-stats">${statsRows.join('')}</div>` : ''}
           ${showUsername ? `
           <div class="win-share-card-user">
             <span class="win-share-card-user-icon">◆</span>
             <span class="win-share-card-username">${escapeHtml(username)}</span>
           </div>` : ''}
-          ${showTagline ? '<div class="win-share-card-tagline">somiverse.xyz · Play to earn</div>' : ''}
+          ${showTagline ? '<div class="win-share-card-tagline">somiverse.xyz</div>' : ''}
         </div>
         <div class="win-share-card-right">
           <div class="win-share-card-graphic"></div>

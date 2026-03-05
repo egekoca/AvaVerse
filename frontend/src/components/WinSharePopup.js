@@ -31,6 +31,7 @@ export class WinSharePopup {
       showPnl: wrap.querySelector('#win-share-opt-pnl')?.checked ?? true,
       showInvested: wrap.querySelector('#win-share-opt-invested')?.checked ?? true,
       showResult: wrap.querySelector('#win-share-opt-result')?.checked ?? true,
+      showTotalWon: wrap.querySelector('#win-share-opt-totalwon')?.checked ?? true,
       showUsername: wrap.querySelector('#win-share-opt-username')?.checked ?? true,
       showTagline: wrap.querySelector('#win-share-opt-tagline')?.checked ?? true
     };
@@ -53,6 +54,7 @@ export class WinSharePopup {
   show(data) {
     this.currentData = { ...data };
     const opts = {
+      showTotalWon: true,
       showPnl: true,
       showInvested: true,
       showResult: true,
@@ -65,6 +67,7 @@ export class WinSharePopup {
       <div class="win-share-popup-content">
         <div class="win-share-popup-customize">
           <span class="win-share-popup-customize-label">Show on card:</span>
+          <label class="win-share-popup-check"><input type="checkbox" id="win-share-opt-totalwon" checked> Amount won</label>
           <label class="win-share-popup-check"><input type="checkbox" id="win-share-opt-pnl" checked> PNL</label>
           <label class="win-share-popup-check"><input type="checkbox" id="win-share-opt-invested" checked> Invested</label>
           <label class="win-share-popup-check"><input type="checkbox" id="win-share-opt-result" checked> Result</label>
@@ -190,10 +193,24 @@ export class WinSharePopup {
   /**
    * Open Twitter intent with pre-filled text. User pastes the copied image (Ctrl+V / Cmd+V) into the tweet.
    */
-  openTwitterShare(data) {
+  /**
+   * Build a sharp, shareable tweet: won + result/multiplier → amount, then game + platform. Tags @somi_verse.
+   */
+  buildShareText(data) {
     const gameName = data?.gameName || 'Game';
-    const totalStr = data?.totalWonSomi != null ? `+${Number(data.totalWonSomi).toFixed(2)} SOMI` : (data?.profitSomi != null ? `+${Number(data.profitSomi).toFixed(2)} SOMI` : '');
-    const text = `Just won at ${gameName} on Somiverse ${totalStr ? ` — ${totalStr}` : ''}. Play at somiverse.xyz 🎮`;
+    const positionText = (data?.positionText || '').trim();
+    const totalStr = data?.totalWonSomi != null
+      ? `+${Number(data.totalWonSomi).toFixed(2)} SOMI`
+      : (data?.profitSomi != null ? `+${Number(data.profitSomi).toFixed(2)} SOMI` : '');
+    const lead = positionText && totalStr
+      ? `${positionText} → ${totalStr}`
+      : totalStr || positionText || '';
+    const winPart = lead ? `Won ${gameName} ${lead}` : `Won ${gameName}`;
+    return `${winPart}. Somiverse. somiverse.xyz @somi_verse 🎮`;
+  }
+
+  openTwitterShare(data) {
+    const text = this.buildShareText(data);
     const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
   }

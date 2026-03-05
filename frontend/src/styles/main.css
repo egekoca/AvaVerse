@@ -4655,12 +4655,19 @@ body.admin-panel-open .daily-quest {
   color: #fff;
 }
 
+.win-share-card-main-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
 .win-share-card-metric {
   display: inline-block;
-  padding: 10px 18px;
-  border-radius: 8px;
+  padding: 12px 20px;
+  border-radius: 10px;
   font-family: 'Orbitron', sans-serif;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: 1px;
 }
@@ -4670,6 +4677,29 @@ body.admin-panel-open .daily-quest {
   border: 1px solid rgba(0, 255, 136, 0.5);
   color: #00ff88;
   text-shadow: 0 0 20px rgba(0, 255, 136, 0.6);
+}
+
+/* Prominent multiplier / result badge (e.g. 1.48x or HEADS) */
+.win-share-card-mult {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.95);
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.win-share-card-mult--x {
+  font-size: 28px;
+  letter-spacing: 3px;
+  color: #ffaa00;
+  background: rgba(255, 170, 0, 0.2);
+  border-color: rgba(255, 170, 0, 0.5);
+  text-shadow: 0 0 24px rgba(255, 170, 0, 0.6);
+  box-shadow: 0 0 20px rgba(255, 170, 0, 0.2);
 }
 
 .win-share-card-symbol {
@@ -4731,41 +4761,73 @@ body.admin-panel-open .daily-quest {
 .win-share-card-right {
   flex: 1;
   position: relative;
-  background: linear-gradient(135deg, rgba(40, 20, 80, 0.6) 0%, rgba(10, 30, 60, 0.8) 50%, rgba(5, 15, 35, 0.9) 100%);
   min-width: 0;
+  overflow: hidden;
+  background: #050508;
+}
+
+/* Soft orb glow (cyan) */
+.win-share-card-right::before {
+  content: '';
+  position: absolute;
+  right: -15%;
+  top: 50%;
+  width: 85%;
+  height: 120%;
+  transform: translateY(-50%);
+  background: radial-gradient(
+    ellipse closest-side at 70% 50%,
+    rgba(0, 255, 204, 0.18) 0%,
+    rgba(0, 255, 204, 0.06) 35%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+/* Diagonal blade – cyan */
+.win-share-card-right::after {
+  content: '';
+  position: absolute;
+  right: -20%;
+  bottom: -10%;
+  width: 90%;
+  height: 55%;
+  background: linear-gradient(145deg, transparent 42%, rgba(0, 255, 204, 0.12) 50%, rgba(0, 255, 204, 0.04) 58%, transparent 65%);
+  transform: skewY(-8deg);
+  pointer-events: none;
 }
 
 .win-share-card-graphic {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(105deg, transparent 40%, rgba(0, 255, 204, 0.08) 45%, transparent 50%),
-    linear-gradient(180deg, transparent 30%, rgba(170, 0, 255, 0.06) 40%, transparent 50%),
-    repeating-linear-gradient(90deg, transparent, transparent 60px, rgba(0, 255, 204, 0.03) 60px, rgba(0, 255, 204, 0.03) 61px);
+  /* Diagonal stripe – purple */
+  background: linear-gradient(128deg, transparent 48%, rgba(170, 0, 255, 0.1) 52%, rgba(170, 0, 255, 0.03) 58%, transparent 62%);
 }
 
+/* Second diagonal – orange, thin */
 .win-share-card-graphic::before {
   content: '';
   position: absolute;
-  right: 10%;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 80px;
-  height: 70%;
-  background: linear-gradient(180deg, rgba(0, 255, 204, 0.12), rgba(170, 0, 255, 0.08));
-  border-radius: 4px;
-  box-shadow: 0 0 30px rgba(0, 255, 204, 0.15);
+  right: 0;
+  top: 25%;
+  width: 55%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 170, 0, 0.25), rgba(255, 170, 0, 0.08), transparent);
+  transform: rotate(-25deg);
+  transform-origin: right center;
+  box-shadow: 0 0 12px rgba(255, 170, 0, 0.2);
 }
 
+/* Accent line – cyan edge */
 .win-share-card-graphic::after {
   content: '';
   position: absolute;
-  right: 28%;
-  top: 20%;
-  width: 60px;
-  height: 50%;
-  background: linear-gradient(180deg, rgba(170, 0, 255, 0.1), transparent);
-  border-radius: 4px;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, transparent, rgba(0, 255, 204, 0.25), rgba(0, 255, 204, 0.15), transparent);
+  box-shadow: 0 0 20px rgba(0, 255, 204, 0.3);
 }
 
 .win-share-card-brand {
@@ -4776,7 +4838,8 @@ body.admin-panel-open .daily-quest {
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 4px;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.55);
+  text-shadow: 0 0 16px rgba(0, 255, 204, 0.25);
 }
 
 /* Win share popup overlay */
