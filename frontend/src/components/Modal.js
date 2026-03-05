@@ -715,6 +715,11 @@ export class Modal {
       case 'mint':
         await this.nftHandler.handleMint(button);
         break;
+      case 'voidrun-share-win':
+        if (this.gameHandler?.voidrunHandler?.showShareWinPopup) {
+          this.gameHandler.voidrunHandler.showShareWinPopup();
+        }
+        break;
       case 'deploy-nft':
         if (this.nftHandler && typeof this.nftHandler.handleDeploy === 'function') {
           await this.nftHandler.handleDeploy(button);

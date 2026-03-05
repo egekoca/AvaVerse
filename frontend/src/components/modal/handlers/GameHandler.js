@@ -13,6 +13,7 @@ import { ethers } from 'ethers';
 import COINFLIP_SERVICE from '../../../services/CoinflipService.js';
 import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../../../config/voidrun.config.js';
 import { NETWORK_CONFIG } from '../../../config/network.config.js';
+import { getWinSharePopup } from '../../WinSharePopup.js';
 
 export class GameHandler {
   constructor(modal) {
@@ -682,9 +683,21 @@ export class GameHandler {
               NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
               const payoutWei = BigInt(resolveData.payoutAmount);
               const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
+              const betSomi = Number(ethers.formatEther(betWei));
               await this.refreshGameHouseBalanceWithDelta(profitSomi);
               const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
               loadCoinLeaderboard(coinLbPeriod);
+              const addr = this.modal.walletAddress || '';
+              const username = addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player';
+              const totalWonSomi = Number(ethers.formatEther(payoutWei));
+              getWinSharePopup().show({
+                gameName: 'Coin Flip',
+                profitSomi,
+                investedSomi: betSomi,
+                totalWonSomi,
+                positionText: JSON.parse(resolveData.gameState).result,
+                username
+              });
             } else {
               clearInterval(spinSoundInterval);
               coinResult.textContent = 'Payout transaction failed.';
