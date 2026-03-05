@@ -14,6 +14,7 @@ import COINFLIP_SERVICE from '../../../services/CoinflipService.js';
 import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../../../config/voidrun.config.js';
 import { NETWORK_CONFIG } from '../../../config/network.config.js';
 import { getWinSharePopup } from '../../WinSharePopup.js';
+import { domainService } from '../../../services/DomainService.js';
 
 export class GameHandler {
   constructor(modal) {
@@ -711,7 +712,8 @@ export class GameHandler {
               const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
               loadCoinLeaderboard(coinLbPeriod);
               const addr = this.modal.walletAddress || '';
-              const username = addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player';
+              const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+              const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
               const totalWonSomi = Number(ethers.formatEther(payoutWei));
               this.lastCoinWinShareData = {
                 gameName: 'Coin Flip',
@@ -1154,7 +1156,8 @@ export class GameHandler {
                 if (payoutWei && BigInt(payoutWei) > 0n) {
                   const betWei = gameObj.betAmount ?? 0n;
                   const addr = this.modal.walletAddress || '';
-                  const username = addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player';
+                  const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+                  const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
                   const totalWonSomi = Number(ethers.formatEther(String(payoutWei)));
                   const investedSomi = Number(ethers.formatEther(String(betWei)));
                   const profitSomi = totalWonSomi - investedSomi;
@@ -1206,7 +1209,8 @@ export class GameHandler {
                   if (matchPayoutWei && BigInt(matchPayoutWei) > 0n) {
                     const betWei = match.bet_amount ?? match.betAmount ?? 0n;
                     const addr = this.modal.walletAddress || '';
-                    const username = addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player';
+                    const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+                    const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
                     const totalWonSomi = Number(ethers.formatEther(String(matchPayoutWei)));
                     const investedSomi = Number(ethers.formatEther(String(betWei || '0')));
                     const profitSomi = totalWonSomi - investedSomi;

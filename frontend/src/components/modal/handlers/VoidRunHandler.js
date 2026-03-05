@@ -10,7 +10,7 @@ import { shuffle as localShuffle } from '../../../utils/voidrunShuffle.js';
 import { SoundManager } from '../utils/SoundManager.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
 import { getWinSharePopup } from '../../WinSharePopup.js';
-
+import { domainService } from '../../../services/DomainService.js';
 
 /**
  * Compute date range labels for leaderboard periods.
@@ -1103,7 +1103,7 @@ export class VoidRunHandler {
   /**
    * Open the win share popup with current/last won game data. Called when user clicks "Share win".
    */
-  showShareWinPopup() {
+  async showShareWinPopup() {
     const last = this.lastWonGame;
     if (!last) return;
     const { gameData, gameState } = last;
@@ -1112,7 +1112,8 @@ export class VoidRunHandler {
     const investedSomi = parseFloat(gameData.betAmount || 0);
     const profitSomi = payoutSomi - investedSomi;
     const addr = this.modal?.walletAddress || '';
-    const username = addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player';
+    const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+    const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
     getWinSharePopup().show({
       gameName: 'Void Run',
       profitSomi,
