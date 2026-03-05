@@ -23,11 +23,18 @@ import { createQuestBadgeMintSignature } from '../utils/questbadge/signature.js'
 const EVENT_QUESTS = [
   {
     key: 'swap_2',
-    activityTypes: ['swap_somi_usdc', 'swap_usdc_somi'],  // only SOMI-USDC pair counts
+    activityTypes: [
+      'swap_somi_usdc',
+      'swap_usdc_somi',
+      'swap_somi_usdt',
+      'swap_usdt_somi',
+      'swap_somi_weth',
+      'swap_weth_somi',
+    ], // SOMI-USDC and SOMI-USDT  and SOMI-WETH pairs (fromToken/toToken from frontend)
     metadataFilter: null,
     threshold: 2,
     prefixMatch: false,
-    minAmount: 10,               // minimum 10 SOMI value per swap
+    minAmount: 10, // minimum 10 SOMI value per swap
   },
   {
     key: 'play_5_coinflip',
