@@ -282,12 +282,14 @@ export async function resolve(req, res) {
         console.warn('[Coinflip] failed to log quest activity (win):', e?.message || e);
       }
 
-      // Update gamesPlayed stat + XP server-side (not exposed to client)
+      // Update gamesPlayed stat + XP server-side; return updated profile for UI
+      let updatedUser = null;
       try {
         const user = await User.findByAddress(game.playerAddress);
         if (user) {
           await user.updateStat('gamesPlayed', 1);
           await user.addXP(30);
+          updatedUser = user;
         }
       } catch (e) {
         console.warn('[Coinflip] failed to update stats/XP (win):', e?.message || e);
@@ -300,6 +302,7 @@ export async function resolve(req, res) {
         gameSeed,
         deadline,
         serverSignature,
+        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 30 }),
       });
     } else {
       let serverSignature = '0x';
@@ -343,12 +346,14 @@ export async function resolve(req, res) {
         console.warn('[Coinflip] failed to log quest activity (lose):', e?.message || e);
       }
 
-      // Update gamesPlayed stat + XP server-side (not exposed to client)
+      // Update gamesPlayed stat + XP server-side; return updated profile for UI
+      let updatedUser = null;
       try {
         const user = await User.findByAddress(game.playerAddress);
         if (user) {
           await user.updateStat('gamesPlayed', 1);
           await user.addXP(10);
+          updatedUser = user;
         }
       } catch (e) {
         console.warn('[Coinflip] failed to update stats/XP (lose):', e?.message || e);
@@ -360,6 +365,7 @@ export async function resolve(req, res) {
         gameSeed,
         deadline,
         serverSignature,
+        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 10 }),
       });
     }
   } catch (error) {

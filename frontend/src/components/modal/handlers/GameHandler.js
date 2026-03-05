@@ -654,6 +654,9 @@ export class GameHandler {
           // 4) Ask backend to resolve (deterministic result, server will sign cashOut or lost)
           const resolveData = await COINFLIP_SERVICE.resolveGame(createData.preliminaryGameId, walletAddress, onChainGameId.toString());
 
+          // Update header XP/stats from server response so puan (XP) bar updates
+          ProfileService.applyGameReward(resolveData);
+
           if (resolveData.won) {
             coinResult.textContent = 'Flipping...';
             const cashTx = await contract.cashOut(

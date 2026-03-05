@@ -1453,6 +1453,8 @@ export class VoidRunHandler {
             gameData.preliminaryGameId,
             playerAddr
           );
+          // Update header XP/stats from server response so puan (XP) bar updates
+          ProfileService.applyGameReward(loseData);
           const deathRes = await VoidRunService.getAllDeathTiles(gameData.preliminaryGameId, playerAddr);
           if (deathRes?.deathTiles) {
             Object.entries(deathRes.deathTiles).forEach(([r, pos]) => {
@@ -1562,6 +1564,9 @@ export class VoidRunHandler {
         gameData.preliminaryGameId,
         walletAddress
       );
+
+      // Update header XP/stats from server response so puan (XP) bar updates
+      ProfileService.applyGameReward(cashoutData);
 
       const provider = new ethers.BrowserProvider(window.ethereum);
       const signer = await provider.getSigner();

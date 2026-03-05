@@ -200,6 +200,31 @@ class ProfileServiceClass {
   }
 
   /**
+   * Apply game reward (Coinflip/VoidRun resolve/cashout/lose) to local profile and dispatch XP/stats events.
+   * Call after backend returns xp, level, stats, xpGranted in the response.
+   * @param {{ xp?: number, level?: number, stats?: object, xpGranted?: number }} response - Game resolve/cashout/lose response
+   */
+  applyGameReward(response) {
+    if (!response || (response.xp === undefined && response.level === undefined)) return;
+    if (this.currentProfile) {
+      if (response.xp !== undefined) this.currentProfile.xp = response.xp;
+      if (response.level !== undefined) this.currentProfile.level = response.level;
+      if (response.stats) this.currentProfile.stats = response.stats;
+    }
+    const xpGranted = response.xpGranted ?? 0;
+    if (xpGranted > 0) {
+      window.dispatchEvent(new CustomEvent('xpGained', {
+        detail: { amount: xpGranted, totalXP: response.xp, level: response.level }
+      }));
+    }
+    if (response.stats) {
+      window.dispatchEvent(new CustomEvent('statsUpdated', {
+        detail: { statKey: 'gamesPlayed', stats: response.stats }
+      }));
+    }
+  }
+
+  /**
    * Get current profile
    */
   getCurrentProfile() {

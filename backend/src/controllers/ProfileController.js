@@ -365,9 +365,10 @@ export class ProfileController {
     swap:              { xp: 50,  stat: 'swapsCompleted' },
     wrap:              { xp: 50,  stat: 'swapsCompleted' },
     unwrap:            { xp: 50,  stat: 'swapsCompleted' },
+    bridge:            { xp: 50,  stat: 'bridgeActions' },
     lending_deposit:   { xp: 75,  stat: 'lendingActions' },
     lending_withdraw:  { xp: 50,  stat: 'lendingActions' },
-    nft_mint:          { xp: 0,   stat: 'nftsMinted' },
+    nft_mint:          { xp: 250,   stat: 'nftsMinted' },
   };
 
   /**

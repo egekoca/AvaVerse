@@ -15,6 +15,7 @@ export class User {
     this.nfts = data.nfts || [];
     this.stats = data.stats || {
       swapsCompleted: 0,
+      bridgeActions: 0,
       lendingActions: 0,
       nftsMinted: 0,
       gamesPlayed: 0
@@ -78,6 +79,7 @@ export class User {
       level: 1,
       stats: {
         swapsCompleted: 0,
+        bridgeActions: 0,
         lendingActions: 0,
         nftsMinted: 0,
         gamesPlayed: 0
