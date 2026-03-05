@@ -145,7 +145,8 @@ export class NFTHandler {
       console.warn('Failed to load supply:', error);
       const supplyElement = this.modal.bodyEl?.querySelector('.nft-supply');
       if (supplyElement) {
-        supplyElement.textContent = 'Error loading';
+        const msg = error?.message || 'Error loading';
+        supplyElement.textContent = msg;
       }
     }
   }
