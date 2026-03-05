@@ -8,20 +8,14 @@
 
 export const QUEST_BADGE_CONFIG = {
   mainnet: {
-    contractAddress:
-      import.meta.env.VITE_QUEST_BADGE_CONTRACT_ADDRESS_MAINNET ||
-      import.meta.env.VITE_QUEST_BADGE_CONTRACT_ADDRESS ||
-      '0x0000000000000000000000000000000000000000',
+    contractAddress: import.meta.env.VITE_QUEST_BADGE_CONTRACT_ADDRESS || '0x0000000000000000000000000000000000000000',
     chainId: 5031,
     network: 'Somnia Mainnet',
     rpcUrl: 'https://api.infra.mainnet.somnia.network',
     explorer: 'https://explorer.somnia.network',
   },
   testnet: {
-    contractAddress:
-      import.meta.env.VITE_QUEST_BADGE_CONTRACT_ADDRESS_TESTNET ||
-      import.meta.env.VITE_QUEST_BADGE_CONTRACT_ADDRESS ||
-      '0x0000000000000000000000000000000000000000',
+    contractAddress: import.meta.env.VITE_QUEST_BADGE_CONTRACT_ADDRESS || '0x0000000000000000000000000000000000000000',
     chainId: 50312,
     network: 'Somnia Testnet',
     rpcUrl: 'https://dream-rpc.somnia.network',
@@ -29,16 +23,7 @@ export const QUEST_BADGE_CONFIG = {
   },
 };
 
-export const getQuestBadgeConfig = () => {
-  const networkHint = String(import.meta.env.VITE_SOMNIA_NETWORK || import.meta.env.VITE_NETWORK || '').toLowerCase();
-  const chainHint = String(import.meta.env.VITE_CHAIN_ID || '');
-
-  const useTestnet =
-    networkHint.includes('test') ||
-    chainHint === String(QUEST_BADGE_CONFIG.testnet.chainId);
-
-  return useTestnet ? QUEST_BADGE_CONFIG.testnet : QUEST_BADGE_CONFIG.mainnet;
-};
+export const getQuestBadgeConfig = () => QUEST_BADGE_CONFIG.mainnet;
 
 export const QUEST_BADGE_ABI = [
   { inputs: [], name: 'name', outputs: [{ internalType: 'string', name: '', type: 'string' }], stateMutability: 'view', type: 'function' },
