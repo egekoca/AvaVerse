@@ -118,16 +118,6 @@ export class NFTHandler {
     }
 
     try {
-      // Quest Badge contract (signature-gated)
-      if (!QuestBadgeService.contract) {
-        await QuestBadgeService.init();
-      }
-
-      // Check again if modal is still open
-      if (!this.modal.isOpen || this.modal.currentType !== 'MINT') {
-        return;
-      }
-
       // Load supply
       const totalSupply = await QuestBadgeService.getTotalSupply();
       
@@ -203,39 +193,36 @@ export class NFTHandler {
         }
       } else {
         // Level OK - check if already minted
-        // Contract should be initialized from loadSupply()
-        if (QuestBadgeService.contract) {
-          try {
-            const alreadyMinted = await QuestBadgeService.hasMinted(this.modal.walletAddress);
-            
-            // Check again if modal is still open
-            if (!this.modal.isOpen || this.modal.currentType !== 'MINT') {
-              return;
-            }
-            
-            if (alreadyMinted) {
-              const btnText = mintButton.querySelector('.btn-text');
-              if (btnText) {
-                btnText.textContent = 'ALREADY MINTED';
-              }
-              mintButton.disabled = true;
-              mintButton.style.opacity = '0.5';
-              mintButton.style.cursor = 'not-allowed';
-              
-              if (requirementMessage) {
-                requirementMessage.style.display = 'block';
-                requirementMessage.innerHTML = '<div style="font-size: 0.85em; color: #ff6666; font-family: \'Courier New\', monospace;">Already minted (1 per address)</div>';
-              }
-              if (congratsMessage) {
-                congratsMessage.style.display = 'none';
-                congratsMessage.textContent = '';
-              }
-              return;
-            }
-          } catch (error) {
-            // Silently fail - will be checked on mint button click
-            console.warn('Error checking mint status:', error);
+        try {
+          const alreadyMinted = await QuestBadgeService.hasMinted(this.modal.walletAddress);
+
+          // Check again if modal is still open
+          if (!this.modal.isOpen || this.modal.currentType !== 'MINT') {
+            return;
           }
+
+          if (alreadyMinted) {
+            const btnText = mintButton.querySelector('.btn-text');
+            if (btnText) {
+              btnText.textContent = 'ALREADY MINTED';
+            }
+            mintButton.disabled = true;
+            mintButton.style.opacity = '0.5';
+            mintButton.style.cursor = 'not-allowed';
+
+            if (requirementMessage) {
+              requirementMessage.style.display = 'block';
+              requirementMessage.innerHTML = '<div style="font-size: 0.85em; color: #ff6666; font-family: \'Courier New\', monospace;">Already minted (1 per address)</div>';
+            }
+            if (congratsMessage) {
+              congratsMessage.style.display = 'none';
+              congratsMessage.textContent = '';
+            }
+            return;
+          }
+        } catch (error) {
+          // Non-fatal; will be checked on mint click as well
+          console.warn('Error checking mint status:', error);
         }
 
         // SomniaQuests gate (must complete all other SomniaQuests before minting badge)
