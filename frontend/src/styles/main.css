@@ -4955,13 +4955,11 @@ body.admin-panel-open .daily-quest {
 }
 
 .win-share-popup-btn-twitter {
-  background: #1da1f2;
+  background: rgb(0, 162, 199);
   color: #fff;
-  border: 1px solid #1da1f2;
 }
 
 .win-share-popup-btn-twitter:hover {
-  background: #1a8cd8;
   box-shadow: 0 0 20px rgba(29, 161, 242, 0.5);
 }
 

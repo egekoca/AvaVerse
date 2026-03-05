@@ -78,7 +78,7 @@ export class WinSharePopup {
         <div class="win-share-popup-actions">
           <button type="button" class="win-share-popup-btn win-share-popup-btn-download" id="win-share-download">Download image</button>
           <button type="button" class="win-share-popup-btn win-share-popup-btn-copy" id="win-share-copy">Copy image</button>
-          <button type="button" class="win-share-popup-btn win-share-popup-btn-twitter" id="win-share-twitter">Share on Twitter</button>
+          <button type="button" class="win-share-popup-btn win-share-popup-btn-twitter" id="win-share-twitter">Share on X</button>
           <button type="button" class="win-share-popup-btn win-share-popup-btn-close" id="win-share-close">Close</button>
         </div>
         <p class="win-share-popup-hint">Copy the image above, then open Twitter and paste (Ctrl+V / Cmd+V) into your tweet to attach it.</p>
@@ -194,19 +194,31 @@ export class WinSharePopup {
    * Open Twitter intent with pre-filled text. User pastes the copied image (Ctrl+V / Cmd+V) into the tweet.
    */
   /**
-   * Build a sharp, shareable tweet: won + result/multiplier → amount, then game + platform. Tags @somi_verse.
+   * Build an engaging, social-media style share text: hook + result + CTA. Tags @somi_verse.
    */
   buildShareText(data) {
     const gameName = data?.gameName || 'Game';
     const positionText = (data?.positionText || '').trim();
     const totalStr = data?.totalWonSomi != null
-      ? `+${Number(data.totalWonSomi).toFixed(2)} SOMI`
+      ? `${Number(data.totalWonSomi).toFixed(2)} SOMI`
       : (data?.profitSomi != null ? `+${Number(data.profitSomi).toFixed(2)} SOMI` : '');
-    const lead = positionText && totalStr
-      ? `${positionText} → ${totalStr}`
-      : totalStr || positionText || '';
-    const winPart = lead ? `Won ${gameName} ${lead}` : `Won ${gameName}`;
-    return `${winPart}. Somiverse. somiverse.xyz @somi_verse 🎮`;
+    const hasAmount = totalStr.length > 0;
+    const hasPosition = positionText.length > 0;
+
+    // Hook: attention-grabbing opener
+    let hook;
+    if (hasPosition && hasAmount) {
+      hook = `Just cashed ${totalStr} on ${gameName} — ${positionText} `;
+    } else if (hasAmount) {
+      hook = `Just cashed ${totalStr} on ${gameName} 🎯`;
+    } else if (hasPosition) {
+      hook = `${positionText} on ${gameName} 🔥`;
+    } else {
+      hook = `Another W on ${gameName} ✅`;
+    }
+
+    const cta = 'Who\'s next? Play at Somiverse 👇';
+    return `${hook}\n\n${cta}\nsomiverse.xyz @somi_verse`;
   }
 
   openTwitterShare(data) {
