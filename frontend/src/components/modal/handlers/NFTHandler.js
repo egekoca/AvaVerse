@@ -140,6 +140,17 @@ export class NFTHandler {
       if (supplyElement) {
         supplyElement.textContent = `${totalSupply} minted`;
       }
+
+      // Load mint price (read-only) and update UI
+      try {
+        const { text } = await QuestBadgeService.getMintPriceSomi();
+        const priceRowEl = this.modal.bodyEl?.querySelector('.nft-mint-price');
+        if (priceRowEl) priceRowEl.textContent = text;
+        const btnPriceEl = this.modal.bodyEl?.querySelector('.mint-btn-price-amount');
+        if (btnPriceEl) btnPriceEl.textContent = text;
+      } catch (e) {
+        // Non-fatal; keep placeholder
+      }
     } catch (error) {
       console.warn('Failed to load supply:', error);
       const supplyElement = this.modal.bodyEl?.querySelector('.nft-supply');
@@ -273,7 +284,16 @@ export class NFTHandler {
         const btnLabel = mintButton.querySelector('.btn-label');
         const btnPrice = mintButton.querySelector('.mint-btn-price-amount');
         if (btnLabel) btnLabel.textContent = 'MINT NFT';
-        if (btnPrice) btnPrice.textContent = '5 SOMI';
+        if (btnPrice) {
+          try {
+            const { text } = await QuestBadgeService.getMintPriceSomi();
+            btnPrice.textContent = text;
+            const priceRowEl = this.modal.bodyEl?.querySelector('.nft-mint-price');
+            if (priceRowEl) priceRowEl.textContent = text;
+          } catch {
+            // Keep whatever is currently displayed
+          }
+        }
         mintButton.disabled = false;
         mintButton.style.opacity = '1';
         mintButton.style.cursor = 'pointer';
@@ -465,6 +485,24 @@ export class NFTHandler {
         errorMessage = error.message;
       } else if (typeof error === 'string') {
         errorMessage = error;
+      }
+
+      // Make sure insufficient balance is visible in the UI (footer may be hidden on some layouts)
+      if (/insufficient\s+somi\s+balance/i.test(errorMessage)) {
+        const requirementMessage = this.modal.bodyEl?.querySelector('.mint-requirement-message');
+        if (requirementMessage) {
+          requirementMessage.style.display = 'block';
+          requirementMessage.innerHTML = `
+            <div style="background: rgba(255, 0, 85, 0.06); border: 1px solid rgba(255, 0, 85, 0.25); padding: 12px; border-radius: 6px; font-family: 'Courier New', monospace;">
+              <div style="font-size: 0.95em; color: #ff6688; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
+                Insufficient SOMI balance
+              </div>
+              <div style="font-size: 0.85em; color: rgba(255,255,255,0.72); line-height: 1.35;">
+                ${errorMessage}
+              </div>
+            </div>
+          `.trim();
+        }
       }
 
       NotificationManager.showMessage(errorMessage, 'error');

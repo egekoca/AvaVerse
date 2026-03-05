@@ -77,12 +77,40 @@ class QuestBadgeServiceClass {
     return await this.contract.hasMinted(address);
   }
 
+  async getMintPriceWei() {
+    await this.ensureContract();
+    const v = await this.contract.mintPrice();
+    // ethers v6 returns bigint for uint256
+    return BigInt(v.toString());
+  }
+
+  async getMintPriceSomi() {
+    const wei = await this.getMintPriceWei();
+    // Trim trailing zeros for nicer UI (e.g. "0.1" instead of "0.1000...")
+    const raw = ethers.formatEther(wei);
+    const trimmed = raw.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
+    return { wei, text: `${trimmed} SOMI` };
+  }
+
+  async getBalanceWei(address) {
+    await this.ensureContract();
+    const addr = address || (await this.signer.getAddress());
+    const v = await this.provider.getBalance(addr);
+    return BigInt(v.toString());
+  }
+
   async mintBadge(deadline, signature) {
     await this.ensureContract();
-    // For now, mint price is hard-coded to 5 SOMI on the frontend side.
-    // Contract also enforces mintPrice, so if this value drifts, transaction will revert.
-    const value = ethers.parseEther('5');
-    const tx = await this.contract.mint(deadline, signature, { value });
+    const mintPriceWei = await this.getMintPriceWei();
+
+    const walletBalanceWei = await this.getBalanceWei();
+    if (walletBalanceWei < mintPriceWei) {
+      const need = ethers.formatEther(mintPriceWei);
+      const have = ethers.formatEther(walletBalanceWei);
+      throw new Error(`Insufficient SOMI balance. Required: ${need} SOMI (you have ${have} SOMI).`);
+    }
+
+    const tx = await this.contract.mint(deadline, signature, { value: mintPriceWei });
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error('Transaction failed');
 
