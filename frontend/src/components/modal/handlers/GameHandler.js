@@ -498,25 +498,29 @@ export class GameHandler {
             val = coinflipMaxBetEth < 0.01 ? coinflipMaxBetEth.toFixed(6) : coinflipMaxBetEth.toFixed(2);
           }
         }
+        const numVal = parseFloat(val);
+        const displayVal = Number.isInteger(numVal) ? String(numVal) : val;
         betButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        if (betInput) betInput.value = val;
+        if (betInput) betInput.value = displayVal;
         updatePayoutDisplay();
         updateBalanceCheck();
       });
     });
 
-    const MIN_BET_SOMI = 1;
+    const MIN_BET_SOMI = 0.1;
     const clampCoinBetInput = () => {
       if (!betInput) return;
       const raw = (betInput.value || '').trim();
+      // Allow free typing: do not touch empty, "0", or "0." (user may be typing or deleting)
+      if (raw === '' || raw.endsWith('.')) return;
       const num = parseFloat(raw);
-      if (raw === '' || Number.isNaN(num)) return;
+      if (Number.isNaN(num) || num === 0) return;
       let clamped = num;
       if (num < MIN_BET_SOMI) clamped = MIN_BET_SOMI;
       if (coinflipMaxBetEth != null && coinflipMaxBetEth > 0 && clamped > coinflipMaxBetEth) clamped = coinflipMaxBetEth;
       if (clamped !== num) {
-        betInput.value = clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2);
+        betInput.value = Number.isInteger(clamped) ? String(clamped) : (clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2));
         betButtons.forEach(b => b.classList.toggle('active', b.dataset.bet === String(clamped)));
       } else if (num < MIN_BET_SOMI) {
         betInput.value = String(MIN_BET_SOMI);
@@ -581,8 +585,8 @@ export class GameHandler {
             return;
           }
 
-          if (betWei < ethers.parseEther('1')) {
-            coinResult.textContent = 'Minimum bet is 1 SOMI.';
+          if (betWei < ethers.parseEther('0.1')) {
+            coinResult.textContent = 'Minimum bet is 0.1 SOMI.';
             coinResult.style.color = '#ffcc00';
             isFlipping = false;
             headsBtn.disabled = false;

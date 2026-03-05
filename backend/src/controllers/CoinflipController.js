@@ -133,9 +133,9 @@ export async function create(req, res) {
     } catch (err) {
       return res.status(400).json({ error: 'Invalid betAmount format' });
     }
-    const minBet = ethers.parseEther('1');
+    const minBet = ethers.parseEther('0.1');
     if (betBig < BigInt(minBet)) {
-      return res.status(400).json({ error: 'Minimum bet is 1 SOMI' });
+      return res.status(400).json({ error: 'Minimum bet is 0.1 SOMI' });
     }
 
     const potSize = await getPotSize();

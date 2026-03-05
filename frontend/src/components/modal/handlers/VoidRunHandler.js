@@ -346,7 +346,7 @@ export class VoidRunHandler {
       messageEl.style.display = text ? 'block' : 'none';
     };
 
-    const MIN_BET_SOMI = 1;
+    const MIN_BET_SOMI = 0.1;
     const maxBetEth =
       this.potLimits && this.potLimits.maxBetEth != null
         ? parseFloat(this.potLimits.maxBetEth)
@@ -365,21 +365,23 @@ export class VoidRunHandler {
     const clampBetInput = () => {
       if (!betInput) return;
       const raw = (betInput.value || '').trim();
+      // Allow free typing: do not touch empty, "0", or "0." (user may be typing or deleting)
+      if (raw === '' || raw.endsWith('.')) return;
       const num = parseFloat(raw);
-      if (raw === '' || Number.isNaN(num)) return;
+      if (Number.isNaN(num) || num === 0) return;
       let clamped = num;
       if (num < MIN_BET_SOMI) clamped = MIN_BET_SOMI;
       if (maxBetEth != null && maxBetEth > 0 && clamped > maxBetEth) clamped = maxBetEth;
       if (clamped !== num) {
-        betInput.value = clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2);
+        betInput.value = Number.isInteger(clamped) ? String(clamped) : (clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2));
       }
       this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => {
         const val = parseFloat(b.dataset.bet || '0');
         b.classList.toggle('active', !Number.isNaN(val) && Math.abs(val - clamped) < 1e-9);
       });
     };
+    // Only clamp on blur so user can freely type/delete (e.g. "0.", "0.1") without auto-correction
     betInput.addEventListener('input', clampBetInput);
-    betInput.addEventListener('blur', clampBetInput);
 
     this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn[data-bet]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -387,7 +389,7 @@ export class VoidRunHandler {
         if (maxBetEth != null && maxBetEth > 0 && val > maxBetEth) {
           val = maxBetEth;
         }
-        betInput.value = val < 0.01 ? val.toFixed(6) : val.toFixed(2);
+        betInput.value = Number.isInteger(val) ? String(val) : (val < 0.01 ? val.toFixed(6) : val.toFixed(2));
         this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
       });
@@ -438,8 +440,8 @@ export class VoidRunHandler {
       // Save last bet for next game
       this.lastBetAmount = betStr;
       localStorage.setItem('voidrun_lastBet', betStr);
-      if (betWei < ethers.parseEther('1')) {
-        setMessage('Minimum bet is 1 SOMI.');
+      if (betWei < ethers.parseEther('0.1')) {
+        setMessage('Minimum bet is 0.1 SOMI.');
         return;
       }
 
