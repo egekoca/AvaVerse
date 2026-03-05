@@ -4614,7 +4614,7 @@ body.admin-panel-open .daily-quest {
   background: #06060c;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 0 60px rgba(0, 255, 204, 0.15), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 60px rgba(0, 255, 204, 0.15);
   font-family: 'Share Tech Mono', 'Orbitron', monospace;
 }
 
@@ -4658,13 +4658,14 @@ body.admin-panel-open .daily-quest {
 .win-share-card-main-row {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
   flex-wrap: wrap;
+  margin-top: 4px;
 }
 
 .win-share-card-metric {
   display: inline-block;
-  padding: 12px 20px;
+  padding: 12px 24px;
   border-radius: 10px;
   font-family: 'Orbitron', sans-serif;
   font-size: 26px;
