@@ -393,7 +393,7 @@ export class ProfileController {
     bridge:            { xp: 50,  stat: 'bridgeActions' },
     lending_deposit:   { xp: 75,  stat: 'lendingActions' },
     lending_withdraw:  { xp: 50,  stat: 'lendingActions' },
-    nft_mint:          { xp: 500,   stat: 'nftsMinted' },
+    nft_mint:          { xp: 1000,  stat: 'nftsMinted' },
   };
 
   /**

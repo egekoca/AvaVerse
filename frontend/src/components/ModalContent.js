@@ -724,7 +724,7 @@ export function generateMintContent(walletAddress = null) {
       <div class="mint-congrats-message"></div>
       <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
         <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-        <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+150 XP</div>
+        <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+1000 XP</div>
       </div>
       <button class="primary-btn" data-action="mint" ${buttonDisabled}>
         <span class="btn-text">${buttonText}</span>

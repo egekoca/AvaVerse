@@ -407,7 +407,7 @@ export class NFTHandler {
         SoundManager.playActionSuccessSound('nft');
 
         // Show XP popup
-        NotificationManager.showXPPopup('NFT MINTED', 150);
+        NotificationManager.showXPPopup('NFT MINTED', 1000);
 
         // Get NFT metadata for display
         let nftName = 'Somnia Quest Badge';
