@@ -669,10 +669,17 @@ export class GameHandler {
 
       // Animate coin flipping between heads and tails
       const coinImage = this.modal.bodyEl.querySelector('#coin-image');
-      let flipToggle = true;
+
+      // Start flip animation with opposite side of selection
+      if (coinImage) {
+        coinImage.src = selectedChoice === 'HEADS' ? '/tails.webp' : '/heads.webp';
+      }
+
+      // Then alternate between both sides
+      let flipToggle = selectedChoice === 'HEADS'; // true = heads, false = tails
       const flipImageInterval = setInterval(() => {
         if (coinImage) {
-          coinImage.src = flipToggle ? '/tails.webp' : '/heads.webp';
+          coinImage.src = flipToggle ? '/heads.webp' : '/tails.webp';
           flipToggle = !flipToggle;
         }
       }, 100);
