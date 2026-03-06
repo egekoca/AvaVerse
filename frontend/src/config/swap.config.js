@@ -108,6 +108,33 @@ export const SWAP_CONFIG = {
   }
 };
 
+/**
+ * Get XP reward for swap/wrap/unwrap based on SOMI-equivalent amount.
+ * Tiers: 0-2 SOMI → 10, 2.01-4 → 20, 4.01-6 → 30, 6.01-8 → 40, 8.01-10 → 50, 10+ → 75.
+ * @param {number} somiAmount - Transaction size in SOMI terms
+ * @returns {number}
+ */
+export function getSwapXpForSomiAmount(somiAmount) {
+  const n = Number(somiAmount);
+  if (!Number.isFinite(n) || n <= 0) return 10;
+  if (n <= 2) return 10;
+  if (n <= 4) return 20;
+  if (n <= 6) return 30;
+  if (n <= 8) return 40;
+  if (n <= 10) return 50;
+  return 75;
+}
+
+/** XP tiers for swap building info box (SOMI range → XP) */
+export const SWAP_XP_TIERS = [
+  { min: 0, max: 2, xp: 10 },
+  { min: 2.01, max: 4, xp: 20 },
+  { min: 4.01, max: 6, xp: 30 },
+  { min: 6.01, max: 8, xp: 40 },
+  { min: 8.01, max: 10, xp: 50 },
+  { min: 10.01, max: null, xp: 75 },
+];
+
 // ERC20 ABI (minimal for swap operations)
 export const ERC20_ABI = [
   'function balanceOf(address owner) view returns (uint256)',

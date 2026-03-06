@@ -385,11 +385,29 @@ export class ProfileController {
     }
   }
 
+  /**
+   * Get XP reward for swap/wrap/unwrap based on SOMI-equivalent amount.
+   * Tiers: 0-2 → 10, 2.01-4 → 20, 4.01-6 → 30, 6.01-8 → 40, 8.01-10 → 50, 10+ → 75.
+   * @param {number} somiAmount - Transaction size in SOMI terms
+   * @returns {number}
+   */
+  static getSwapXpForSomiAmount(somiAmount) {
+    const n = Number(somiAmount);
+    if (!Number.isFinite(n) || n <= 0) return 10;
+    if (n <= 2) return 10;
+    if (n <= 4) return 20;
+    if (n <= 6) return 30;
+    if (n <= 8) return 40;
+    if (n <= 10) return 50;
+    return 75;
+  }
+
   // ── Reward configuration (server-side, not exposed to client) ──
+  // swap/wrap/unwrap use dynamic XP from getSwapXpForSomiAmount(metadata.somiAmount)
   static REWARD_CONFIG = {
-    swap:              { xp: 50,  stat: 'swapsCompleted' },
-    wrap:              { xp: 50,  stat: 'swapsCompleted' },
-    unwrap:            { xp: 50,  stat: 'swapsCompleted' },
+    swap:              { xp: null, stat: 'swapsCompleted' },  // dynamic from metadata.somiAmount
+    wrap:              { xp: null, stat: 'swapsCompleted' },
+    unwrap:            { xp: null, stat: 'swapsCompleted' },
     bridge:            { xp: 50,  stat: 'bridgeActions' },
     lending_deposit:   { xp: 75,  stat: 'lendingActions' },
     lending_withdraw:  { xp: 50,  stat: 'lendingActions' },
@@ -503,6 +521,10 @@ export class ProfileController {
 
       // 2. Determine how much XP to grant (apply daily lending XP caps if needed)
       let xpToGrant = rewardDef.xp;
+      if (actionType === 'swap' || actionType === 'wrap' || actionType === 'unwrap') {
+        const somiAmount = metadata?.somiAmount != null ? Number(metadata.somiAmount) : 0;
+        xpToGrant = ProfileController.getSwapXpForSomiAmount(somiAmount);
+      }
 
       let lendingXpToday = null;
       let lendingXpCap = null;
