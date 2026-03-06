@@ -301,6 +301,19 @@ export class GameHandler {
         #coin-leaderboard-list::-webkit-scrollbar { width: 6px; }
         #coin-leaderboard-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 3px; }
         #coin-leaderboard-list::-webkit-scrollbar-thumb { background: rgba(255,170,0,0.3); border-radius: 3px; }
+        @media (max-width: 768px) {
+          .coin-flip-layout { flex-direction: column; gap: 12px; padding: 10px 10px; max-height: none; overflow: visible; }
+          .coin-flip-panel { flex: 0 0 auto; min-width: 0; }
+          .coin-display { width: 140px; height: 140px; font-size: 48px; line-height: 140px; }
+          .coin-result { font-size: 18px; }
+          .coin-btn { padding: 10px 20px; font-size: 14px; }
+          .coin-buttons { gap: 10px; }
+          .coin-bet-row { flex-wrap: wrap; gap: 6px; justify-content: center; }
+          .coin-bet-input { width: 80px; }
+          .coin-bet-btn { padding: 6px 8px; font-size: 11px; }
+          .coin-game-container { gap: 14px; padding: 12px; }
+          #coin-leaderboard-list { max-height: 220px; }
+        }
       </style>
       <div class="coin-flip-layout">
         <div class="coin-flip-panel">

@@ -313,7 +313,7 @@ export async function generateSwapContent(walletAddress = null) {
 
       <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 10px; text-align: center; border: 1px solid rgba(var(--theme-rgb), 0.3);">
         <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-        <div style="font-size: 1.2em; color: var(--theme-color); font-weight: bold; font-family: 'Courier New', monospace;">+${settings.xpReward} XP</div>
+        <div style="font-size: 1.2em; color: var(--theme-color, #aa00ff); font-weight: bold; font-family: 'Courier New', monospace;">+${settings.xpReward} XP</div>
       </div>
 
       <button class="primary-btn swap-btn" id="swap-btn" data-action="swap" ${buttonDisabled}>
@@ -741,6 +741,22 @@ export function generateGameHouseContent(walletAddress = null) {
         padding: 16px 20px;
         max-width: 100%;
       }
+      .game-house-wrapper {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        gap: 20px;
+        align-items: start;
+      }
+      @media (max-width: 700px) {
+        .game-house-wrapper {
+          display: flex;
+          flex-direction: column;
+          gap: 20px;
+        }
+        .previous-games-panel {
+          max-width: 100% !important;
+        }
+      }
       .game-selection {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
@@ -832,7 +848,7 @@ export function generateGameHouseContent(walletAddress = null) {
       <div class="casino-welcome">
         ⚡ WELCOME TO THE GAME HOUSE ⚡
       </div>
-      <div class="game-house-wrapper" style="display:grid;grid-template-columns: 1fr 320px; gap:20px; align-items:start;">
+      <div class="game-house-wrapper">
         <div class="game-selection" style="display:flex;flex-direction:column;gap:16px;">
           <div class="game-card" data-game="voidrun" style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px;">
             <div style="font-size:40px;">⚡</div>
