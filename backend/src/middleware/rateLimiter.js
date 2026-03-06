@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit';
 // Global rate limiter (300 requests per minute)
 export const globalLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 300, // 300 requests per windowMs
+  max: 2000, // 300 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'Too many requests from this IP, please try again later.'
@@ -19,7 +19,7 @@ export const globalLimiter = rateLimit({
 // XP endpoint rate limiter (30 requests per minute)
 export const xpLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 30, // 30 requests per windowMs
+  max: 60, // 30 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'XP endpoint rate limit exceeded. Please try again later.'
@@ -43,7 +43,7 @@ export const profileLimiter = rateLimit({
 // Game endpoint rate limiter (180 requests per minute)
 export const gameLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 180, // 180 requests per windowMs
+  max: 1000, // 180 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'Game endpoint rate limit exceeded. Please try again later.'
@@ -67,7 +67,7 @@ export const questGetLimiter = rateLimit({
 // Quest POST endpoint rate limiter (60 requests per minute - for activity logging)
 export const questPostLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 60, // 60 requests per windowMs
+  max: 120, // 60 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'Quest activity logging rate limit exceeded. Please try again later.'
@@ -79,7 +79,7 @@ export const questPostLimiter = rateLimit({
 // SomniaQuest verification endpoint rate limiter (120 requests per minute - public API for Somnia team)
 export const somniaQuestLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 120, // 120 requests per windowMs
+  max: 240, // 120 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'SomniaQuest verification endpoint rate limit exceeded. Please try again later.'
