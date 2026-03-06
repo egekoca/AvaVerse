@@ -1043,6 +1043,29 @@ body {
 .leaderboard-podium-1st .leaderboard-podium-xp { color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.4); }
 .leaderboard-podium-3rd .leaderboard-podium-xp { color: #cd9b5a; }
 
+/* Quest Badge Icon */
+.leaderboard-badge-icon {
+  width: 1rem;
+  height: 1rem;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.4));
+}
+
+.leaderboard-podium-name .leaderboard-badge-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 5px;
+}
+
+.leaderboard-me-value .leaderboard-badge-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: 6px;
+}
+
 /* Your position row when not in top 15 */
 .leaderboard-me-row-wrap {
   margin-top: 16px;

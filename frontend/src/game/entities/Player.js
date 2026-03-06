@@ -29,6 +29,7 @@ export class Player {
     this.nameLabel = null;
     this.currentLabelText = null; // Store label text for color updates
     this.currentLabelColor = '#00ffff'; // Store label color
+    this.currentHasBadge = false; // Store badge status for label updates
     
     // Legendary: current accent color (so Crimson = red, Astral = white-blue, etc.)
     this.currentNeonHex = 0xe8f4ff; // Default legendary white-blue
@@ -99,7 +100,7 @@ export class Player {
     // Update label color if it exists - recreate label with new color
     if (this.nameLabel && this.currentLabelText) {
       const colorHex = '#' + (typeof hexColor === 'number' ? hexColor : parseInt(String(hexColor).replace('#', ''), 16)).toString(16).padStart(6, '0');
-      this.createNameLabel(this.currentLabelText, colorHex);
+      this.createNameLabel(this.currentLabelText, colorHex, this.currentHasBadge);
     }
 
     // When legendary is on, apply same color to crown, orbs, aura, particles, trail (Crimson = all red)
@@ -149,7 +150,7 @@ export class Player {
     }
   }
 
-  createNameLabel(text, color = '#00ffff') {
+  async createNameLabel(text, color = '#00ffff', hasBadge = false) {
     // Remove existing if any
     if (this.nameLabel) {
       this.mesh.remove(this.nameLabel);
@@ -164,65 +165,98 @@ export class Player {
     // Store label text and color for future color updates
     this.currentLabelText = text;
     this.currentLabelColor = color;
+    this.currentHasBadge = hasBadge;
 
     // Create temporary context to measure text width
     const tempCanvas = document.createElement('canvas');
     const tempContext = tempCanvas.getContext('2d');
     tempContext.font = 'bold 60px "Orbitron", sans-serif';
-    
+
     // Measure text width
     const textMetrics = tempContext.measureText(text);
     const textWidth = textMetrics.width;
-    
+
+    // Badge dimensions (60px to match font size)
+    const badgeSize = 60;
+    const badgeGap = 15; // Gap between badge and text
+
     // Calculate canvas dimensions with padding
     const padding = 40; // 20px padding on each side
-    const canvasWidth = Math.max(512, Math.ceil(textWidth) + padding); // Minimum 512px, or text width + padding
+    const badgeWidth = hasBadge ? (badgeSize + badgeGap) : 0;
+    const canvasWidth = Math.max(512, Math.ceil(textWidth + badgeWidth) + padding);
     const canvasHeight = 128;
-    
+
     // Create canvas for text
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     canvas.width = canvasWidth;
     canvas.height = canvasHeight;
 
+    // Load and draw badge if player has it
+    if (hasBadge) {
+      try {
+        const badgeImg = await this.loadImage('/badge.webp');
+        // Draw badge on the left side, vertically centered
+        const badgeX = (canvasWidth / 2) - (textWidth / 2) - badgeGap - badgeSize;
+        const badgeY = (canvasHeight / 2) - (badgeSize / 2);
+        context.drawImage(badgeImg, badgeX, badgeY, badgeSize, badgeSize);
+      } catch (err) {
+        console.warn('Player: Failed to load badge.webp', err);
+      }
+    }
+
     // Text style
     context.font = 'bold 60px "Orbitron", sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    
+
     // Glow effect - enhance red color for better visibility
     // For red colors, use pure red for shadow to avoid pink tint
-    const shadowColor = color.toLowerCase() === '#ff0022' || color.toLowerCase() === '#ff0000' 
+    const shadowColor = color.toLowerCase() === '#ff0022' || color.toLowerCase() === '#ff0000'
       ? '#ff0000' // Pure red shadow for red text
       : color;
-    
+
     context.shadowColor = shadowColor;
     context.shadowBlur = 25; // Slightly increased blur for stronger glow
     context.fillStyle = color; // Use original color for fill
-    
+
     // Draw text centered in canvas
     context.fillText(text, canvasWidth / 2, canvasHeight / 2);
 
     // Create sprite
     const texture = new THREE.CanvasTexture(canvas);
-    const material = new THREE.SpriteMaterial({ 
-      map: texture, 
+    const material = new THREE.SpriteMaterial({
+      map: texture,
       transparent: true,
       depthTest: false,
       color: 0xffffff // Base white, let texture carry color/glow
     });
-    
+
     this.nameLabel = new THREE.Sprite(material);
     this.nameLabel.position.set(0, 3.5, 0); // Above head
-    
+
     // Scale sprite based on canvas aspect ratio
     // Base scale: 2.75 width, 0.69 height (for 512x128 canvas)
     // Adjust width scale proportionally to canvas width
     const baseWidth = 512;
     const widthScale = (canvasWidth / baseWidth) * 2.75;
     this.nameLabel.scale.set(widthScale, 0.69, 1);
-    
+
     this.mesh.add(this.nameLabel);
+  }
+
+  /**
+   * Helper method to load image asynchronously
+   * @param {string} src - Image source URL
+   * @returns {Promise<HTMLImageElement>}
+   */
+  loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
   }
 
   removeNameLabel() {
@@ -232,6 +266,7 @@ export class Player {
     }
     this.currentLabelText = null;
     this.currentLabelColor = '#00ffff';
+    this.currentHasBadge = false;
   }
 
   createModel() {
