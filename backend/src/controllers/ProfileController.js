@@ -256,8 +256,31 @@ export class ProfileController {
    * Response: [{ wallet_address, xp, level, ... }, ...]
    */
   static async getLeaderboard(req, res) {
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
-    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const MAX_RANK = 100;
+    const rawLimit = parseInt(req.query.limit, 10);
+    const rawOffset = parseInt(req.query.offset, 10);
+
+    let limit = Math.min(100, Math.max(1, Number.isNaN(rawLimit) ? 20 : rawLimit));
+    let offset = Math.max(0, Number.isNaN(rawOffset) ? 0 : rawOffset);
+
+    // Clamp to top MAX_RANK entries overall
+    if (offset >= MAX_RANK) {
+      const meAddressEarly = typeof req.query.me === 'string' ? req.query.me.trim() : null;
+      let meEarly = null;
+      if (meAddressEarly) {
+        try {
+          meEarly = await User.getRankByAddress(meAddressEarly);
+        } catch (e) {
+          // ignore, will be handled below if needed
+        }
+      }
+      return res.json({ items: [], total: MAX_RANK, me: meEarly || undefined });
+    }
+
+    if (offset + limit > MAX_RANK) {
+      limit = MAX_RANK - offset;
+    }
+
     const meAddress = typeof req.query.me === 'string' ? req.query.me.trim() : null;
 
     try {
@@ -266,7 +289,8 @@ export class ProfileController {
       if (meAddress) {
         me = await User.getRankByAddress(meAddress);
       }
-      res.json({ items, total, me: me || undefined });
+      const cappedTotal = Math.min(total, MAX_RANK);
+      res.json({ items, total: cappedTotal, me: me || undefined });
     } catch (error) {
       logError(error, 'ProfileController.getLeaderboard');
       res.status(500).json(formatErrorResponse('Internal server error', error.message));

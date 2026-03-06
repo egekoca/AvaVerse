@@ -1,6 +1,6 @@
 /**
  * LeaderboardModal Component
- * XP leaderboard: top 3 special design, then table; pagination 15; yellow "your position" if not in top 15.
+ * XP leaderboard: top 3 special design, then table; pagination 15; only top 100 ranks overall; yellow "your position" if not in top 100.
  */
 import { ProfileService } from '../services/ProfileService.js';
 
@@ -165,7 +165,9 @@ export class LeaderboardModal {
     try {
       const res = await ProfileService.getLeaderboard(this.page, PAGE_SIZE, this.currentWallet);
       const { items = [], total = 0, me = null } = res;
-      this.total = total;
+      // Backend caps leaderboard to top 100 ranks; reflect that on the client.
+      const effectiveTotal = Math.min(total, 100);
+      this.total = effectiveTotal;
       this.me = me || null;
 
       loadingEl.classList.add('hidden');
@@ -176,7 +178,7 @@ export class LeaderboardModal {
 
         if (this.page === 1 && items.length >= 3) {
           this.renderTop3(items);
-          const restItems = items.slice(3, 15);
+          const restItems = items.slice(3, PAGE_SIZE);
           restItems.forEach((item) => {
             const tr = document.createElement('tr');
             if (this.isCurrentUser(item)) tr.classList.add('leaderboard-row-me');
@@ -205,7 +207,7 @@ export class LeaderboardModal {
         }
       }
 
-      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      const totalPages = Math.max(1, Math.ceil(effectiveTotal / PAGE_SIZE));
       const pageInfo = this.element.querySelector('.leaderboard-page-info');
       pageInfo.textContent = `Page ${this.page} of ${totalPages}`;
       paginationEl.classList.remove('hidden');
