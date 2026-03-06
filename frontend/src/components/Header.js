@@ -93,12 +93,11 @@ export class Header {
           <span class="hamburger-line"></span>
         </button>
         <nav class="header-nav" id="header-nav">
-          <button type="button" class="header-admin-btn hidden" id="header-admin" title="Admin Panel" aria-label="Admin Panel">
-            <svg class="header-admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 1l7 4v6c0 5-3 9-7 11-4-2-7-6-7-11V5l7-4z"/>
-              <path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+          <button type="button" class="header-how-to-play-btn hidden" id="header-how-to-play" title="How to play" aria-label="How to play">
+            <svg class="header-how-to-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 16v-4M12 8h.01"/>
             </svg>
-            <span class="nav-label">Admin</span>
           </button>
           <button type="button" class="header-leaderboard-btn hidden" id="header-leaderboard" title="XP Leaderboard" aria-label="XP Leaderboard">
             <svg class="header-leaderboard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -124,6 +123,24 @@ export class Header {
             </svg>
             <span class="nav-label">Profile</span>
           </button>
+          <div class="xp-display hidden" id="header-xp">
+            <div class="level-badge">
+              <span class="level-num">LEVEL 1</span>
+            </div>
+            <div class="xp-details">
+              <div class="xp-bar-container">
+                <div class="xp-bar-fill" style="width: 0%"></div>
+              </div>
+              <span class="xp-text">0 / 100 XP</span>
+            </div>
+          </div>
+          <button type="button" class="header-admin-btn hidden" id="header-admin" title="Admin Panel" aria-label="Admin Panel">
+            <svg class="header-admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1l7 4v6c0 5-3 9-7 11-4-2-7-6-7-11V5l7-4z"/>
+              <path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+            </svg>
+            <span class="nav-label">Admin</span>
+          </button>
           <div class="wallet-section">
             <button class="wallet-button" id="header-connect">
               <span class="wallet-text">CONNECT WALLET</span>
@@ -139,23 +156,6 @@ export class Header {
               </div>
             </div>
           </div>
-          <div class="xp-display hidden" id="header-xp">
-            <div class="level-badge">
-              <span class="level-num">LEVEL 1</span>
-            </div>
-            <div class="xp-details">
-              <div class="xp-bar-container">
-                <div class="xp-bar-fill" style="width: 0%"></div>
-              </div>
-              <span class="xp-text">0 / 100 XP</span>
-            </div>
-          </div>
-          <button type="button" class="header-how-to-play-btn hidden" id="header-how-to-play" title="How to play" aria-label="How to play">
-            <svg class="header-how-to-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"/>
-              <path d="M12 16v-4M12 8h.01"/>
-            </svg>
-          </button>
         </nav>
       </div>
     `;
