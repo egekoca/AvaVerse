@@ -11,6 +11,7 @@ export class LendingHandler {
   constructor(modal) {
     this.modal = modal;
     this.currentLendBalance = 0;
+    this.lendingXpListener = null;
   }
 
   /**
@@ -84,6 +85,9 @@ export class LendingHandler {
       this.percentHandlers.push({ btn, handler });
       btn.addEventListener('click', handler);
     });
+
+    // Attach lending XP progress listener and initialize from global state (if available)
+    this.attachLendingXpProgress();
   }
 
   /**
@@ -113,6 +117,53 @@ export class LendingHandler {
       });
       this.percentHandlers = [];
     }
+
+    if (this.lendingXpListener) {
+      window.removeEventListener('lendingXpProgress', this.lendingXpListener);
+      this.lendingXpListener = null;
+    }
+  }
+
+  /**
+   * Attach listener to update lending XP progress UI (e.g. 75/150, 150/150).
+   */
+  attachLendingXpProgress() {
+    const updateUI = (type, xpToday, xpCap) => {
+      const card = this.modal.bodyEl.querySelector(`.lending-xp-card[data-xp-type="${type}"]`);
+      if (!card) return;
+      const progressEl = card.querySelector('.lending-xp-progress');
+      if (!progressEl) return;
+      const cap = typeof xpCap === 'number' ? xpCap : Number(progressEl.dataset.cap) || 0;
+      const safeCap = cap > 0 ? cap : 0;
+      if (safeCap > 0 && typeof xpToday === 'number') {
+        progressEl.textContent = `${Math.round(xpToday)}/${safeCap} Daily Limit`;
+      } else if (safeCap > 0) {
+        // If we only know cap, default to 0 progress
+        progressEl.textContent = `0/${safeCap} Daily Limit`;
+      }
+    };
+
+    // Initialize from global state if available
+    if (window.__lendingXpState) {
+      if (window.__lendingXpState.deposit) {
+        updateUI('deposit', window.__lendingXpState.deposit.xpToday, window.__lendingXpState.deposit.xpCap);
+      }
+      if (window.__lendingXpState.withdraw) {
+        updateUI('withdraw', window.__lendingXpState.withdraw.xpToday, window.__lendingXpState.withdraw.xpCap);
+      }
+    }
+
+    this.lendingXpListener = (event) => {
+      const detail = event.detail || {};
+      const { actionType, xpToday, xpCap } = detail;
+      let type = null;
+      if (actionType === 'lending_deposit') type = 'deposit';
+      else if (actionType === 'lending_withdraw') type = 'withdraw';
+      if (!type) return;
+      updateUI(type, xpToday, xpCap);
+    };
+
+    window.addEventListener('lendingXpProgress', this.lendingXpListener);
   }
 
   /**

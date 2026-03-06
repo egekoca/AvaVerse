@@ -476,6 +476,35 @@ export function generateLendingContent(walletAddress = null) {
         color: rgba(255, 255, 255, 0.5);
         margin-top: 5px;
       }
+      .lending-xp-card {
+        background: rgba(0, 0, 0, 0.2);
+        padding: 10px;
+        border-radius: 4px;
+        margin-top: 15px;
+        text-align: center;
+        border: 1px solid rgba(var(--theme-rgb), 0.3);
+        font-family: 'Courier New', monospace;
+      }
+      .lending-xp-title {
+        font-size: 0.85em;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 4px;
+      }
+      .lending-xp-main {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 10px;
+      }
+      .lending-xp-amount {
+        font-size: 1.2em;
+        color: var(--theme-color, #00ffcc);
+        font-weight: bold;
+      }
+      .lending-xp-progress {
+        font-size: 0.9em;
+        color: rgba(255, 255, 255, 0.85);
+      }
     </style>
 
     <div class="lending-container">
@@ -521,9 +550,12 @@ export function generateLendingContent(walletAddress = null) {
           </div>
         </div>
 
-        <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-top: 15px; text-align: center; border: 1px solid rgba(var(--theme-rgb), 0.3);">
-          <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-          <div style="font-size: 1.2em; color: var(--theme-color, #00ffcc); font-weight: bold; font-family: 'Courier New', monospace;">+${settings.xpReward} XP</div>
+        <div class="lending-xp-card" data-xp-type="deposit">
+          <div class="lending-xp-title">XP Reward</div>
+          <div class="lending-xp-main">
+            <span class="lending-xp-amount">+${settings.xpReward} XP</span>
+            <span class="lending-xp-progress" data-cap="150">0/150 Daily Limit</span>
+          </div>
         </div>
 
       <div class="action-buttons" style="margin-top: 20px;">
@@ -566,9 +598,12 @@ export function generateLendingContent(walletAddress = null) {
           </div>
         </div>
 
-        <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-top: 15px; text-align: center; border: 1px solid rgba(var(--theme-rgb), 0.3);">
-          <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-          <div style="font-size: 1.2em; color: var(--theme-color, #00ffcc); font-weight: bold; font-family: 'Courier New', monospace;">+${Math.floor(settings.xpReward * 0.67)} XP</div>
+        <div class="lending-xp-card" data-xp-type="withdraw">
+          <div class="lending-xp-title">XP Reward</div>
+          <div class="lending-xp-main">
+            <span class="lending-xp-amount">+${Math.floor(settings.xpReward * 0.67)} XP</span>
+            <span class="lending-xp-progress" data-cap="100">0/100 Daily Limit</span>
+          </div>
         </div>
 
         <div class="action-buttons" style="margin-top: 20px;">

@@ -155,6 +155,34 @@ class ProfileServiceClass {
           }));
         }
 
+        // Dispatch lending XP progress event (for lending tower UI)
+        if (response.lendingXpCap != null && response.lendingXpToday != null) {
+          const progressDetail = {
+            actionType: response.actionType || actionType,
+            xpToday: response.lendingXpToday,
+            xpCap: response.lendingXpCap,
+          };
+
+          // Store globally so newly opened modals can show latest state
+          if (!window.__lendingXpState) {
+            window.__lendingXpState = {};
+          }
+          const key =
+            progressDetail.actionType === 'lending_deposit'
+              ? 'deposit'
+              : progressDetail.actionType === 'lending_withdraw'
+              ? 'withdraw'
+              : null;
+          if (key) {
+            window.__lendingXpState[key] = {
+              xpToday: progressDetail.xpToday,
+              xpCap: progressDetail.xpCap,
+            };
+          }
+
+          window.dispatchEvent(new CustomEvent('lendingXpProgress', { detail: progressDetail }));
+        }
+
         // Dispatch stats event if stat was updated (backend may send statKey or stat)
         const statKey = response.statKey ?? response.stat;
         if (statKey && (response.stats || this.currentProfile?.stats)) {

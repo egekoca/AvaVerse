@@ -17,6 +17,7 @@ import { formatErrorResponse, logError } from '../utils/errorMessages.js';
 import { resolvePrimaryDomain } from '../utils/domainResolver.js';
 import { verifyTransaction, recordVerifiedTransaction } from '../utils/txVerifier.js';
 import { QuestActivity } from '../models/QuestActivity.js';
+import { supabase } from '../config/supabase.js';
 
 export class ProfileController {
   /**
@@ -368,8 +369,54 @@ export class ProfileController {
     bridge:            { xp: 50,  stat: 'bridgeActions' },
     lending_deposit:   { xp: 75,  stat: 'lendingActions' },
     lending_withdraw:  { xp: 50,  stat: 'lendingActions' },
-    nft_mint:          { xp: 250,   stat: 'nftsMinted' },
+    nft_mint:          { xp: 500,   stat: 'nftsMinted' },
   };
+
+  /**
+   * Daily XP caps for lending actions (per action type).
+   * These are applied based on total XP granted today for that specific action type.
+   */
+  static LENDING_DAILY_XP_CAPS = {
+    lending_deposit: 150,
+    lending_withdraw: 100,
+  };
+
+  /**
+   * Get how much XP the user has already earned today for a specific lending action.
+   * Uses the verified_transactions table and created_at timestamp (UTC day).
+   *
+   * @param {string} walletAddress
+   * @param {string} actionType - 'lending_deposit' or 'lending_withdraw'
+   * @returns {Promise<number>}
+   */
+  static async getTodayLendingXpTotal(walletAddress, actionType) {
+    if (!supabase) return 0;
+
+    try {
+      const startOfDay = new Date();
+      startOfDay.setUTCHours(0, 0, 0, 0);
+
+      const { data, error } = await supabase
+        .from('verified_transactions')
+        .select('xp_granted')
+        .eq('wallet_address', walletAddress.toLowerCase())
+        .eq('action_type', actionType)
+        .gte('created_at', startOfDay.toISOString());
+
+      if (error) {
+        console.warn('[ProfileController] Failed to fetch lending XP daily total:', error.message);
+        return 0;
+      }
+
+      if (!data || !Array.isArray(data)) return 0;
+
+      const total = data.reduce((sum, row) => sum + (Number(row.xp_granted) || 0), 0);
+      return total;
+    } catch (e) {
+      console.warn('[ProfileController] Exception while fetching lending XP daily total:', e.message);
+      return 0;
+    }
+  }
 
   /**
    * Claim reward for a verified on-chain transaction.
@@ -407,29 +454,50 @@ export class ProfileController {
         return res.status(404).json({ error: 'Profile not found' });
       }
 
-      // 2. Grant XP
-      let updatedUser = user;
-      if (rewardDef.xp > 0) {
-        updatedUser = await user.addXP(rewardDef.xp);
+      // 2. Determine how much XP to grant (apply daily lending XP caps if needed)
+      let xpToGrant = rewardDef.xp;
+
+      let lendingXpToday = null;
+      let lendingXpCap = null;
+
+      if (actionType === 'lending_deposit' || actionType === 'lending_withdraw') {
+        const cap = ProfileController.LENDING_DAILY_XP_CAPS[actionType];
+        if (typeof cap === 'number' && cap > 0) {
+          const todayTotal = await ProfileController.getTodayLendingXpTotal(walletAddress, actionType);
+          const remaining = cap - todayTotal;
+          if (remaining <= 0) {
+            xpToGrant = 0;
+          } else if (remaining < xpToGrant) {
+            xpToGrant = remaining;
+          }
+          lendingXpToday = Math.min(cap, Math.max(0, todayTotal + xpToGrant));
+          lendingXpCap = cap;
+        }
       }
 
-      // 3. Update stat
+      // 3. Grant XP (if any)
+      let updatedUser = user;
+      if (xpToGrant > 0) {
+        updatedUser = await user.addXP(xpToGrant);
+      }
+
+      // 4. Update stat
       let statValue = null;
       if (rewardDef.stat) {
         const stats = await updatedUser.updateStat(rewardDef.stat, 1);
         statValue = stats[rewardDef.stat];
       }
 
-      // 4. Record in dedup table
+      // 5. Record in dedup table (store actual XP granted after limit)
       await recordVerifiedTransaction(
         txHash,
         walletAddress,
         actionType,
-        rewardDef.xp,
+        xpToGrant,
         rewardDef.stat
       );
 
-      // 5. Log quest activity (non-blocking)
+      // 6. Log quest activity (non-blocking)
       try {
         let questActivityType = actionType;
         // Map action types to quest activity types
@@ -445,7 +513,7 @@ export class ProfileController {
         await QuestActivity.logActivity(walletAddress, questActivityType, {
           ...metadata,
           txHash,
-          xpGranted: rewardDef.xp,
+          xpGranted: xpToGrant,
         });
       } catch (e) {
         console.warn('[claimReward] Failed to log quest activity:', e?.message || e);
@@ -454,14 +522,18 @@ export class ProfileController {
       res.json({
         xp: updatedUser.xp,
         level: updatedUser.level,
-        added: rewardDef.xp,
-        xpGranted: rewardDef.xp,
+        added: xpToGrant,
+        xpGranted: xpToGrant,
         stat: rewardDef.stat,
         statKey: rewardDef.stat,
         statValue,
         stats: updatedUser.stats,
         actionType,
         visual_config: updatedUser.visual_config,
+        ...(lendingXpCap != null && {
+          lendingXpToday,
+          lendingXpCap,
+        }),
       });
     } catch (error) {
       logError(error, 'ProfileController.claimReward');
