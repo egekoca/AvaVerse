@@ -1,5 +1,6 @@
 import { ProfileService } from '../../services/ProfileService.js';
 import CostumeService from '../../services/CostumeService.js';
+import badgeService from '../../services/BadgeService.js';
 
 /**
  * PlayerManager
@@ -168,7 +169,7 @@ export class PlayerManager {
     return colorMap[hex] || null;
   }
 
-  updatePlayerLabel(profile, somName = null) {
+  async updatePlayerLabel(profile, somName = null) {
     if (!this.player || !profile) return;
 
     // Use passed somName or fallback to stored value
@@ -237,12 +238,15 @@ export class PlayerManager {
 
     this.player.setNeonColor(neonColor); // Set color first so Crimson = full neon red on crown/orbs/aura
     this.player.setLegendaryMode(isLegendary);
-    
+
     // Show label for all levels
     if (addr) {
+      // Check if player has minted Quest Badge
+      const hasBadge = await badgeService.hasBadge(addr);
+
       // Use Somnia domain name if available, otherwise shortened address
       const displayName = displaySomName || `${addr.slice(0, 6)}...${addr.slice(-4)}`;
-      this.player.createNameLabel(displayName, labelColor);
+      await this.player.createNameLabel(displayName, labelColor, hasBadge);
     }
   }
 
