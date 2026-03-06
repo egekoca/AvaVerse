@@ -690,24 +690,7 @@ export function generateMintContent(walletAddress = null) {
         margin-bottom: 16px;
       }
       .mint-btn-price {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        margin-left: 8px;
-        font-size: 0.9em;
-        color: rgba(255,255,255,0.85);
-        vertical-align: middle;
-      }
-      .mint-btn-price-icon {
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        object-fit: contain;
-      }
-      .mint-btn-price-amount {
-        font-family: 'Courier New', monospace;
-        font-weight: 600;
-        color: #000;
+        display: none;
       }
       .mint-congrats-message {
         display: none;
@@ -737,10 +720,6 @@ export function generateMintContent(walletAddress = null) {
         <span class="defi-label">SUPPLY</span>
         <span class="defi-value nft-supply">Loading...</span>
       </div>
-      <div class="defi-row">
-        <span class="defi-label">PRICE</span>
-        <span class="defi-value"><span class="nft-mint-price">${buttonPriceText}</span> + Gas</span>
-      </div>
       <div class="mint-requirement-message" style="display: none;"></div>
       <div class="mint-congrats-message"></div>
       <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
@@ -748,13 +727,7 @@ export function generateMintContent(walletAddress = null) {
         <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+150 XP</div>
       </div>
       <button class="primary-btn" data-action="mint" ${buttonDisabled}>
-        <span class="btn-text">
-          <span class="btn-label">${buttonText}</span>
-          <span class="mint-btn-price">
-            <img src="/somniablack.png" alt="SOMI" class="mint-btn-price-icon" />
-            <span class="mint-btn-price-amount">${buttonPriceText}</span>
-          </span>
-        </span>
+        <span class="btn-text">${buttonText}</span>
         <span class="btn-loader hidden">⏳</span>
       </button>
   `;
