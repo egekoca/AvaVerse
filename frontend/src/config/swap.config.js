@@ -93,12 +93,19 @@ export const SWAP_CONFIG = {
   
   // Swap settings
   settings: {
-    slippageTolerance: 0.15, // 15% slippage (balanced for production)
+    slippageTolerance: 0.005, // 0.50% default slippage tolerance
     deadline: 600, // 10 minutes
     fee: 0.003, // 0.3% AMM swap fee (display only)
     platformFee: 0.025, // 2.5% platform fee deducted from input before swap
     feeRecipient: '0xd7557aAEA058af3B1356e996E39F1Ca4b1f2A0AA', // Treasury wallet for platform fees
     xpReward: 50 // XP reward for successful swap
+  },
+
+  // Preferred intermediate routes for QuickSwap (used for quote + execution path search)
+  routing: {
+    // Try these bridges for multi-hop when direct pool is weaker/unavailable.
+    // WSOMI is listed first — on Somnia mainnet most liquidity routes through WSOMI/SOMI pools.
+    preferredIntermediates: ['WSOMI', 'USDC', 'USDT', 'WETH']
   },
   
   // Fallback rates (when router query fails)

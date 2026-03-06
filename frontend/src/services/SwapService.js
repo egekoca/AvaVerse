@@ -40,6 +40,41 @@ class SwapServiceClass {
     this.provider = null;
     this.signer = null;
     this.routerContract = null;
+    this._externalPriceCache = {}; // { [symbol]: { price, ts } }
+  }
+
+  /**
+   * Fetch USD price for well-known tokens from CoinGecko (5-min cache).
+   * Used as a reliable fallback when on-chain pool prices are inaccurate.
+   */
+  async getExternalUSDPrice(symbol) {
+    const COINGECKO_IDS = {
+      WETH:  'ethereum',
+      WBTC:  'bitcoin',
+    };
+    const id = COINGECKO_IDS[symbol];
+    if (!id) return null;
+
+    const now = Date.now();
+    const cached = this._externalPriceCache[symbol];
+    if (cached && now - cached.ts < 5 * 60 * 1000) return cached.price;
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const resp = await fetch(
+        `https://api.coingecko.com/api/v3/simple/price?ids=${id}&vs_currencies=usd`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timer);
+      if (!resp.ok) return cached?.price ?? null;
+      const data = await resp.json();
+      const price = data[id]?.usd;
+      if (price > 0) this._externalPriceCache[symbol] = { price, ts: now };
+      return price || null;
+    } catch (_) {
+      return cached?.price ?? null; // return stale cache on timeout/error
+    }
   }
 
   /**
@@ -302,11 +337,21 @@ class SwapServiceClass {
    * @description Uses QuoterV2.quoteExactInputSingle via staticCall (no gas cost).
    */
   async getQuickSwapQuote(tokenInAddress, tokenOutAddress, amount, fromDecimals = 18) {
+    const amountIn = ethers.parseUnits(amount.toString(), fromDecimals);
+    return this.getQuickSwapQuoteWei(tokenInAddress, tokenOutAddress, amountIn);
+  }
+
+  /**
+   * Quote a single-hop swap using amount in wei.
+   * @param {string} tokenInAddress
+   * @param {string} tokenOutAddress
+   * @param {bigint} amountIn
+   * @returns {Promise<Object>}
+   */
+  async getQuickSwapQuoteWei(tokenInAddress, tokenOutAddress, amountIn) {
     const provider = this.getMainnetProvider();
     const quoterAddress = ethers.getAddress(SWAP_CONFIG.quickswap.quoterV2);
     const quoterContract = new ethers.Contract(quoterAddress, ALGEBRA_QUOTER_V2_ABI, provider);
-    
-    const amountIn = ethers.parseUnits(amount.toString(), fromDecimals);
     
     // quoteExactInputSingle is not a view function in Algebra V4,
     // so we must use staticCall to simulate without sending a tx
@@ -324,6 +369,166 @@ class SwapServiceClass {
       sqrtPriceAfter: result.sqrtPriceX96After,
       fee: result.fee // fee in hundredths of a bip (e.g. 3000 = 0.3%)
     };
+  }
+
+  /**
+   * Get USD price for a token (via QuickSwap quote against USDC or USDT).
+   * Stablecoins return 1.0 directly. Non-stablecoins are quoted against USDC;
+   * falls back to USDT if no USDC pool exists. Returns null on failure.
+   * @param {string} symbol - Token symbol (e.g. 'SOMI', 'WETH')
+   * @returns {Promise<number|null>}
+   */
+  async getTokenUSDPrice(symbol) {
+    if (symbol === 'USDC' || symbol === 'USDT') return 1.0;
+
+    try {
+      const tokenAddress = (symbol === 'SOMI')
+        ? ethers.getAddress(SWAP_CONFIG.tokens.WSOMI)
+        : ethers.getAddress(this.getTokenAddress(symbol));
+      if (!tokenAddress) return null;
+
+      const decimals = this.getDecimals(symbol === 'SOMI' ? 'SOMI' : symbol);
+      const oneUnit = ethers.parseUnits('1', decimals);
+
+      const wsomiAddress = ethers.getAddress(SWAP_CONFIG.tokens.WSOMI);
+      const usdcAddress  = ethers.getAddress(this.getTokenAddress('USDC'));
+      const usdtAddress  = ethers.getAddress(this.getTokenAddress('USDT'));
+      const isWsomi = tokenAddress.toLowerCase() === wsomiAddress.toLowerCase();
+
+      // Run all price lookups in parallel: external (CoinGecko) + on-chain pools
+      const [externalPrice, ...poolResults] = await Promise.all([
+        this.getExternalUSDPrice(symbol),
+        // Single-hop to USDC
+        this.getQuickSwapQuoteWei(tokenAddress, usdcAddress, oneUnit)
+          .then(r => parseFloat(ethers.formatUnits(r.amountOut, 6))).catch(() => null),
+        // Single-hop to USDT
+        this.getQuickSwapQuoteWei(tokenAddress, usdtAddress, oneUnit)
+          .then(r => parseFloat(ethers.formatUnits(r.amountOut, 6))).catch(() => null),
+        // Two-hop via WSOMI → USDC (skip if token IS wsomi)
+        isWsomi ? Promise.resolve(null) :
+          this.getQuickSwapQuoteWei(tokenAddress, wsomiAddress, oneUnit)
+            .then(hop1 => this.getQuickSwapQuoteWei(wsomiAddress, usdcAddress, hop1.amountOut))
+            .then(r => parseFloat(ethers.formatUnits(r.amountOut, 6)))
+            .catch(() => null)
+      ]);
+
+      // Prefer CoinGecko for well-known tokens (WETH, WBTC) — Somnia DEX pools
+      // for these tokens often have illiquid or mispriced USDC pairs.
+      if (externalPrice && externalPrice > 0) return externalPrice;
+
+      const prices = poolResults.filter(p => p !== null && p > 0);
+      if (prices.length === 0) return null;
+      return Math.max(...prices);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /**
+   * Build candidate routes for a swap: direct and preferred 2-hop routes.
+   * @param {string} tokenInAddress
+   * @param {string} tokenOutAddress
+   * @returns {Promise<Array<string[]>>}
+   */
+  async getCandidateMainnetRoutes(tokenInAddress, tokenOutAddress) {
+    const routes = [[tokenInAddress, tokenOutAddress]];
+    const preferredSymbols = SWAP_CONFIG.routing?.preferredIntermediates || [];
+
+    for (const symbol of preferredSymbols) {
+      const intermediateAddress = this.getTokenAddress(symbol);
+      if (!intermediateAddress) continue;
+
+      const intermediate = ethers.getAddress(intermediateAddress);
+      if (intermediate === tokenInAddress || intermediate === tokenOutAddress) continue;
+
+      const [hopAExists, hopBExists] = await Promise.all([
+        this.quickSwapPoolExists(tokenInAddress, intermediate),
+        this.quickSwapPoolExists(intermediate, tokenOutAddress)
+      ]);
+
+      if (hopAExists && hopBExists) {
+        routes.push([tokenInAddress, intermediate, tokenOutAddress]);
+      }
+    }
+
+    return routes;
+  }
+
+  /**
+   * Find the best route by quoted output amount.
+   * @param {string} fromToken
+   * @param {string} toToken
+   * @param {bigint} amountInWei
+   * @returns {Promise<Object>}
+   */
+  async getBestMainnetRouteQuote(fromToken, toToken, amountInWei) {
+    const tokenInAddress = (fromToken === 'SOMI')
+      ? ethers.getAddress(SWAP_CONFIG.tokens.WSOMI)
+      : ethers.getAddress(this.getTokenAddress(fromToken));
+    const tokenOutAddress = (toToken === 'SOMI')
+      ? ethers.getAddress(SWAP_CONFIG.tokens.WSOMI)
+      : ethers.getAddress(this.getTokenAddress(toToken));
+
+    const candidates = await this.getCandidateMainnetRoutes(tokenInAddress, tokenOutAddress);
+    const hopSymbols = this.getRouteSymbolsMap();
+    let best = null;
+
+    for (const routeAddresses of candidates) {
+      try {
+        if (routeAddresses.length === 2) {
+          const quote = await this.getQuickSwapQuoteWei(routeAddresses[0], routeAddresses[1], amountInWei);
+          const result = {
+            routeAddresses,
+            amountOut: quote.amountOut,
+            firstHopFee: quote.fee,
+            secondHopFee: null,
+            hops: 1,
+            routeSymbols: routeAddresses.map((addr) => hopSymbols[addr.toLowerCase()] || addr)
+          };
+          if (!best || result.amountOut > best.amountOut) best = result;
+        } else if (routeAddresses.length === 3) {
+          const firstHop = await this.getQuickSwapQuoteWei(routeAddresses[0], routeAddresses[1], amountInWei);
+          const secondHop = await this.getQuickSwapQuoteWei(routeAddresses[1], routeAddresses[2], firstHop.amountOut);
+          const result = {
+            routeAddresses,
+            amountOut: secondHop.amountOut,
+            firstHopFee: firstHop.fee,
+            secondHopFee: secondHop.fee,
+            hops: 2,
+            routeSymbols: routeAddresses.map((addr) => hopSymbols[addr.toLowerCase()] || addr)
+          };
+          if (!best || result.amountOut > best.amountOut) best = result;
+        }
+      } catch (_error) {
+        // Skip routes whose quote fails; we only keep executable paths.
+      }
+    }
+
+    if (!best) {
+      throw new Error('Could not get price quote. Pool may not exist for this pair.');
+    }
+
+    return best;
+  }
+
+  /**
+   * Build a lowercase-address -> symbol map for route display.
+   * @returns {Object<string, string>}
+   */
+  getRouteSymbolsMap() {
+    const map = {};
+    Object.keys(SWAP_CONFIG.tokens).forEach((symbol) => {
+      const address = SWAP_CONFIG.tokens[symbol];
+      if (!address || address.toLowerCase() === '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee') return;
+      map[address.toLowerCase()] = symbol;
+    });
+
+    // For route readability, display WSOMI as SOMI for user-facing paths.
+    const wsomi = SWAP_CONFIG.tokens.WSOMI;
+    if (wsomi) {
+      map[wsomi.toLowerCase()] = 'SOMI';
+    }
+    return map;
   }
 
   /**
@@ -403,60 +608,86 @@ class SwapServiceClass {
       }
     }
 
-    // Get quote for the net amount (after fee) for accurate slippage protection
-    const netAmountStr = ethers.formatUnits(netAmountIn, fromDecimals);
-    let quoteResult;
+    // Get best route quote for the net amount (after fee) for accurate slippage protection.
+    let routeQuote;
     try {
-      quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, netAmountStr, fromDecimals);
+      routeQuote = await this.getBestMainnetRouteQuote(fromToken, toToken, netAmountIn);
     } catch (quoteErr) {
       console.error('QuickSwap quote error, using fallback:', quoteErr);
       throw new Error('Could not get price quote. Pool may not exist for this pair.');
     }
 
-    const minAmountOut = quoteResult.amountOut * BigInt(Math.floor((1 - SWAP_CONFIG.settings.slippageTolerance) * 10000)) / 10000n;
+    const minAmountOut = routeQuote.amountOut * BigInt(Math.floor((1 - SWAP_CONFIG.settings.slippageTolerance) * 10000)) / 10000n;
     const deadline = Math.floor(Date.now() / 1000) + SWAP_CONFIG.settings.deadline;
 
-    // ── FeeSwapRouter: fee + swap in a single TX ──
-    const feeRouterAddress = ethers.getAddress(SWAP_CONFIG.feeSwapRouter);
-    const feeRouter = new ethers.Contract(feeRouterAddress, FEE_SWAP_ROUTER_ABI, signer);
+    const isMultiHop = routeQuote.hops > 1;
 
-    // Approve FeeSwapRouter for ERC-20 input (full amount — contract splits internally)
+    // ── Approve whichever router will be used ──
     if (!isFromNative) {
+      const routerToApprove = isMultiHop
+        ? ethers.getAddress(SWAP_CONFIG.quickswap.swapRouter)
+        : ethers.getAddress(SWAP_CONFIG.feeSwapRouter);
       const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, signer);
-      const currentAllowance = await tokenContract.allowance(userAddress, feeRouterAddress);
+      const currentAllowance = await tokenContract.allowance(userAddress, routerToApprove);
       if (currentAllowance < totalAmountIn) {
-        const approveTx = await tokenContract.approve(feeRouterAddress, totalAmountIn);
+        const approveTx = await tokenContract.approve(routerToApprove, totalAmountIn);
         await approveTx.wait();
       }
     }
 
     let swapTx;
     try {
-      if (isFromNative) {
-        // Native SOMI → ERC-20 (single TX: fee + swap)
-        if (isToNative) {
-          throw new Error('Cannot swap SOMI to SOMI');
+      if (isMultiHop) {
+        // ── Multi-hop: QuickSwap SwapRouter exactInput directly ──
+        // FeeSwapRouter only supports single-hop, so we call QuickSwap directly.
+        // Platform fee is NOT charged on multi-hop routes.
+        const swapRouterAddress = ethers.getAddress(SWAP_CONFIG.quickswap.swapRouter);
+        const swapRouter = new ethers.Contract(swapRouterAddress, ALGEBRA_SWAP_ROUTER_ABI, signer);
+
+        // Algebra V4 path: packed 20-byte addresses (no fee tiers like Uniswap V3)
+        const pathHex = routeQuote.routeAddresses.reduce((acc, addr) => acc + addr.slice(2), '0x');
+
+        const exactInputParams = {
+          path: pathHex,
+          recipient: userAddress,
+          deadline,
+          amountIn: totalAmountIn,
+          amountOutMinimum: minAmountOut
+        };
+
+        if (isFromNative) {
+          if (isToNative) throw new Error('Cannot swap SOMI to SOMI');
+          swapTx = await swapRouter.exactInput(exactInputParams, { value: totalAmountIn });
+        } else {
+          swapTx = await swapRouter.exactInput(exactInputParams);
         }
-        swapTx = await feeRouter.swapNativeToToken(
-          tokenOutAddress,
-          SWAP_CONFIG.quickswap.poolDeployer,
-          deadline,
-          minAmountOut,
-          0n,
-          { value: totalAmountIn }
-        );
       } else {
-        // ERC-20 → ERC-20 or ERC-20 → native SOMI (single TX: fee + swap + optional unwrap)
-        swapTx = await feeRouter.swapTokenToToken(
-          tokenInAddress,
-          tokenOutAddress,
-          SWAP_CONFIG.quickswap.poolDeployer,
-          deadline,
-          totalAmountIn,
-          minAmountOut,
-          0n,
-          isToNative    // unwrapToNative
-        );
+        // ── Single-hop: FeeSwapRouter (collects 2.5% platform fee) ──
+        const feeRouterAddress = ethers.getAddress(SWAP_CONFIG.feeSwapRouter);
+        const feeRouter = new ethers.Contract(feeRouterAddress, FEE_SWAP_ROUTER_ABI, signer);
+
+        if (isFromNative) {
+          if (isToNative) throw new Error('Cannot swap SOMI to SOMI');
+          swapTx = await feeRouter.swapNativeToToken(
+            tokenOutAddress,
+            SWAP_CONFIG.quickswap.poolDeployer,
+            deadline,
+            minAmountOut,
+            0n,
+            { value: totalAmountIn }
+          );
+        } else {
+          swapTx = await feeRouter.swapTokenToToken(
+            tokenInAddress,
+            tokenOutAddress,
+            SWAP_CONFIG.quickswap.poolDeployer,
+            deadline,
+            totalAmountIn,
+            minAmountOut,
+            0n,
+            isToNative
+          );
+        }
       }
 
       const receipt = await swapTx.wait();
@@ -464,7 +695,7 @@ class SwapServiceClass {
         throw new Error('Transaction failed');
       }
 
-      const outputAmount = ethers.formatUnits(quoteResult.amountOut, toDecimals);
+      const outputAmount = ethers.formatUnits(routeQuote.amountOut, toDecimals);
 
       // Claim reward via backend (verifies tx on-chain, grants XP + stat)
       ProfileService.claimReward(swapTx.hash, 'swap', {
@@ -504,6 +735,8 @@ class SwapServiceClass {
         message = 'Price changed too much. Try increasing slippage.';
       } else if (message.includes('SPL')) {
         message = 'Price limit exceeded. Try a smaller amount.';
+      } else if (message.includes('unrecognized selector') || message.includes('function selector was not recognized')) {
+        message = 'Swap failed. Please try again.';
       }
 
       throw new Error(message);
@@ -679,14 +912,20 @@ class SwapServiceClass {
     if (isMainnet || (isMainnetToken(fromToken) && isMainnetToken(toToken))) {
       // SOMI ↔ WSOMI wrapping is 1:1, handled separately by wrapSOMI/unwrapWSOMI
       if ((fromToken === 'SOMI' && toToken === 'WSOMI') || (fromToken === 'WSOMI' && toToken === 'SOMI')) {
+        const minReceived = parseFloat(amount) * (1 - SWAP_CONFIG.settings.slippageTolerance);
         return {
           fromToken,
           toToken,
           inputAmount: amount,
-          outputAmount: parseFloat(amount).toFixed(4),
+          outputAmount: amount,
+          outputAmountRaw: amount,
           rate: '1.0000',
           priceImpact: '0%',
           fee: '0',
+          minimumReceived: minReceived.toFixed(6),
+          route: `${fromToken} -> ${toToken}`,
+          routeSymbols: [fromToken, toToken],
+          hops: 1,
           estimated: false
         };
       }
@@ -715,33 +954,55 @@ class SwapServiceClass {
         const amountWei = ethers.parseUnits(parseFloat(amount).toFixed(fromDecimals), fromDecimals);
         const feeWei = amountWei * 250n / 10000n;
         const netWei = amountWei - feeWei;
-        const netAmount = ethers.formatUnits(netWei, fromDecimals);
-        const quoteResult = await this.getQuickSwapQuote(tokenInAddress, tokenOutAddress, netAmount, fromDecimals);
+        const routeQuote = await this.getBestMainnetRouteQuote(fromToken, toToken, netWei);
 
         // All calculations in BigInt — only format to string for display at the end
-        const outputAmount = ethers.formatUnits(quoteResult.amountOut, toDecimals);
+        const outputAmount = ethers.formatUnits(routeQuote.amountOut, toDecimals);
 
         // Rate: amountOut / netWei adjusted for decimal difference (4 dp precision)
-        const rateBig = quoteResult.amountOut * 10n ** BigInt(fromDecimals) * 10000n
+        const rateBig = routeQuote.amountOut * 10n ** BigInt(fromDecimals) * 10000n
                       / (netWei * 10n ** BigInt(toDecimals));
         const rate = (Number(rateBig) / 10000).toFixed(4);
 
         // Platform fee: already computed as feeWei above
         const platformFee = ethers.formatUnits(feeWei, fromDecimals);
 
-        // AMM fee from Algebra (hundredths of bip: 3000 = 0.3%)
-        const ammFeeWei = netWei * quoteResult.fee / 1_000_000n;
+        // AMM fee from first hop in input token units.
+        // In multi-hop routes, second hop fee is in intermediate token units.
+        const ammFeeWei = netWei * routeQuote.firstHopFee / 1_000_000n;
         const ammFee = ethers.formatUnits(ammFeeWei, fromDecimals);
+
+        const slippageTolerance = SWAP_CONFIG.settings.slippageTolerance;
+        const minOutWei = routeQuote.amountOut * BigInt(Math.floor((1 - slippageTolerance) * 10000)) / 10000n;
+        const minimumReceived = ethers.formatUnits(minOutWei, toDecimals);
+        const routeText = routeQuote.routeSymbols.join(' -> ');
+        const priceImpact = routeQuote.hops === 2 ? '< 1.0%' : '< 0.5%';
+        const feeLabel = routeQuote.hops === 2
+          ? `${parseFloat(ammFee).toFixed(4)}+`
+          : parseFloat(ammFee).toFixed(4);
+
+        // Display precision: use token's own decimal count (max 8), strip trailing zeros
+        const displayDp = Math.min(toDecimals, 8);
+        const outputAmountDisplay = parseFloat(outputAmount).toFixed(displayDp)
+          .replace(/\.?(0+)$/, (m, zeros, offset, str) => str.includes('.') ? m.replace(/0+$/, '').replace(/\.$/, '') : '');
 
         return {
           fromToken,
           toToken,
           inputAmount: amount,
-          outputAmount: parseFloat(outputAmount).toFixed(4),
+          outputAmount: outputAmountDisplay || parseFloat(outputAmount).toPrecision(4),
+          outputAmountRaw: outputAmount,
           rate,
-          priceImpact: '< 0.5%',
-          fee: parseFloat(ammFee).toFixed(4),
-          platformFee: parseFloat(platformFee).toFixed(4),
+          priceImpact,
+          fee: feeLabel,
+          // Platform fee is only charged on single-hop (FeeSwapRouter);
+          // multi-hop goes through QuickSwap directly — no platform fee.
+          platformFee: routeQuote.hops > 1 ? '0' : parseFloat(platformFee).toFixed(4),
+          minimumReceived: parseFloat(minimumReceived).toFixed(6),
+          route: routeText,
+          routeSymbols: routeQuote.routeSymbols,
+          routeAddresses: routeQuote.routeAddresses,
+          hops: routeQuote.hops,
           estimated: false
         };
       } catch (quoteError) {
@@ -757,7 +1018,10 @@ class SwapServiceClass {
 
         const platformFeeRate = SWAP_CONFIG.settings.platformFee;
         const netAmount = parseFloat(amount) * (1 - platformFeeRate);
-        const outputAmount = (netAmount * estimatedRate * (1 - SWAP_CONFIG.settings.fee)).toFixed(4);
+        const rawOutputAmount = netAmount * estimatedRate * (1 - SWAP_CONFIG.settings.fee);
+        const toDecimals = this.getDecimals(toToken === 'SOMI' ? 'SOMI' : toToken);
+        const displayDp = Math.min(toDecimals, 8);
+        const outputAmountDisplay = rawOutputAmount.toFixed(displayDp).replace(/\.?0+$/, '') || rawOutputAmount.toFixed(4);
         const feeAmount = (netAmount * SWAP_CONFIG.settings.fee).toFixed(4);
         const platformFee = (parseFloat(amount) * platformFeeRate).toFixed(4);
 
@@ -765,11 +1029,17 @@ class SwapServiceClass {
           fromToken,
           toToken,
           inputAmount: amount,
-          outputAmount,
+          outputAmount: outputAmountDisplay,
+          outputAmountRaw: String(rawOutputAmount),
           rate: estimatedRate.toFixed(4),
           priceImpact: '< 10%',
           fee: feeAmount,
           platformFee,
+          minimumReceived: (rawOutputAmount * (1 - SWAP_CONFIG.settings.slippageTolerance)).toFixed(6),
+          route: `${fromToken} -> ${toToken}`,
+          routeSymbols: [fromToken, toToken],
+          routeAddresses: [tokenInAddress, tokenOutAddress],
+          hops: 1,
           estimated: true
         };
       }
