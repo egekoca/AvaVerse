@@ -139,21 +139,48 @@ export async function purchaseCostume(req, res) {
       });
     }
 
-    // Record purchase
-    const { error: insertErr } = await supabase.from(TABLE).insert({
+    // Record purchase in Supabase — retry on transient failure so paying user always gets the costume
+    const purchaseRow = {
       player_address: addr,
       costume_id: costumeId,
       tx_hash: txHash.toLowerCase(),
       amount: ethers.formatEther(tx.value),
-    });
-
-    if (insertErr) {
-      // Might be a race condition / duplicate — check again
+    };
+    const maxAttempts = 4;
+    let lastError = null;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const { error: insertErr } = await supabase.from(TABLE).insert(purchaseRow);
+      if (!insertErr) {
+        lastError = null;
+        break;
+      }
       if (insertErr.code === '23505') {
         return res.json({ success: true, message: 'Already purchased' });
       }
-      console.error('[Costume] insert error:', insertErr);
+      lastError = insertErr;
+      console.warn(`[Costume] insert attempt ${attempt}/${maxAttempts} failed:`, insertErr.message);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 400 * attempt));
+      }
+    }
+    if (lastError) {
+      console.error('[Costume] insert error after retries:', lastError);
       return res.status(500).json({ error: 'Failed to record purchase' });
+    }
+
+    // Confirm row exists before returning success
+    const { data: confirmed } = await supabase
+      .from(TABLE)
+      .select('id')
+      .eq('player_address', addr)
+      .eq('costume_id', costumeId)
+      .maybeSingle();
+    if (!confirmed) {
+      console.error('[Costume] purchase row not found after insert — retrying insert once');
+      const { error: retryErr } = await supabase.from(TABLE).insert(purchaseRow);
+      if (retryErr && retryErr.code !== '23505') {
+        return res.status(500).json({ error: 'Failed to record purchase' });
+      }
     }
 
     // Grant one-time XP for this costume (500, 1000, 2500, 5000); ensure user exists (findOrCreate)
