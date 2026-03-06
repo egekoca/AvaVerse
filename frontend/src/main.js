@@ -17,6 +17,7 @@ import { ProfileService } from './services/ProfileService.js';
 import { LevelUpPopup } from './components/LevelUpPopup.js';
 import { DailyQuestPanel } from './components/DailyQuestPanel.js';
 import { AdminModal } from './components/AdminModal.js';
+import { HowToPlayModal } from './components/HowToPlayModal.js';
 import { initConsoleSecurity } from './utils/logger.js';
 import { getVoidRunAdminWithdrawHtml, initVoidRunAdminWithdraw } from './components/modal/handlers/VoidRunAdminWithdraw.js';
 
@@ -32,7 +33,8 @@ async function main() {
   const marketModal = new MarketModal();
   const leaderboardModal = new LeaderboardModal();
   const adminModal = new AdminModal();
-  const header = new Header(profileModal, marketModal, leaderboardModal, adminModal);
+  const howToPlayModal = new HowToPlayModal();
+  const header = new Header(profileModal, marketModal, leaderboardModal, adminModal, howToPlayModal);
   const levelUpPopup = new LevelUpPopup();
   const dailyQuestPanel = new DailyQuestPanel();
   let cleanupVoidRunAdmin = null;
@@ -126,6 +128,10 @@ async function main() {
       if (currentProfile && currentProfile.level !== undefined) {
         previousLevel = currentProfile.level;
       }
+    }
+    // First-time players: show How to Play (almost full-screen) after registration
+    if (e.detail.isNewUser && howToPlayModal) {
+      setTimeout(() => howToPlayModal.show(), 600);
     }
   });
 

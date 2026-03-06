@@ -30,7 +30,8 @@ export class User {
   }
 
   /**
-   * Find user by wallet address or create new one
+   * Find user by wallet address or create new one.
+   * @returns {{ user: User, isNewUser: boolean }}
    */
   static async findOrCreate(walletAddress) {
     const normalizedAddress = walletAddress.toLowerCase();
@@ -52,8 +53,7 @@ export class User {
       } catch (updateError) {
         console.warn('Failed to update last_login, continuing:', updateError);
       }
-        
-      return new User(existingUser);
+      return { user: new User(existingUser), isNewUser: false };
     }
 
     // Only throw error if it's not a "not found" error
@@ -105,7 +105,7 @@ export class User {
       throw createError;
     }
 
-    return new User(createdUser);
+    return { user: new User(createdUser), isNewUser: true };
   }
 
   /**

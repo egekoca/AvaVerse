@@ -78,7 +78,7 @@ export class ProfileController {
     }
 
     try {
-      const user = await User.findOrCreate(address);
+      const { user } = await User.findOrCreate(address);
       res.json(user);
     } catch (error) {
       console.error('Create/Update Profile Error:', {

@@ -145,7 +145,7 @@ export async function purchaseCostume(req, res) {
     const xpReward = costume.xpReward || 0;
     if (xpReward > 0) {
       try {
-        const user = await User.findOrCreate(addr);
+        const { user } = await User.findOrCreate(addr);
         if (user) {
           await user.addXP(xpReward);
           await supabase.from(TABLE).update({ xp_granted: true }).eq('player_address', addr).eq('costume_id', costumeId);

@@ -92,7 +92,7 @@ describe('ProfileController', () => {
 
       // Address now comes from JWT middleware (req.user)
       mockReq.user = { walletAddress: '0x1234567890123456789012345678901234567890' };
-      User.findOrCreate.mockResolvedValue(mockUser);
+      User.findOrCreate.mockResolvedValue({ user: mockUser, isNewUser: false });
 
       await ProfileController.createOrUpdateProfile(mockReq, mockRes);
 

@@ -2871,6 +2871,34 @@ body.leaderboard-modal-open {
   color: #ff0066;
 }
 
+/* How to Play icon (info) - opens guide modal */
+.header-how-to-play-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: rgba(255, 0, 102, 0.1);
+  border: 1px solid #ff0066;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+.header-how-to-play-btn:hover {
+  background: rgba(255, 0, 102, 0.25);
+  box-shadow: 0 0 12px rgba(255, 0, 102, 0.4);
+}
+.header-how-to-play-btn.hidden {
+  display: none;
+}
+.header-how-to-play-icon {
+  width: 22px;
+  height: 22px;
+  color: #ff0066;
+}
+
 /* Market icon (costume shop) - left of XP */
 .header-market-btn {
   display: flex;
