@@ -138,3 +138,39 @@ export const authRefreshLimiter = rateLimit({
            (req.ip === '127.0.0.1' || req.ip === '::1' || req.ip === '::ffff:127.0.0.1');
   }
 });
+
+// NFT deploy/upload endpoint rate limiter (protects server-side Pinata JWT)
+export const nftDeployLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: process.env.NODE_ENV === 'production' ? 20 : 60,
+  message: {
+    error: 'Too many requests',
+    message: 'NFT deploy endpoint rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// DeFi state-changing endpoints rate limiter (execute/deposit/mint/claim)
+export const defiWriteLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: process.env.NODE_ENV === 'production' ? 60 : 180,
+  message: {
+    error: 'Too many requests',
+    message: 'DeFi write endpoint rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Costume write endpoints (purchase + XP sync) rate limiter
+export const costumeWriteLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: process.env.NODE_ENV === 'production' ? 30 : 120,
+  message: {
+    error: 'Too many requests',
+    message: 'Costume endpoint rate limit exceeded. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});

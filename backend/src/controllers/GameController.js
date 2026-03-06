@@ -69,11 +69,19 @@ export class GameController {
     return this.buildings;
   }
 
-  getPlayer(id) {
-    return this.players.get(id) || null;
+  getPlayer(id, ownerWallet) {
+    const player = this.players.get(id);
+    if (!player) return null;
+
+    // If ownerWallet is provided, enforce ownership
+    if (ownerWallet && player.ownerWallet && player.ownerWallet !== ownerWallet.toLowerCase()) {
+      return null;
+    }
+
+    return player;
   }
 
-  createPlayer(data) {
+  createPlayer(data, ownerWallet) {
     const id = `player_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     const player = {
       id,
@@ -86,16 +94,22 @@ export class GameController {
       },
       nfts: [],
       createdAt: new Date().toISOString(),
-      lastActive: new Date().toISOString()
+      lastActive: new Date().toISOString(),
+      ownerWallet: ownerWallet ? ownerWallet.toLowerCase() : null,
     };
     
     this.players.set(id, player);
     return player;
   }
 
-  updatePlayerPosition(id, x, z) {
+  updatePlayerPosition(id, x, z, ownerWallet) {
     const player = this.players.get(id);
     if (!player) return null;
+
+    // Enforce ownership if wallet is set on player
+    if (ownerWallet && player.ownerWallet && player.ownerWallet !== ownerWallet.toLowerCase()) {
+      return null;
+    }
     
     player.position = { x, z };
     player.lastActive = new Date().toISOString();

@@ -26,11 +26,16 @@ const COSTUMES = {
  * Returns { owned: true/false }
  */
 export async function checkOwnership(req, res) {
-  const playerAddress = (req.query.playerAddress || '').toLowerCase();
+  const requestedAddress = (req.query.playerAddress || '').toLowerCase();
+  const playerAddress = requestedAddress || (req.user?.walletAddress || '').toLowerCase();
   const costumeId = req.query.costumeId || 'legendary';
 
   if (!playerAddress) {
     return res.status(400).json({ error: 'playerAddress is required' });
+  }
+
+  if (!COSTUMES[costumeId]) {
+    return res.status(400).json({ error: 'Invalid costumeId' });
   }
 
   try {
@@ -55,12 +60,22 @@ export async function checkOwnership(req, res) {
  */
 export async function purchaseCostume(req, res) {
   const { playerAddress, costumeId = 'legendary', txHash } = req.body || {};
+  const tokenWallet = (req.user?.walletAddress || '').toLowerCase();
 
-  if (!playerAddress || !txHash) {
-    return res.status(400).json({ error: 'playerAddress and txHash are required' });
+  if (!tokenWallet) {
+    return res.status(401).json({ error: 'Unauthorized', message: 'Authentication required' });
   }
 
-  const addr = playerAddress.toLowerCase();
+  if (!txHash) {
+    return res.status(400).json({ error: 'txHash is required' });
+  }
+
+  // Backward compatibility: if playerAddress is provided, it must match the authenticated wallet
+  if (playerAddress && playerAddress.toLowerCase() !== tokenWallet) {
+    return res.status(403).json({ error: 'Forbidden', message: 'playerAddress does not match authenticated wallet' });
+  }
+
+  const addr = tokenWallet;
   const costume = COSTUMES[costumeId];
   if (!costume) {
     return res.status(400).json({ error: 'Invalid costumeId' });
@@ -185,10 +200,17 @@ export async function getCostumeInfo(req, res) {
  * Grants XP for any owned costume that has not yet had XP granted (for existing owners).
  */
 export async function syncCostumeXP(req, res) {
-  const playerAddress = (req.query.playerAddress || '').toLowerCase();
-  if (!playerAddress) {
-    return res.status(400).json({ error: 'playerAddress is required' });
+  const requestedAddress = (req.query.playerAddress || '').toLowerCase();
+  const tokenWallet = (req.user?.walletAddress || '').toLowerCase();
+  if (!tokenWallet) {
+    return res.status(401).json({ error: 'Unauthorized', message: 'Authentication required' });
   }
+
+  if (requestedAddress && requestedAddress !== tokenWallet) {
+    return res.status(403).json({ error: 'Forbidden', message: 'playerAddress does not match authenticated wallet' });
+  }
+
+  const playerAddress = tokenWallet;
 
   try {
     const { data: rows } = await supabase
