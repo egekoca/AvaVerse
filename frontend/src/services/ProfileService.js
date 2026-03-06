@@ -122,6 +122,22 @@ class ProfileServiceClass {
   }
 
   /**
+   * Get current user's lending daily XP status from backend (deposit/withdraw xpToday and cap).
+   * Used to show correct "X/150 Daily Limit" and "X/100 Daily Limit" when opening the lending modal.
+   * @returns {Promise<{ deposit: { xpToday: number, cap: number }, withdraw: { xpToday: number, cap: number } }|null>}
+   */
+  async getLendingXpStatus() {
+    try {
+      const res = await this.request('/profile/me/lending-xp');
+      if (res && res.deposit && res.withdraw) return res;
+      return null;
+    } catch (e) {
+      console.warn('Failed to load lending XP status:', e?.message || e);
+      return null;
+    }
+  }
+
+  /**
    * Claim reward by submitting a verified transaction hash.
    * Backend verifies the tx on-chain and grants XP + stat update.
    * @param {string} txHash - The on-chain transaction hash

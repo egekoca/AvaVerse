@@ -4,6 +4,7 @@
  */
 import { GearboxService } from '../../../services/GearboxService.js';
 import { SwapService } from '../../../services/SwapService.js';
+import { ProfileService } from '../../../services/ProfileService.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
 import { SoundManager } from '../utils/SoundManager.js';
 
@@ -357,6 +358,27 @@ export class LendingHandler {
         if (positionApyEl) positionApyEl.textContent = '0%';
         if (positionBalanceEl) positionBalanceEl.textContent = '0.00 dWSOMI-V3-1';
       }
+
+      // Load daily lending XP status from backend so "X/150" and "X/100" are correct
+      try {
+        const xpStatus = await ProfileService.getLendingXpStatus();
+        if (xpStatus) {
+          const updateProgress = (type, xpToday, cap) => {
+            const card = this.modal.bodyEl.querySelector(`.lending-xp-card[data-xp-type="${type}"]`);
+            const progressEl = card?.querySelector('.lending-xp-progress');
+            if (progressEl && cap > 0) {
+              progressEl.textContent = `${Math.round(xpToday)}/${cap} Daily Limit`;
+            }
+          };
+          updateProgress('deposit', xpStatus.deposit.xpToday, xpStatus.deposit.cap);
+          updateProgress('withdraw', xpStatus.withdraw.xpToday, xpStatus.withdraw.cap);
+          if (!window.__lendingXpState) window.__lendingXpState = {};
+          window.__lendingXpState.deposit = { xpToday: xpStatus.deposit.xpToday, xpCap: xpStatus.deposit.cap };
+          window.__lendingXpState.withdraw = { xpToday: xpStatus.withdraw.xpToday, xpCap: xpStatus.withdraw.cap };
+        }
+      } catch (e) {
+        console.warn('Failed to load lending XP status:', e?.message || e);
+      }
     } catch (error) {
       console.error('Error loading lending data:', error);
     }
@@ -429,8 +451,9 @@ export class LendingHandler {
       const result = await GearboxService.deposit(tokenSymbol, amount);
 
       if (result.success) {
-        NotificationManager.showXPPopup('DEPOSIT SUCCESSFUL', 75);
-        
+        if ((result.xpGranted ?? 0) > 0) {
+          NotificationManager.showXPPopup('DEPOSIT SUCCESSFUL', result.xpGranted);
+        }
         // Refresh domain name in header after deposit
         if (this.modal.walletAddress) {
           window.dispatchEvent(new CustomEvent('refreshDomainName', {
@@ -489,9 +512,9 @@ export class LendingHandler {
       if (result.success) {
         // Play success sound
         SoundManager.playActionSuccessSound('lending');
-        
-        NotificationManager.showXPPopup('WITHDRAW SUCCESSFUL', 50);
-        
+        if ((result.xpGranted ?? 0) > 0) {
+          NotificationManager.showXPPopup('WITHDRAW SUCCESSFUL', result.xpGranted);
+        }
         // Refresh domain name in header after withdraw
         if (this.modal.walletAddress) {
           window.dispatchEvent(new CustomEvent('refreshDomainName', {

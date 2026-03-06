@@ -443,6 +443,29 @@ export class ProfileController {
   }
 
   /**
+   * Get current user's lending daily XP status (for UI: e.g. 75/150 Daily Limit).
+   * GET /api/profile/me/lending-xp — requires authenticateToken.
+   */
+  static async getLendingXpStatus(req, res) {
+    const walletAddress = req.user?.walletAddress;
+    if (!walletAddress) {
+      return res.status(401).json({ error: 'Wallet address required' });
+    }
+    try {
+      const depositToday = await ProfileController.getTodayLendingXpTotal(walletAddress, 'lending_deposit');
+      const withdrawToday = await ProfileController.getTodayLendingXpTotal(walletAddress, 'lending_withdraw');
+      const caps = ProfileController.LENDING_DAILY_XP_CAPS;
+      res.json({
+        deposit: { xpToday: depositToday, cap: caps.lending_deposit },
+        withdraw: { xpToday: withdrawToday, cap: caps.lending_withdraw },
+      });
+    } catch (error) {
+      logError(error, 'ProfileController.getLendingXpStatus');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
+    }
+  }
+
+  /**
    * Claim reward for a verified on-chain transaction.
    * Verifies the tx hash on-chain, checks dedup, grants XP + stat, logs quest activity.
    *

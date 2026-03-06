@@ -643,11 +643,16 @@ class GearboxServiceClass {
       throw new Error('Transaction failed');
     }
 
-    // Claim reward via backend (verifies tx on-chain, grants XP + stat)
-    ProfileService.claimReward(depositTx.hash, 'lending_deposit', {
-      tokenSymbol: actualTokenSymbol,
-      amount: amount.toString()
-    });
+    // Claim reward via backend (verifies tx on-chain, grants XP + stat; may grant 0 if daily cap reached)
+    let claimResponse = null;
+    try {
+      claimResponse = await ProfileService.claimReward(depositTx.hash, 'lending_deposit', {
+        tokenSymbol: actualTokenSymbol,
+        amount: amount.toString()
+      });
+    } catch (e) {
+      console.warn('Claim reward failed (deposit):', e?.message || e);
+    }
 
     // Dispatch success event
     window.dispatchEvent(new CustomEvent('lendingDeposited', {
@@ -661,7 +666,8 @@ class GearboxServiceClass {
     return {
       success: true,
       message: `Successfully deposited ${amount} ${actualTokenSymbol}!`,
-      txHash: depositTx.hash
+      txHash: depositTx.hash,
+      xpGranted: claimResponse?.xpGranted ?? claimResponse?.added ?? 0
     };
   }
 
@@ -979,11 +985,16 @@ class GearboxServiceClass {
     // Get actual WSOMI received from transaction (from events or calculate)
     const actualWSOMIReceived = previewWSOMI;
 
-    // Claim reward via backend (verifies tx on-chain, grants XP + stat)
-    ProfileService.claimReward(withdrawTx.hash, 'lending_withdraw', {
-      tokenSymbol: actualTokenSymbol,
-      amount: ethers.formatUnits(actualWSOMIReceived, 18)
-    });
+    // Claim reward via backend (verifies tx on-chain, grants XP + stat; may grant 0 if daily cap reached)
+    let claimResponse = null;
+    try {
+      claimResponse = await ProfileService.claimReward(withdrawTx.hash, 'lending_withdraw', {
+        tokenSymbol: actualTokenSymbol,
+        amount: ethers.formatUnits(actualWSOMIReceived, 18)
+      });
+    } catch (e) {
+      console.warn('Claim reward failed (withdraw):', e?.message || e);
+    }
 
     // Dispatch success event
     window.dispatchEvent(new CustomEvent('lendingWithdrawn', {
@@ -1000,7 +1011,8 @@ class GearboxServiceClass {
       message: `Successfully withdrew ${ethers.formatUnits(actualWSOMIReceived, 18)} ${actualTokenSymbol}!`,
       txHash: withdrawTx.hash,
       sharesBurned: ethers.formatUnits(dieselAmount, 18),
-      wsomiReceived: ethers.formatUnits(actualWSOMIReceived, 18)
+      wsomiReceived: ethers.formatUnits(actualWSOMIReceived, 18),
+      xpGranted: claimResponse?.xpGranted ?? claimResponse?.added ?? 0
     };
   }
 
