@@ -121,3 +121,91 @@ export const validateQuestType = [
     .withMessage(`Quest type must be one of: ${validQuestTypes.join(', ')}`),
   handleValidationErrors
 ];
+
+// DeFi validations
+const validCurrencies = ['ETH', 'USDC', 'TKN'];
+
+export const validateSwapQuoteQuery = [
+  query('from')
+    .isIn(validCurrencies)
+    .withMessage(`from must be one of: ${validCurrencies.join(', ')}`),
+  query('to')
+    .isIn(validCurrencies)
+    .withMessage(`to must be one of: ${validCurrencies.join(', ')}`),
+  query('amount')
+    .isFloat({ gt: 0 })
+    .withMessage('amount must be a number greater than 0'),
+  handleValidationErrors
+];
+
+export const validateSwapExecuteBody = [
+  body('from')
+    .isIn(validCurrencies)
+    .withMessage(`from must be one of: ${validCurrencies.join(', ')}`),
+  body('to')
+    .isIn(validCurrencies)
+    .withMessage(`to must be one of: ${validCurrencies.join(', ')}`),
+  body('amount')
+    .isFloat({ gt: 0 })
+    .withMessage('amount must be a number greater than 0'),
+  body('playerId')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 128 })
+    .withMessage('playerId must be a non-empty string'),
+  handleValidationErrors
+];
+
+export const validateLendingDepositBody = [
+  body('poolId')
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage('poolId is required'),
+  body('amount')
+    .isFloat({ gt: 0 })
+    .withMessage('amount must be a number greater than 0'),
+  body('playerId')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 128 })
+    .withMessage('playerId must be a non-empty string'),
+  handleValidationErrors
+];
+
+export const validateNftMintBody = [
+  body('collectionId')
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage('collectionId is required'),
+  body('playerId')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 128 })
+    .withMessage('playerId must be a non-empty string'),
+  handleValidationErrors
+];
+
+export const validateFaucetPlayer = [
+  query('playerId')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 128 })
+    .withMessage('playerId must be a non-empty string'),
+  handleValidationErrors
+];
+
+export const validateFaucetClaimBody = [
+  body('playerId')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 128 })
+    .withMessage('playerId must be a non-empty string'),
+  handleValidationErrors
+];
