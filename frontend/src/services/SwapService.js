@@ -430,36 +430,14 @@ class SwapServiceClass {
    * @param {string} tokenOutAddress
    * @returns {Promise<Array<string[]>>}
    */
-  async getCandidateMainnetRoutes(tokenInAddress, tokenOutAddress) {
-    const routes = [[tokenInAddress, tokenOutAddress]];
-    const preferredSymbols = SWAP_CONFIG.routing?.preferredIntermediates || [];
-
-    for (const symbol of preferredSymbols) {
-      const intermediateAddress = this.getTokenAddress(symbol);
-      if (!intermediateAddress) continue;
-
-      const intermediate = ethers.getAddress(intermediateAddress);
-      if (intermediate === tokenInAddress || intermediate === tokenOutAddress) continue;
-
-      const [hopAExists, hopBExists] = await Promise.all([
-        this.quickSwapPoolExists(tokenInAddress, intermediate),
-        this.quickSwapPoolExists(intermediate, tokenOutAddress)
-      ]);
-
-      if (hopAExists && hopBExists) {
-        routes.push([tokenInAddress, intermediate, tokenOutAddress]);
-      }
-    }
-
-    return routes;
-  }
-
   /**
-   * Find the best route by quoted output amount.
-   * @param {string} fromToken
-   * @param {string} toToken
-   * @param {bigint} amountInWei
-   * @returns {Promise<Object>}
+   * Find the best route by trying ALL 1-hop and 2-hop combinations in parallel.
+   * No manual intermediate list needed — every known token is a candidate bridge.
+   *
+   * @param {string} fromToken - source token symbol
+   * @param {string} toToken - destination token symbol
+   * @param {bigint} amountInWei - input amount in wei
+   * @returns {Promise<Object>} best route quote
    */
   async getBestMainnetRouteQuote(fromToken, toToken, amountInWei) {
     const tokenInAddress = (fromToken === 'SOMI')
@@ -469,46 +447,64 @@ class SwapServiceClass {
       ? ethers.getAddress(SWAP_CONFIG.tokens.WSOMI)
       : ethers.getAddress(this.getTokenAddress(toToken));
 
-    const candidates = await this.getCandidateMainnetRoutes(tokenInAddress, tokenOutAddress);
     const hopSymbols = this.getRouteSymbolsMap();
-    let best = null;
 
-    for (const routeAddresses of candidates) {
+    // Collect all real token addresses (no native placeholder)
+    const allAddresses = Object.entries(SWAP_CONFIG.tokens)
+      .filter(([, addr]) => addr.toLowerCase() !== '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee')
+      .map(([, addr]) => ethers.getAddress(addr));
+
+    // Possible intermediaries = all tokens except tokenIn and tokenOut
+    const intermediaries = allAddresses.filter(
+      a => a.toLowerCase() !== tokenInAddress.toLowerCase() &&
+           a.toLowerCase() !== tokenOutAddress.toLowerCase()
+    );
+
+    // Build all candidate routes: 1-hop direct + every 2-hop via each intermediary
+    const candidates = [
+      [tokenInAddress, tokenOutAddress],
+      ...intermediaries.map(mid => [tokenInAddress, mid, tokenOutAddress])
+    ];
+
+    // Quote every candidate in parallel; failed quotes return null
+    const quotePromises = candidates.map(async (route) => {
       try {
-        if (routeAddresses.length === 2) {
-          const quote = await this.getQuickSwapQuoteWei(routeAddresses[0], routeAddresses[1], amountInWei);
-          const result = {
-            routeAddresses,
-            amountOut: quote.amountOut,
-            firstHopFee: quote.fee,
+        if (route.length === 2) {
+          const q = await this.getQuickSwapQuoteWei(route[0], route[1], amountInWei);
+          return {
+            routeAddresses: route,
+            amountOut: q.amountOut,
+            firstHopFee: q.fee,
             secondHopFee: null,
             hops: 1,
-            routeSymbols: routeAddresses.map((addr) => hopSymbols[addr.toLowerCase()] || addr)
+            routeSymbols: route.map(a => hopSymbols[a.toLowerCase()] || a)
           };
-          if (!best || result.amountOut > best.amountOut) best = result;
-        } else if (routeAddresses.length === 3) {
-          const firstHop = await this.getQuickSwapQuoteWei(routeAddresses[0], routeAddresses[1], amountInWei);
-          const secondHop = await this.getQuickSwapQuoteWei(routeAddresses[1], routeAddresses[2], firstHop.amountOut);
-          const result = {
-            routeAddresses,
-            amountOut: secondHop.amountOut,
-            firstHopFee: firstHop.fee,
-            secondHopFee: secondHop.fee,
+        } else {
+          const q1 = await this.getQuickSwapQuoteWei(route[0], route[1], amountInWei);
+          const q2 = await this.getQuickSwapQuoteWei(route[1], route[2], q1.amountOut);
+          return {
+            routeAddresses: route,
+            amountOut: q2.amountOut,
+            firstHopFee: q1.fee,
+            secondHopFee: q2.fee,
             hops: 2,
-            routeSymbols: routeAddresses.map((addr) => hopSymbols[addr.toLowerCase()] || addr)
+            routeSymbols: route.map(a => hopSymbols[a.toLowerCase()] || a)
           };
-          if (!best || result.amountOut > best.amountOut) best = result;
         }
-      } catch (_error) {
-        // Skip routes whose quote fails; we only keep executable paths.
+      } catch (_) {
+        return null; // pool doesn't exist or quote failed — skip
       }
-    }
+    });
 
-    if (!best) {
+    const results = await Promise.all(quotePromises);
+    const valid = results.filter(r => r !== null);
+
+    if (valid.length === 0) {
       throw new Error('Could not get price quote. Pool may not exist for this pair.');
     }
 
-    return best;
+    // Return the route with the highest output amount
+    return valid.reduce((best, r) => r.amountOut > best.amountOut ? r : best);
   }
 
   /**
@@ -644,8 +640,15 @@ class SwapServiceClass {
         const swapRouterAddress = ethers.getAddress(SWAP_CONFIG.quickswap.swapRouter);
         const swapRouter = new ethers.Contract(swapRouterAddress, ALGEBRA_SWAP_ROUTER_ABI, signer);
 
-        // Algebra V4 path: packed 20-byte addresses (no fee tiers like Uniswap V3)
-        const pathHex = routeQuote.routeAddresses.reduce((acc, addr) => acc + addr.slice(2), '0x');
+        // Algebra V4 path encoding:
+        // tokenA (20 bytes) + deployer (20 bytes) + tokenB (20 bytes) [+ deployer + tokenC ...]
+        // Unlike Uniswap V3 (which uses uint24 fee tiers), Algebra V4 uses the deployer address
+        // between each token pair. On Somnia this is always the zero address.
+        const deployerHex = '0000000000000000000000000000000000000000'; // 20 bytes, zero deployer
+        const pathHex = routeQuote.routeAddresses.reduce((acc, addr, i) => {
+          if (i === 0) return acc + addr.slice(2);
+          return acc + deployerHex + addr.slice(2);
+        }, '0x');
 
         const exactInputParams = {
           path: pathHex,

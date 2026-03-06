@@ -103,9 +103,9 @@ export const SWAP_CONFIG = {
 
   // Preferred intermediate routes for QuickSwap (used for quote + execution path search)
   routing: {
-    // Try these bridges for multi-hop when direct pool is weaker/unavailable.
-    // WSOMI is listed first — on Somnia mainnet most liquidity routes through WSOMI/SOMI pools.
-    preferredIntermediates: ['WSOMI', 'USDC', 'USDT', 'WETH']
+    // Legacy config — no longer used. Routes are now discovered automatically
+    // by trying all token combinations from SWAP_CONFIG.tokens.
+    preferredIntermediates: []
   },
   
   // Fallback rates (when router query fails)
