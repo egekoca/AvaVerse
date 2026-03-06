@@ -9,12 +9,14 @@
  * @example
  * ```javascript
  * router.get('/:address', ProfileController.getProfile);
- * router.post('/:address/xp', ProfileController.addXP);
+ * router.post('/me/claim-reward', ProfileController.claimReward);
  * ```
  */
 import { User } from '../models/User.js';
 import { formatErrorResponse, logError } from '../utils/errorMessages.js';
 import { resolvePrimaryDomain } from '../utils/domainResolver.js';
+import { verifyTransaction, recordVerifiedTransaction } from '../utils/txVerifier.js';
+import { QuestActivity } from '../models/QuestActivity.js';
 
 export class ProfileController {
   /**
@@ -111,54 +113,6 @@ export class ProfileController {
   }
 
   /**
-   * Add XP to profile
-   * 
-   * @param {Object} req - Express request object
-   * @param {Object} req.params - Request parameters
-   * @param {string} req.params.address - Wallet address
-   * @param {Object} req.body - Request body
-   * @param {number} req.body.amount - XP amount to add
-   * @param {Object} res - Express response object
-   * @returns {Promise<void>}
-   * @description Adds experience points to a user profile and updates level if threshold is reached.
-   * Returns updated XP, level, and visual_config. Returns 404 if profile not found,
-   * 400 if address or amount is invalid, or 500 on server error.
-   * 
-   * @example
-   * POST /api/profile/0x1234.../xp
-   * Body: { amount: 100 }
-   * Response: { xp: 150, level: 2, added: 100, visual_config: {...} }
-   */
-  static async addXP(req, res) {
-    const { address } = req.params;
-    const { amount } = req.body;
-
-    if (!address || typeof amount !== 'number') {
-      return res.status(400).json({ error: 'Wallet address and XP amount required' });
-    }
-
-    try {
-      let user = await User.findByAddress(address);
-      
-      if (!user) {
-        return res.status(404).json({ error: 'Profile not found' });
-      }
-
-      user = await user.addXP(amount);
-
-      res.json({
-        xp: user.xp,
-        level: user.level,
-        added: amount,
-        visual_config: user.visual_config // Return visual updates
-      });
-    } catch (error) {
-      logError(error, 'ProfileController.addXP');
-      res.status(500).json(formatErrorResponse('Internal server error', error.message));
-    }
-  }
-
-  /**
    * Update visual config (costume/appearance)
    * 
    * @param {Object} req - Express request object
@@ -239,48 +193,6 @@ export class ProfileController {
       res.json(newNFT);
     } catch (error) {
       logError(error, 'ProfileController.addNFT');
-      res.status(500).json(formatErrorResponse('Internal server error', error.message));
-    }
-  }
-
-  /**
-   * Update stats
-   * 
-   * @param {Object} req - Express request object
-   * @param {Object} req.params - Request parameters
-   * @param {string} req.params.address - Wallet address
-   * @param {Object} req.body - Request body
-   * @param {string} req.body.stat - Stat key to update (e.g., 'swapsCompleted', 'lendingActions')
-   * @param {number} [req.body.increment=1] - Increment amount (default: 1)
-   * @param {Object} res - Express response object
-   * @returns {Promise<void>}
-   * @description Updates a specific stat for a user profile. Returns 404 if profile not found,
-   * 400 if address or stat key is missing, or 500 on server error.
-   * 
-   * @example
-   * POST /api/profile/0x1234.../stats
-   * Body: { stat: 'swapsCompleted', increment: 1 }
-   * Response: { swapsCompleted: 5, lendingActions: 2, ... }
-   */
-  static async updateStats(req, res) {
-    const { address } = req.params;
-    const { stat, increment = 1 } = req.body;
-
-    if (!address || !stat) {
-      return res.status(400).json({ error: 'Wallet address and stat key required' });
-    }
-
-    try {
-      let user = await User.findByAddress(address);
-
-      if (!user) {
-        return res.status(404).json(formatErrorResponse('Profile not found', null, 404));
-      }
-
-      const stats = await user.updateStat(stat, increment);
-      res.json(stats);
-    } catch (error) {
-      logError(error, 'ProfileController.updateStats');
       res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
@@ -445,6 +357,115 @@ export class ProfileController {
         primaryDomain: null,
         hasPrimary: false
       });
+    }
+  }
+
+  // ── Reward configuration (server-side, not exposed to client) ──
+  static REWARD_CONFIG = {
+    swap:              { xp: 50,  stat: 'swapsCompleted' },
+    wrap:              { xp: 50,  stat: 'swapsCompleted' },
+    unwrap:            { xp: 50,  stat: 'swapsCompleted' },
+    bridge:            { xp: 50,  stat: 'bridgeActions' },
+    lending_deposit:   { xp: 75,  stat: 'lendingActions' },
+    lending_withdraw:  { xp: 50,  stat: 'lendingActions' },
+    nft_mint:          { xp: 250,   stat: 'nftsMinted' },
+  };
+
+  /**
+   * Claim reward for a verified on-chain transaction.
+   * Verifies the tx hash on-chain, checks dedup, grants XP + stat, logs quest activity.
+   *
+   * POST /api/profile/me/claim-reward
+   * Body: { txHash, actionType, metadata? }
+   * Requires: authenticateToken (wallet address from JWT)
+   *
+   * Response: { xp, level, stat, statValue, actionType }
+   */
+  static async claimReward(req, res) {
+    const walletAddress = req.user.walletAddress;
+    const { txHash, actionType, metadata } = req.body;
+
+    if (!txHash || !actionType) {
+      return res.status(400).json({ error: 'txHash and actionType are required' });
+    }
+
+    const rewardDef = ProfileController.REWARD_CONFIG[actionType];
+    if (!rewardDef) {
+      return res.status(400).json({ error: `Invalid actionType: ${actionType}` });
+    }
+
+    // 1. Verify transaction on-chain + dedup check
+    const verification = await verifyTransaction(txHash, walletAddress);
+    if (!verification.valid) {
+      const status = verification.error === 'Transaction already claimed' ? 409 : 400;
+      return res.status(status).json({ error: verification.error });
+    }
+
+    try {
+      const user = await User.findByAddress(walletAddress);
+      if (!user) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+
+      // 2. Grant XP
+      let updatedUser = user;
+      if (rewardDef.xp > 0) {
+        updatedUser = await user.addXP(rewardDef.xp);
+      }
+
+      // 3. Update stat
+      let statValue = null;
+      if (rewardDef.stat) {
+        const stats = await updatedUser.updateStat(rewardDef.stat, 1);
+        statValue = stats[rewardDef.stat];
+      }
+
+      // 4. Record in dedup table
+      await recordVerifiedTransaction(
+        txHash,
+        walletAddress,
+        actionType,
+        rewardDef.xp,
+        rewardDef.stat
+      );
+
+      // 5. Log quest activity (non-blocking)
+      try {
+        let questActivityType = actionType;
+        // Map action types to quest activity types
+        if (actionType === 'swap' || actionType === 'wrap' || actionType === 'unwrap') {
+          const from = metadata?.fromToken?.toLowerCase() || '';
+          const to = metadata?.toToken?.toLowerCase() || '';
+          questActivityType = `swap_${from}_${to}`;
+        } else if (actionType === 'nft_mint') {
+          questActivityType = 'nft_mint';
+        } else if (actionType.startsWith('lending')) {
+          questActivityType = 'lending';
+        }
+        await QuestActivity.logActivity(walletAddress, questActivityType, {
+          ...metadata,
+          txHash,
+          xpGranted: rewardDef.xp,
+        });
+      } catch (e) {
+        console.warn('[claimReward] Failed to log quest activity:', e?.message || e);
+      }
+
+      res.json({
+        xp: updatedUser.xp,
+        level: updatedUser.level,
+        added: rewardDef.xp,
+        xpGranted: rewardDef.xp,
+        stat: rewardDef.stat,
+        statKey: rewardDef.stat,
+        statValue,
+        stats: updatedUser.stats,
+        actionType,
+        visual_config: updatedUser.visual_config,
+      });
+    } catch (error) {
+      logError(error, 'ProfileController.claimReward');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 }

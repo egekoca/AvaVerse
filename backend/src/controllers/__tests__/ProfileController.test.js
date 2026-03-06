@@ -110,60 +110,6 @@ describe('ProfileController', () => {
     });
   });
 
-  describe('addXP', () => {
-    it('should add XP to profile', async () => {
-      const mockUser = {
-        id: '1',
-        wallet_address: '0x1234567890123456789012345678901234567890',
-        xp: 100,
-        level: 2,
-        visual_config: { lightColor: '#00ffff' },
-        addXP: vi.fn().mockResolvedValue({
-          xp: 150,
-          level: 2,
-          visual_config: { lightColor: '#00ffff' },
-        }),
-      };
-
-      mockReq.params.address = '0x1234567890123456789012345678901234567890';
-      mockReq.body.amount = 50;
-      User.findByAddress.mockResolvedValue(mockUser);
-
-      await ProfileController.addXP(mockReq, mockRes);
-
-      expect(mockUser.addXP).toHaveBeenCalledWith(50);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        xp: 150,
-        level: 2,
-        added: 50,
-        visual_config: { lightColor: '#00ffff' },
-      });
-    });
-
-    it('should return 404 when profile not found', async () => {
-      mockReq.params.address = '0x1234567890123456789012345678901234567890';
-      mockReq.body.amount = 50;
-      User.findByAddress.mockResolvedValue(null);
-
-      await ProfileController.addXP(mockReq, mockRes);
-
-      expect(mockRes.status).toHaveBeenCalledWith(404);
-      expect(mockRes.json).toHaveBeenCalledWith({ error: 'Profile not found' });
-    });
-
-    it('should return 400 when amount is missing or invalid', async () => {
-      mockReq.params.address = '0x1234567890123456789012345678901234567890';
-      mockReq.body.amount = null;
-
-      await ProfileController.addXP(mockReq, mockRes);
-
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        error: 'Wallet address and XP amount required',
-      });
-    });
-  });
-
   describe('getLeaderboard', () => {
     it('should return leaderboard', async () => {
       const mockLeaderboard = [

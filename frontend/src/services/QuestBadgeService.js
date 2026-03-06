@@ -7,14 +7,22 @@ import { getQuestBadgeConfig, QUEST_BADGE_ABI } from '../config/questbadge.confi
 
 class QuestBadgeServiceClass {
   constructor() {
-    this.contract = null;
+    this.contract = null; // write contract (signer)
     this.provider = null;
     this.signer = null;
+
+    this.readProvider = null;
+    this.readContract = null;
   }
 
   getBrowserProvider() {
     if (!window.ethereum) return null;
     return new ethers.BrowserProvider(window.ethereum);
+  }
+
+  getReadProvider() {
+    const config = getQuestBadgeConfig();
+    return new ethers.JsonRpcProvider(config.rpcUrl);
   }
 
   async switchToNetwork() {
@@ -61,28 +69,65 @@ class QuestBadgeServiceClass {
     this.contract = new ethers.Contract(config.contractAddress, QUEST_BADGE_ABI, this.signer);
   }
 
-  async ensureContract() {
+  async ensureReadContract() {
+    const config = getQuestBadgeConfig();
+    if (!config.contractAddress || config.contractAddress === '0x0000000000000000000000000000000000000000') {
+      throw new Error('Quest Badge contract address is not configured');
+    }
+    if (!this.readProvider) this.readProvider = this.getReadProvider();
+    if (!this.readContract) this.readContract = new ethers.Contract(config.contractAddress, QUEST_BADGE_ABI, this.readProvider);
+  }
+
+  async ensureWriteContract() {
     if (!this.contract) await this.init();
   }
 
   async getTotalSupply() {
-    await this.ensureContract();
-    const v = await this.contract.totalSupply();
+    await this.ensureReadContract();
+    const v = await this.readContract.totalSupply();
     return Number(v.toString());
   }
 
   async hasMinted(address) {
     if (!address) return false;
-    await this.ensureContract();
-    return await this.contract.hasMinted(address);
+    await this.ensureReadContract();
+    return await this.readContract.hasMinted(address);
+  }
+
+  async getMintPriceWei() {
+    await this.ensureReadContract();
+    const v = await this.readContract.mintPrice();
+    // ethers v6 returns bigint for uint256
+    return BigInt(v.toString());
+  }
+
+  async getMintPriceSomi() {
+    const wei = await this.getMintPriceWei();
+    // Trim trailing zeros for nicer UI (e.g. "0.1" instead of "0.1000...")
+    const raw = ethers.formatEther(wei);
+    const trimmed = raw.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
+    return { wei, text: `${trimmed} SOMI` };
+  }
+
+  async getBalanceWei(address) {
+    await this.ensureWriteContract();
+    const addr = address || (await this.signer.getAddress());
+    const v = await this.provider.getBalance(addr);
+    return BigInt(v.toString());
   }
 
   async mintBadge(deadline, signature) {
-    await this.ensureContract();
-    // For now, mint price is hard-coded to 5 SOMI on the frontend side.
-    // Contract also enforces mintPrice, so if this value drifts, transaction will revert.
-    const value = ethers.parseEther('5');
-    const tx = await this.contract.mint(deadline, signature, { value });
+    await this.ensureWriteContract();
+    const mintPriceWei = await this.getMintPriceWei();
+
+    const walletBalanceWei = await this.getBalanceWei();
+    if (walletBalanceWei < mintPriceWei) {
+      const need = ethers.formatEther(mintPriceWei);
+      const have = ethers.formatEther(walletBalanceWei);
+      throw new Error(`Insufficient SOMI balance. Required: ${need} SOMI (you have ${have} SOMI).`);
+    }
+
+    const tx = await this.contract.mint(deadline, signature, { value: mintPriceWei });
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error('Transaction failed');
 

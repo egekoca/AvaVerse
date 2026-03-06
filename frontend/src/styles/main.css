@@ -2186,11 +2186,33 @@ body.leaderboard-modal-open {
   min-height: 0;
 }
 
+/* Scroll container: layout scrolls so victory + New Void Run + Share win are never cut off */
 #game-modal.modal--voidrun .voidrun-bet-layout {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  max-height: calc(100vh - 140px);
+  box-sizing: border-box;
+  /* Panel/leaderboard use their content height so layout can scroll */
+  align-items: flex-start;
+}
+
+#game-modal.modal--voidrun .voidrun-panel {
+  flex: 1 1 420px;
+  min-width: 280px;
+  max-width: 100%;
+  /* Natural height so layout scrolls when content is tall */
+  height: auto;
+  min-height: 0;
+  box-sizing: border-box;
+  padding-bottom: 24px;
+}
+
+/* Extra space below controls so Share win button is never cut off when scrolled */
+#game-modal.modal--voidrun #voidrun-controls {
+  padding-bottom: 16px;
 }
 
 #game-modal.modal--voidrun .voidrun-board {
@@ -2198,6 +2220,26 @@ body.leaderboard-modal-open {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Void Run: Share win button (in-panel, won state) – global so it applies after in-game cashout too */
+.voidrun-btn-share-inpanel {
+  width: 100%;
+  padding: 12px 18px;
+  margin-top: 8px;
+  background: rgba(0, 255, 204, 0.2);
+  color: #00ffcc;
+  border: 1px solid rgba(0, 255, 204, 0.5);
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: 'Share Tech Mono', monospace;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.voidrun-btn-share-inpanel:hover {
+  background: rgba(0, 255, 204, 0.35);
+  box-shadow: 0 0 16px rgba(0, 255, 204, 0.3);
 }
 
 /* Scanlines Effect */
@@ -4595,7 +4637,371 @@ body.admin-panel-open .daily-quest {
   box-shadow: 0 0 25px rgba(255, 0, 34, 0.6);
 }
 
+/* === WIN SHARE CARD (Twitter-style win card) === */
+.win-share-card {
+  background: #06060c;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 60px rgba(0, 255, 204, 0.15);
+  font-family: 'Share Tech Mono', 'Orbitron', monospace;
+}
 
+.win-share-card-inner {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.win-share-card-left {
+  flex: 0 0 55%;
+  padding: 32px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.win-share-card-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.win-share-card-logo-icon {
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 14px solid #00ffcc;
+  filter: drop-shadow(0 0 6px rgba(0, 255, 204, 0.6));
+}
+
+.win-share-card-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #fff;
+}
+
+.win-share-card-main-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.win-share-card-metric {
+  display: inline-block;
+  padding: 12px 24px;
+  border-radius: 10px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.win-share-card-metric--win {
+  background: rgba(0, 255, 136, 0.25);
+  border: 1px solid rgba(0, 255, 136, 0.5);
+  color: #00ff88;
+  text-shadow: 0 0 20px rgba(0, 255, 136, 0.6);
+}
+
+/* Prominent multiplier / result badge (e.g. 1.48x or HEADS) */
+.win-share-card-mult {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.95);
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.win-share-card-mult--x {
+  font-size: 28px;
+  letter-spacing: 3px;
+  color: #ffaa00;
+  background: rgba(255, 170, 0, 0.2);
+  border-color: rgba(255, 170, 0, 0.5);
+  text-shadow: 0 0 24px rgba(255, 170, 0, 0.6);
+  box-shadow: 0 0 20px rgba(255, 170, 0, 0.2);
+}
+
+.win-share-card-symbol {
+  font-size: 20px;
+  opacity: 0.9;
+  margin-right: 4px;
+}
+
+.win-share-card-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.win-share-card-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+
+.win-share-card-stat-label {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.win-share-card-stat-value {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.win-share-card-stat-value--win {
+  color: #00ff88;
+  font-weight: 700;
+}
+
+.win-share-card-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.win-share-card-user-icon {
+  color: #ffaa00;
+  font-size: 16px;
+}
+
+.win-share-card-username {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 1px;
+}
+
+.win-share-card-tagline {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  letter-spacing: 0.5px;
+}
+
+.win-share-card-right {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: #050508;
+}
+
+/* Soft orb glow (cyan) */
+.win-share-card-right::before {
+  content: '';
+  position: absolute;
+  right: -15%;
+  top: 50%;
+  width: 85%;
+  height: 120%;
+  transform: translateY(-50%);
+  background: radial-gradient(
+    ellipse closest-side at 70% 50%,
+    rgba(0, 255, 204, 0.18) 0%,
+    rgba(0, 255, 204, 0.06) 35%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+/* Diagonal blade – cyan */
+.win-share-card-right::after {
+  content: '';
+  position: absolute;
+  right: -20%;
+  bottom: -10%;
+  width: 90%;
+  height: 55%;
+  background: linear-gradient(145deg, transparent 42%, rgba(0, 255, 204, 0.12) 50%, rgba(0, 255, 204, 0.04) 58%, transparent 65%);
+  transform: skewY(-8deg);
+  pointer-events: none;
+}
+
+.win-share-card-graphic {
+  position: absolute;
+  inset: 0;
+  /* Diagonal stripe – purple */
+  background: linear-gradient(128deg, transparent 48%, rgba(170, 0, 255, 0.1) 52%, rgba(170, 0, 255, 0.03) 58%, transparent 62%);
+}
+
+/* Second diagonal – orange, thin */
+.win-share-card-graphic::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 25%;
+  width: 55%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 170, 0, 0.25), rgba(255, 170, 0, 0.08), transparent);
+  transform: rotate(-25deg);
+  transform-origin: right center;
+  box-shadow: 0 0 12px rgba(255, 170, 0, 0.2);
+}
+
+/* Accent line – cyan edge */
+.win-share-card-graphic::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, transparent, rgba(0, 255, 204, 0.25), rgba(0, 255, 204, 0.15), transparent);
+  box-shadow: 0 0 20px rgba(0, 255, 204, 0.3);
+}
+
+.win-share-card-brand {
+  position: absolute;
+  bottom: 24px;
+  right: 24px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: rgba(255, 255, 255, 0.55);
+  text-shadow: 0 0 16px rgba(0, 255, 204, 0.25);
+}
+
+/* Win share popup overlay */
+.win-share-popup {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10001;
+  background: rgba(0, 0, 0, 0.75);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.win-share-popup.show {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.win-share-popup-content {
+  background: rgba(12, 12, 20, 0.98);
+  border: 1px solid rgba(0, 255, 204, 0.3);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  box-shadow: 0 0 40px rgba(0, 255, 204, 0.2);
+}
+
+.win-share-popup-customize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.win-share-popup-customize-label {
+  color: rgba(255, 255, 255, 0.6);
+  margin-right: 4px;
+}
+
+.win-share-popup-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.win-share-popup-check input {
+  accent-color: #00ffcc;
+}
+
+.win-share-popup-hint {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  max-width: 420px;
+  text-align: center;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.win-share-popup-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.win-share-popup-btn {
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.win-share-popup-btn:active {
+  transform: scale(0.98);
+}
+
+.win-share-popup-btn-download {
+  background: linear-gradient(135deg, #00ffcc, #00cc99);
+  color: #010103;
+  border: 1px solid #00ffcc;
+}
+
+.win-share-popup-btn-download:hover {
+  box-shadow: 0 0 20px rgba(0, 255, 204, 0.5);
+}
+
+.win-share-popup-btn-copy {
+  background: rgba(0, 255, 204, 0.25);
+  color: #00ffcc;
+  border: 1px solid rgba(0, 255, 204, 0.5);
+}
+
+.win-share-popup-btn-copy:hover {
+  background: rgba(0, 255, 204, 0.35);
+  box-shadow: 0 0 16px rgba(0, 255, 204, 0.3);
+}
+
+.win-share-popup-btn-twitter {
+  background: rgb(0, 162, 199);
+  color: #fff;
+}
+
+.win-share-popup-btn-twitter:hover {
+  box-shadow: 0 0 20px rgba(29, 161, 242, 0.5);
+}
+
+.win-share-popup-btn-close {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.win-share-popup-btn-close:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
 
 /* Somnia Domain Service */
 .domain-container {

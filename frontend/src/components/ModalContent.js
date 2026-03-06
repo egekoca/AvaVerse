@@ -626,7 +626,7 @@ export function generateMintContent(walletAddress = null) {
   // Data will be loaded asynchronously in initUI() after modal opens
   const isConnected = !!walletAddress;
   const buttonText = isConnected ? 'MINT NFT' : 'CONNECT WALLET';
-  const buttonPriceText = '5 SOMI';
+  const buttonPriceText = '...';
   const buttonDisabled = isConnected ? '' : 'disabled';
   const badgePreviewUrl = 'https://gateway.pinata.cloud/ipfs/bafkreihtea4mpitkig6vbocyc4x23xwpdt2rrinyj347vtwp3bvy5edple';
 
@@ -704,7 +704,7 @@ export function generateMintContent(walletAddress = null) {
       </div>
       <div class="defi-row">
         <span class="defi-label">PRICE</span>
-        <span class="defi-value">${buttonPriceText} + Gas</span>
+        <span class="defi-value"><span class="nft-mint-price">${buttonPriceText}</span> + Gas</span>
       </div>
       <div class="mint-requirement-message" style="display: none;"></div>
       <div class="mint-congrats-message"></div>

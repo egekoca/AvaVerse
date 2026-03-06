@@ -715,6 +715,11 @@ export class Modal {
       case 'mint':
         await this.nftHandler.handleMint(button);
         break;
+      case 'voidrun-share-win':
+        if (this.gameHandler?.voidrunHandler?.showShareWinPopup) {
+          this.gameHandler.voidrunHandler.showShareWinPopup();
+        }
+        break;
       case 'deploy-nft':
         if (this.nftHandler && typeof this.nftHandler.handleDeploy === 'function') {
           await this.nftHandler.handleDeploy(button);
@@ -771,10 +776,7 @@ export class Modal {
     if (btnLoader) btnLoader.classList.add('hidden');
     button.disabled = false;
 
-    // Add XP locally for demo
-    if (window.profile && typeof window.profile.addXP === 'function') {
-        window.profile.addXP(this.walletAddress, xpReward);
-    }
+    // XP is now granted server-side via claimReward with tx hash verification
   }
 
   // Notification methods moved to NotificationManager - use NotificationManager directly

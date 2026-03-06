@@ -13,6 +13,8 @@ import { ethers } from 'ethers';
 import COINFLIP_SERVICE from '../../../services/CoinflipService.js';
 import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../../../config/voidrun.config.js';
 import { NETWORK_CONFIG } from '../../../config/network.config.js';
+import { getWinSharePopup } from '../../WinSharePopup.js';
+import { domainService } from '../../../services/DomainService.js';
 
 export class GameHandler {
   constructor(modal) {
@@ -277,6 +279,24 @@ export class GameHandler {
           opacity: 0.5;
           cursor: not-allowed;
         }
+        .coin-win-share-wrap {
+          margin-top: 14px;
+          text-align: center;
+        }
+        .coin-share-win-btn {
+          padding: 10px 20px;
+          background: rgba(0, 255, 136, 0.15);
+          border: 2px solid rgba(0, 255, 136, 0.6);
+          color: #00ff88;
+          border-radius: 8px;
+          font-family: 'Courier New', monospace;
+          font-size: 13px;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .coin-share-win-btn:hover {
+          background: rgba(0, 255, 136, 0.25);
+        }
         .back-btn {
           align-self: flex-start;
           padding: 8px 16px;
@@ -325,6 +345,9 @@ export class GameHandler {
             <div class="coin-buttons">
               <button class="coin-btn" data-action="flip-heads">HEADS</button>
               <button class="coin-btn" data-action="flip-tails">TAILS</button>
+            </div>
+            <div id="coin-win-share-wrap" class="coin-win-share-wrap" style="display:none;">
+              <button type="button" id="coin-share-win-btn" class="coin-share-win-btn">Share win</button>
             </div>
           </div>
         </div>
@@ -498,25 +521,29 @@ export class GameHandler {
             val = coinflipMaxBetEth < 0.01 ? coinflipMaxBetEth.toFixed(6) : coinflipMaxBetEth.toFixed(2);
           }
         }
+        const numVal = parseFloat(val);
+        const displayVal = Number.isInteger(numVal) ? String(numVal) : val;
         betButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        if (betInput) betInput.value = val;
+        if (betInput) betInput.value = displayVal;
         updatePayoutDisplay();
         updateBalanceCheck();
       });
     });
 
-    const MIN_BET_SOMI = 1;
+    const MIN_BET_SOMI = 0.1;
     const clampCoinBetInput = () => {
       if (!betInput) return;
       const raw = (betInput.value || '').trim();
+      // Allow free typing: do not touch empty, "0", or "0." (user may be typing or deleting)
+      if (raw === '' || raw.endsWith('.')) return;
       const num = parseFloat(raw);
-      if (raw === '' || Number.isNaN(num)) return;
+      if (Number.isNaN(num) || num === 0) return;
       let clamped = num;
       if (num < MIN_BET_SOMI) clamped = MIN_BET_SOMI;
       if (coinflipMaxBetEth != null && coinflipMaxBetEth > 0 && clamped > coinflipMaxBetEth) clamped = coinflipMaxBetEth;
       if (clamped !== num) {
-        betInput.value = clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2);
+        betInput.value = Number.isInteger(clamped) ? String(clamped) : (clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2));
         betButtons.forEach(b => b.classList.toggle('active', b.dataset.bet === String(clamped)));
       } else if (num < MIN_BET_SOMI) {
         betInput.value = String(MIN_BET_SOMI);
@@ -544,6 +571,8 @@ export class GameHandler {
 
     const flipCoin = (choice) => {
       if (isFlipping) return;
+      const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+      if (shareWrap) shareWrap.style.display = 'none';
       isFlipping = true;
       headsBtn.disabled = true;
       tailsBtn.disabled = true;
@@ -581,8 +610,8 @@ export class GameHandler {
             return;
           }
 
-          if (betWei < ethers.parseEther('1')) {
-            coinResult.textContent = 'Minimum bet is 1 SOMI.';
+          if (betWei < ethers.parseEther('0.1')) {
+            coinResult.textContent = 'Minimum bet is 0.1 SOMI.';
             coinResult.style.color = '#ffcc00';
             isFlipping = false;
             headsBtn.disabled = false;
@@ -654,6 +683,9 @@ export class GameHandler {
           // 4) Ask backend to resolve (deterministic result, server will sign cashOut or lost)
           const resolveData = await COINFLIP_SERVICE.resolveGame(createData.preliminaryGameId, walletAddress, onChainGameId.toString());
 
+          // Update header XP/stats from server response so puan (XP) bar updates
+          ProfileService.applyGameReward(resolveData);
+
           if (resolveData.won) {
             coinResult.textContent = 'Flipping...';
             const cashTx = await contract.cashOut(
@@ -671,17 +703,28 @@ export class GameHandler {
               await new Promise((r) => setTimeout(r, 120));
               coinResult.textContent = `YOU WIN! Result: ${JSON.parse(resolveData.gameState).result}`;
               coinResult.style.color = '#00ff00';
-              try {
-                await ProfileService.addXP(walletAddress, 30);
-                NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
-              } catch (xpErr) {
-                console.warn('Coin Flip XP grant failed:', xpErr);
-              }
+              // XP is now granted server-side in coinflip resolve
+              NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
               const payoutWei = BigInt(resolveData.payoutAmount);
               const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
+              const betSomi = Number(ethers.formatEther(betWei));
               await this.refreshGameHouseBalanceWithDelta(profitSomi);
               const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
               loadCoinLeaderboard(coinLbPeriod);
+              const addr = this.modal.walletAddress || '';
+              const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+              const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
+              const totalWonSomi = Number(ethers.formatEther(payoutWei));
+              this.lastCoinWinShareData = {
+                gameName: 'Coin Flip',
+                profitSomi,
+                investedSomi: betSomi,
+                totalWonSomi,
+                positionText: JSON.parse(resolveData.gameState).result,
+                username
+              };
+              const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+              if (shareWrap) shareWrap.style.display = 'block';
             } else {
               clearInterval(spinSoundInterval);
               coinResult.textContent = 'Payout transaction failed.';
@@ -694,12 +737,8 @@ export class GameHandler {
             coinResult.textContent = `YOU LOSE! Result: ${JSON.parse(resolveData.gameState).result}`;
             coinResult.style.color = '#ff0000';
             SoundManager.playDeathSound();
-            try {
-              await ProfileService.addXP(walletAddress, 10);
-              NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
-            } catch (xpErr) {
-              console.warn('Coin Flip loss XP grant failed:', xpErr);
-            }
+            // XP is now granted server-side in coinflip resolve
+            NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
             const lossSomi = -Number(ethers.formatEther(betWei));
             await this.refreshGameHouseBalanceWithDelta(lossSomi);
             const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
@@ -722,6 +761,13 @@ export class GameHandler {
         }
       })();
     };
+
+    const shareWinBtn = this.modal.bodyEl.querySelector('#coin-share-win-btn');
+    if (shareWinBtn) {
+      shareWinBtn.addEventListener('click', () => {
+        if (this.lastCoinWinShareData) getWinSharePopup().show(this.lastCoinWinShareData);
+      });
+    }
 
     headsBtn.addEventListener('click', () => flipCoin('HEADS'));
     tailsBtn.addEventListener('click', () => flipCoin('TAILS'));
@@ -897,27 +943,8 @@ export class GameHandler {
           diceResult.style.color = '#ff0000';
         }
 
-        // Update games played stat
-        const walletAddress = this.modal.walletAddress;
-        if (walletAddress) {
-          await ProfileService.updateStats(walletAddress, 'gamesPlayed', 1);
-          
-          // Log quest activity for SomniaQuest (any game played counts)
-          console.log('Game played! Logging quest activity for dice...', { walletAddress, result, selectedNumber, won });
-          const activityResult = await QuestService.logActivity(walletAddress, 'game_play', {
-            gameType: 'dice',
-            outcome: won ? 'win' : 'lose',
-            result: result,
-            selectedNumber: selectedNumber
-          });
-          if (activityResult) {
-            console.log('Quest activity logged successfully:', activityResult);
-          } else {
-            console.error('Failed to log quest activity for dice');
-          }
-        } else {
-          console.warn('No wallet address found, cannot log quest activity');
-        }
+        // Dice stats and quest activity handled by server for verified games only
+        // (Dice is a frontend-only game — no on-chain tx, so no server-side reward)
 
         isRolling = false;
         rollBtn.disabled = false;
@@ -1124,6 +1151,27 @@ export class GameHandler {
                     txEl.innerHTML = `Game created: ${dateStr}`;
                   } catch (e) {}
                 }
+                // If this was a win, show share button
+                const payoutWei = gameObj.payoutAmount ?? null;
+                if (payoutWei && BigInt(payoutWei) > 0n) {
+                  const betWei = gameObj.betAmount ?? 0n;
+                  const addr = this.modal.walletAddress || '';
+                  const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+                  const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
+                  const totalWonSomi = Number(ethers.formatEther(String(payoutWei)));
+                  const investedSomi = Number(ethers.formatEther(String(betWei)));
+                  const profitSomi = totalWonSomi - investedSomi;
+                  this.lastCoinWinShareData = {
+                    gameName: 'Coin Flip',
+                    profitSomi,
+                    investedSomi,
+                    totalWonSomi,
+                    positionText: (gameObj.result || gameObj.outcome || '').toString(),
+                    username
+                  };
+                  const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+                  if (shareWrap) shareWrap.style.display = 'block';
+                }
               } else {
                 // Fallback: use activity metadata if present on button (show win/lose)
                 if (resultEl) {
@@ -1148,14 +1196,34 @@ export class GameHandler {
                 if (match) {
                   this.showCoinFlipGame();
                   const resultEl2 = this.modal.bodyEl.querySelector('#coin-result');
+                  const matchPayoutWei = match.payout_amount ?? match.payoutAmount ?? null;
                   if (resultEl2) {
                     try {
-                      const payoutWei = match.payout_amount ?? match.payoutAmount ?? null;
-                      const payoutDisplay = payoutWei ? ethers.formatUnits(String(payoutWei), 18) : '—';
+                      const payoutDisplay = matchPayoutWei ? ethers.formatUnits(String(matchPayoutWei), 18) : '—';
                       resultEl2.textContent = `Result: ${match.result || '—'} · Payout: ${payoutDisplay === '—' ? '—' : Number(payoutDisplay).toFixed(6)}`;
                     } catch (e) {
                       resultEl2.textContent = `Result: ${match.result || '—'} · Payout: —`;
                     }
+                  }
+                  // If this was a win, show share button
+                  if (matchPayoutWei && BigInt(matchPayoutWei) > 0n) {
+                    const betWei = match.bet_amount ?? match.betAmount ?? 0n;
+                    const addr = this.modal.walletAddress || '';
+                    const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+                    const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
+                    const totalWonSomi = Number(ethers.formatEther(String(matchPayoutWei)));
+                    const investedSomi = Number(ethers.formatEther(String(betWei || '0')));
+                    const profitSomi = totalWonSomi - investedSomi;
+                    this.lastCoinWinShareData = {
+                      gameName: 'Coin Flip',
+                      profitSomi,
+                      investedSomi,
+                      totalWonSomi,
+                      positionText: (match.result || '').toString(),
+                      username
+                    };
+                    const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+                    if (shareWrap) shareWrap.style.display = 'block';
                   }
                 }
               } catch (e2) {

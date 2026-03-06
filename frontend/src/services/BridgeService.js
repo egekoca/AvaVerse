@@ -835,9 +835,11 @@ class BridgeServiceClass {
         console.warn('RelayErc20Deposit event not found in receipt logs');
       }
 
-      // Add XP reward
-      ProfileService.addXP(userAddress, 100); // 100 XP for bridging
-      ProfileService.updateStats(userAddress, 'bridgesCompleted');
+      // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+      ProfileService.claimReward(receipt.hash, 'bridge', {
+        amount: amount.toString(),
+        depositId: actualDepositId
+      });
 
       return {
         success: true,

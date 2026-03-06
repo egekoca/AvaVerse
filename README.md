@@ -356,16 +356,18 @@ POST /api/game/player         # Create new player
 ### Profile Endpoints
 
 ```http
-GET  /api/profile/:address              # Get user profile
-POST /api/profile/:address              # Create or update profile
-POST /api/profile/:address/xp            # Add XP to profile
-POST /api/profile/:address/stats         # Update user statistics
-POST /api/profile/:address/position      # Update player position
-GET  /api/profile/:address/transactions  # Get transaction history
-POST /api/profile/:address/transactions  # Add transaction to history
-GET  /api/profile/leaderboard            # Get leaderboard
-GET  /api/profile/domain/:address        # Get Somnia domain for address
+GET  /api/profile/:address               # Get user profile (public)
+POST /api/profile/me                    # Create or update profile (auth; wallet from JWT)
+POST /api/profile/me/claim-reward       # Claim XP + stats for verified on-chain tx (auth)
+PUT  /api/profile/:address/visual-config # Update costume/appearance (auth)
+POST /api/profile/:address/nfts         # Add NFT to profile (auth)
+POST /api/profile/:address/position     # Update player position (auth)
+GET  /api/profile/:address/transactions # Get transaction history
+POST /api/profile/:address/transactions # Add transaction to history
+GET  /api/profile/leaderboard           # Get leaderboard
+POST /api/profile/domain/lookup         # Get Somnia domain for address (POST to avoid address in URL)
 ```
+Note: `POST /api/profile/:address/xp` and `POST /api/profile/:address/stats` are deprecated (410); use `POST /api/profile/me/claim-reward` with a verified transaction hash instead.
 
 ### DeFi Endpoints
 

@@ -6,14 +6,11 @@ import { Router } from 'express';
 import { ProfileController } from '../controllers/ProfileController.js';
 import {
   validateWalletAddress,
-  validateXPAmount,
   validatePosition,
-  validateStats,
   validateNFT,
   validateLeaderboardLimit
 } from '../middleware/validation.js';
 import { authenticateToken, verifyWalletAddress } from '../middleware/auth.js';
-import { xpLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
@@ -48,16 +45,21 @@ router.post(
   ProfileController.refreshDomain
 );
 
+// Claim reward for a verified on-chain transaction (XP + stats + quest activity)
+// SECURITY: Verifies tx hash on-chain before granting rewards. Dedup via verified_transactions table.
+router.post(
+  '/me/claim-reward',
+  authenticateToken,
+  ProfileController.claimReward
+);
 
-// Add XP (with rate limiting and validation)
+
+// Add XP — DEPRECATED: Use POST /me/claim-reward instead
+// Kept for backward compatibility but returns 410 Gone
 router.post(
   '/:address/xp', 
   authenticateToken,
-  verifyWalletAddress,
-  xpLimiter, 
-  validateWalletAddress, 
-  validateXPAmount, 
-  ProfileController.addXP
+  (req, res) => res.status(410).json({ error: 'Deprecated. Use POST /me/claim-reward with a verified tx hash.' })
 );
 
 // Add NFT
@@ -70,14 +72,12 @@ router.post(
   ProfileController.addNFT
 );
 
-// Update stats
+// Update stats — DEPRECATED: Use POST /me/claim-reward instead
+// Kept for backward compatibility but returns 410 Gone
 router.post(
   '/:address/stats', 
   authenticateToken,
-  verifyWalletAddress,
-  validateWalletAddress, 
-  validateStats, 
-  ProfileController.updateStats
+  (req, res) => res.status(410).json({ error: 'Deprecated. Use POST /me/claim-reward with a verified tx hash.' })
 );
 
 // Update position

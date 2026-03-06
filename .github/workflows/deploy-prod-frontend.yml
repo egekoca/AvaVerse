@@ -26,6 +26,7 @@ jobs:
         run: npm run build --workspace frontend
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_QUEST_BADGE_CONTRACT_ADDRESS: ${{ vars.VITE_QUEST_BADGE_CONTRACT_ADDRESS }}
 
       - name: Copy Frontend Files to Server
         uses: appleboy/scp-action@v0.1.7

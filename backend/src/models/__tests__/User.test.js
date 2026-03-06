@@ -85,6 +85,7 @@ describe('User', () => {
         position: { x: 0, y: 0, z: 0 },
         stats: {
           swapsCompleted: 0,
+          bridgeActions: 0,
           lendingActions: 0,
           nftsMinted: 0,
           gamesPlayed: 0,
