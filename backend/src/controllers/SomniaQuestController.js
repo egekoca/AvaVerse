@@ -23,11 +23,18 @@ import { createQuestBadgeMintSignature } from '../utils/questbadge/signature.js'
 const EVENT_QUESTS = [
   {
     key: 'swap_2',
-    activityTypes: ['swap_somi_usdc', 'swap_usdc_somi'],  // only SOMI-USDC pair counts
+    activityTypes: [
+      'swap_somi_usdc',
+      'swap_usdc_somi',
+      'swap_somi_usdt',
+      'swap_usdt_somi',
+      'swap_somi_weth',
+      'swap_weth_somi',
+    ], // SOMI-USDC and SOMI-USDT  and SOMI-WETH pairs (fromToken/toToken from frontend)
     metadataFilter: null,
     threshold: 2,
     prefixMatch: false,
-    minAmount: 10,               // minimum 10 SOMI value per swap
+    minAmount: 10, // minimum 10 SOMI value per swap
   },
   {
     key: 'play_5_coinflip',
@@ -202,6 +209,15 @@ export class SomniaQuestController {
     }
 
     try {
+      const signer = new ethers.Wallet(pk);
+      const backendSignerAddress = signer.address;
+
+      const expectedSigner = (process.env.SOMNIA_QUEST_BADGE_SIGNER || '').trim().toLowerCase();
+      if (expectedSigner && backendSignerAddress.toLowerCase() !== expectedSigner) {
+        return res.status(503).json({
+          error: 'Quest badge signer mismatch between backend private key and SOMNIA_QUEST_BADGE_SIGNER',
+        });
+      }
       // Evaluate required quests (exclude mint_quest_badge itself)
       const required = EVENT_QUESTS.filter((q) => QUEST_BADGE_REQUIRED_KEYS.includes(q.key));
       const counts = await Promise.all(required.map((q) => SomniaQuestController._countQuest(normalizedWallet, q)));
@@ -223,7 +239,6 @@ export class SomniaQuestController {
       }
 
       const deadline = Math.floor(Date.now() / 1000) + 10 * 60; // 10 minutes
-      const signer = new ethers.Wallet(pk);
       const signature = await createQuestBadgeMintSignature(
         signer,
         contractAddress,

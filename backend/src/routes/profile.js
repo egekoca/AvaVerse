@@ -6,14 +6,11 @@ import { Router } from 'express';
 import { ProfileController } from '../controllers/ProfileController.js';
 import {
   validateWalletAddress,
-  validateXPAmount,
   validatePosition,
-  validateStats,
   validateNFT,
   validateLeaderboardLimit
 } from '../middleware/validation.js';
 import { authenticateToken, verifyWalletAddress } from '../middleware/auth.js';
-import { xpLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
@@ -24,6 +21,9 @@ router.get('/leaderboard', validateLeaderboardLimit, ProfileController.getLeader
 // Somnia Domain Lookup (Proxy to avoid CORS)
 // SECURITY: Changed from GET /domain/:address to POST /domain/lookup to prevent wallet addresses in URLs
 router.post('/domain/lookup', ProfileController.getSomniaDomain);
+
+// Lending daily XP status (authenticated) — must be before /:address
+router.get('/me/lending-xp', authenticateToken, ProfileController.getLendingXpStatus);
 
 // Get profile by address (public - anyone can view profiles)
 router.get('/:address', validateWalletAddress, ProfileController.getProfile);

@@ -65,12 +65,13 @@ describe('User', () => {
         update: updateMock,
       });
 
-      const user = await User.findOrCreate(mockAddress);
+      const { user, isNewUser } = await User.findOrCreate(mockAddress);
 
       expect(user).toBeInstanceOf(User);
       expect(user.wallet_address).toBe(mockAddress.toLowerCase());
       expect(user.xp).toBe(100);
       expect(user.level).toBe(2);
+      expect(isNewUser).toBe(false);
     });
 
     it('should create new user when not found', async () => {
@@ -84,6 +85,7 @@ describe('User', () => {
         position: { x: 0, y: 0, z: 0 },
         stats: {
           swapsCompleted: 0,
+          bridgeActions: 0,
           lendingActions: 0,
           nftsMinted: 0,
           gamesPlayed: 0,
@@ -124,12 +126,13 @@ describe('User', () => {
           insert: insertMock,
         });
 
-      const user = await User.findOrCreate(mockAddress);
+      const { user, isNewUser } = await User.findOrCreate(mockAddress);
 
       expect(user).toBeInstanceOf(User);
       expect(user.wallet_address).toBe(mockAddress.toLowerCase());
       expect(user.xp).toBe(0);
       expect(user.level).toBe(1);
+      expect(isNewUser).toBe(true);
     });
 
     it('should handle network errors gracefully', async () => {
@@ -166,9 +169,10 @@ describe('User', () => {
           insert: insertMock,
         });
 
-      const user = await User.findOrCreate(mockAddress);
+      const { user, isNewUser } = await User.findOrCreate(mockAddress);
 
       expect(user).toBeInstanceOf(User);
+      expect(isNewUser).toBe(true);
     });
 
     it('should throw error when creation fails', async () => {

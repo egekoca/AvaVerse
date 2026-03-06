@@ -118,16 +118,6 @@ export class NFTHandler {
     }
 
     try {
-      // Quest Badge contract (signature-gated)
-      if (!QuestBadgeService.contract) {
-        await QuestBadgeService.init();
-      }
-
-      // Check again if modal is still open
-      if (!this.modal.isOpen || this.modal.currentType !== 'MINT') {
-        return;
-      }
-
       // Load supply
       const totalSupply = await QuestBadgeService.getTotalSupply();
       
@@ -140,11 +130,23 @@ export class NFTHandler {
       if (supplyElement) {
         supplyElement.textContent = `${totalSupply} minted`;
       }
+
+      // Load mint price (read-only) and update UI
+      try {
+        const { text } = await QuestBadgeService.getMintPriceSomi();
+        const priceRowEl = this.modal.bodyEl?.querySelector('.nft-mint-price');
+        if (priceRowEl) priceRowEl.textContent = text;
+        const btnPriceEl = this.modal.bodyEl?.querySelector('.mint-btn-price-amount');
+        if (btnPriceEl) btnPriceEl.textContent = text;
+      } catch (e) {
+        // Non-fatal; keep placeholder
+      }
     } catch (error) {
       console.warn('Failed to load supply:', error);
       const supplyElement = this.modal.bodyEl?.querySelector('.nft-supply');
       if (supplyElement) {
-        supplyElement.textContent = 'Error loading';
+        const msg = error?.message || 'Error loading';
+        supplyElement.textContent = msg;
       }
     }
   }
@@ -192,39 +194,36 @@ export class NFTHandler {
         }
       } else {
         // Level OK - check if already minted
-        // Contract should be initialized from loadSupply()
-        if (QuestBadgeService.contract) {
-          try {
-            const alreadyMinted = await QuestBadgeService.hasMinted(this.modal.walletAddress);
-            
-            // Check again if modal is still open
-            if (!this.modal.isOpen || this.modal.currentType !== 'MINT') {
-              return;
-            }
-            
-            if (alreadyMinted) {
-              const btnText = mintButton.querySelector('.btn-text');
-              if (btnText) {
-                btnText.textContent = 'ALREADY MINTED';
-              }
-              mintButton.disabled = true;
-              mintButton.style.opacity = '0.5';
-              mintButton.style.cursor = 'not-allowed';
-              
-              if (requirementMessage) {
-                requirementMessage.style.display = 'block';
-                requirementMessage.innerHTML = '<div style="font-size: 0.85em; color: #ff6666; font-family: \'Courier New\', monospace;">Already minted (1 per address)</div>';
-              }
-              if (congratsMessage) {
-                congratsMessage.style.display = 'none';
-                congratsMessage.textContent = '';
-              }
-              return;
-            }
-          } catch (error) {
-            // Silently fail - will be checked on mint button click
-            console.warn('Error checking mint status:', error);
+        try {
+          const alreadyMinted = await QuestBadgeService.hasMinted(this.modal.walletAddress);
+
+          // Check again if modal is still open
+          if (!this.modal.isOpen || this.modal.currentType !== 'MINT') {
+            return;
           }
+
+          if (alreadyMinted) {
+            const btnText = mintButton.querySelector('.btn-text');
+            if (btnText) {
+              btnText.textContent = 'ALREADY MINTED';
+            }
+            mintButton.disabled = true;
+            mintButton.style.opacity = '0.5';
+            mintButton.style.cursor = 'not-allowed';
+
+            if (requirementMessage) {
+              requirementMessage.style.display = 'block';
+              requirementMessage.innerHTML = '<div style="font-size: 0.85em; color: #ff6666; font-family: \'Courier New\', monospace;">Already minted (1 per address)</div>';
+            }
+            if (congratsMessage) {
+              congratsMessage.style.display = 'none';
+              congratsMessage.textContent = '';
+            }
+            return;
+          }
+        } catch (error) {
+          // Non-fatal; will be checked on mint click as well
+          console.warn('Error checking mint status:', error);
         }
 
         // SomniaQuests gate (must complete all other SomniaQuests before minting badge)
@@ -273,7 +272,16 @@ export class NFTHandler {
         const btnLabel = mintButton.querySelector('.btn-label');
         const btnPrice = mintButton.querySelector('.mint-btn-price-amount');
         if (btnLabel) btnLabel.textContent = 'MINT NFT';
-        if (btnPrice) btnPrice.textContent = '5 SOMI';
+        if (btnPrice) {
+          try {
+            const { text } = await QuestBadgeService.getMintPriceSomi();
+            btnPrice.textContent = text;
+            const priceRowEl = this.modal.bodyEl?.querySelector('.nft-mint-price');
+            if (priceRowEl) priceRowEl.textContent = text;
+          } catch {
+            // Keep whatever is currently displayed
+          }
+        }
         mintButton.disabled = false;
         mintButton.style.opacity = '1';
         mintButton.style.cursor = 'pointer';
@@ -399,7 +407,7 @@ export class NFTHandler {
         SoundManager.playActionSuccessSound('nft');
 
         // Show XP popup
-        NotificationManager.showXPPopup('NFT MINTED', 150);
+        NotificationManager.showXPPopup('NFT MINTED', 1000);
 
         // Get NFT metadata for display
         let nftName = 'Somnia Quest Badge';
@@ -465,6 +473,24 @@ export class NFTHandler {
         errorMessage = error.message;
       } else if (typeof error === 'string') {
         errorMessage = error;
+      }
+
+      // Make sure insufficient balance is visible in the UI (footer may be hidden on some layouts)
+      if (/insufficient\s+somi\s+balance/i.test(errorMessage)) {
+        const requirementMessage = this.modal.bodyEl?.querySelector('.mint-requirement-message');
+        if (requirementMessage) {
+          requirementMessage.style.display = 'block';
+          requirementMessage.innerHTML = `
+            <div style="background: rgba(255, 0, 85, 0.06); border: 1px solid rgba(255, 0, 85, 0.25); padding: 12px; border-radius: 6px; font-family: 'Courier New', monospace;">
+              <div style="font-size: 0.95em; color: #ff6688; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
+                Insufficient SOMI balance
+              </div>
+              <div style="font-size: 0.85em; color: rgba(255,255,255,0.72); line-height: 1.35;">
+                ${errorMessage}
+              </div>
+            </div>
+          `.trim();
+        }
       }
 
       NotificationManager.showMessage(errorMessage, 'error');

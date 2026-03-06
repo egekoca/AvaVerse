@@ -141,7 +141,7 @@ Timestamp: ${timestamp}`;
       await authNonce.markAsUsed();
 
       // Find or create user using RECOVERED address (not body address)
-      const user = await User.findOrCreate(verifiedAddress);
+      const { user, isNewUser } = await User.findOrCreate(verifiedAddress);
 
       // Resolve .somi domain in background (non-blocking so login stays fast)
       resolvePrimaryDomain(verifiedAddress).then(async (domain) => {
@@ -184,7 +184,7 @@ Timestamp: ${timestamp}`;
         maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days in milliseconds
       });
 
-      // Return access token and user info
+      // Return access token, user info, and whether this was a newly created account
       res.json({
         token: accessToken,
         user: {
@@ -195,7 +195,8 @@ Timestamp: ${timestamp}`;
           level: user.level,
           avatar: user.avatar,
           visual_config: user.visual_config
-        }
+        },
+        isNewUser: !!isNewUser
       });
     } catch (error) {
       logError(error, 'AuthController.verifySignature');

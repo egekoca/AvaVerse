@@ -476,6 +476,35 @@ export function generateLendingContent(walletAddress = null) {
         color: rgba(255, 255, 255, 0.5);
         margin-top: 5px;
       }
+      .lending-xp-card {
+        background: rgba(0, 0, 0, 0.2);
+        padding: 10px;
+        border-radius: 4px;
+        margin-top: 15px;
+        text-align: center;
+        border: 1px solid rgba(var(--theme-rgb), 0.3);
+        font-family: 'Courier New', monospace;
+      }
+      .lending-xp-title {
+        font-size: 0.85em;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 4px;
+      }
+      .lending-xp-main {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 10px;
+      }
+      .lending-xp-amount {
+        font-size: 1.2em;
+        color: var(--theme-color, #00ffcc);
+        font-weight: bold;
+      }
+      .lending-xp-progress {
+        font-size: 0.9em;
+        color: rgba(255, 255, 255, 0.85);
+      }
     </style>
 
     <div class="lending-container">
@@ -521,9 +550,12 @@ export function generateLendingContent(walletAddress = null) {
           </div>
         </div>
 
-        <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-top: 15px; text-align: center; border: 1px solid rgba(var(--theme-rgb), 0.3);">
-          <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-          <div style="font-size: 1.2em; color: var(--theme-color, #00ffcc); font-weight: bold; font-family: 'Courier New', monospace;">+${settings.xpReward} XP</div>
+        <div class="lending-xp-card" data-xp-type="deposit">
+          <div class="lending-xp-title">XP Reward</div>
+          <div class="lending-xp-main">
+            <span class="lending-xp-amount">+${settings.xpReward} XP</span>
+            <span class="lending-xp-progress" data-cap="150">0/150 Daily Limit</span>
+          </div>
         </div>
 
       <div class="action-buttons" style="margin-top: 20px;">
@@ -566,9 +598,12 @@ export function generateLendingContent(walletAddress = null) {
           </div>
         </div>
 
-        <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-top: 15px; text-align: center; border: 1px solid rgba(var(--theme-rgb), 0.3);">
-          <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-          <div style="font-size: 1.2em; color: var(--theme-color, #00ffcc); font-weight: bold; font-family: 'Courier New', monospace;">+${Math.floor(settings.xpReward * 0.67)} XP</div>
+        <div class="lending-xp-card" data-xp-type="withdraw">
+          <div class="lending-xp-title">XP Reward</div>
+          <div class="lending-xp-main">
+            <span class="lending-xp-amount">+${Math.floor(settings.xpReward * 0.67)} XP</span>
+            <span class="lending-xp-progress" data-cap="100">0/100 Daily Limit</span>
+          </div>
         </div>
 
         <div class="action-buttons" style="margin-top: 20px;">
@@ -626,7 +661,7 @@ export function generateMintContent(walletAddress = null) {
   // Data will be loaded asynchronously in initUI() after modal opens
   const isConnected = !!walletAddress;
   const buttonText = isConnected ? 'MINT NFT' : 'CONNECT WALLET';
-  const buttonPriceText = '5 SOMI';
+  const buttonPriceText = '...';
   const buttonDisabled = isConnected ? '' : 'disabled';
   const badgePreviewUrl = 'https://gateway.pinata.cloud/ipfs/bafkreihtea4mpitkig6vbocyc4x23xwpdt2rrinyj347vtwp3bvy5edple';
 
@@ -655,24 +690,7 @@ export function generateMintContent(walletAddress = null) {
         margin-bottom: 16px;
       }
       .mint-btn-price {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        margin-left: 8px;
-        font-size: 0.9em;
-        color: rgba(255,255,255,0.85);
-        vertical-align: middle;
-      }
-      .mint-btn-price-icon {
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        object-fit: contain;
-      }
-      .mint-btn-price-amount {
-        font-family: 'Courier New', monospace;
-        font-weight: 600;
-        color: #000;
+        display: none;
       }
       .mint-congrats-message {
         display: none;
@@ -702,24 +720,14 @@ export function generateMintContent(walletAddress = null) {
         <span class="defi-label">SUPPLY</span>
         <span class="defi-value nft-supply">Loading...</span>
       </div>
-      <div class="defi-row">
-        <span class="defi-label">PRICE</span>
-        <span class="defi-value">${buttonPriceText} + Gas</span>
-      </div>
       <div class="mint-requirement-message" style="display: none;"></div>
       <div class="mint-congrats-message"></div>
       <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 15px; text-align: center; border: 1px solid rgba(0, 255, 170, 0.3);">
         <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-        <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+150 XP</div>
+        <div style="font-size: 1.2em; color: #00ffaa; font-weight: bold; font-family: 'Courier New', monospace;">+1000 XP</div>
       </div>
       <button class="primary-btn" data-action="mint" ${buttonDisabled}>
-        <span class="btn-text">
-          <span class="btn-label">${buttonText}</span>
-          <span class="mint-btn-price">
-            <img src="/somniablack.png" alt="SOMI" class="mint-btn-price-icon" />
-            <span class="mint-btn-price-amount">${buttonPriceText}</span>
-          </span>
-        </span>
+        <span class="btn-text">${buttonText}</span>
         <span class="btn-loader hidden">⏳</span>
       </button>
   `;
@@ -851,7 +859,9 @@ export function generateGameHouseContent(walletAddress = null) {
       <div class="game-house-wrapper">
         <div class="game-selection" style="display:flex;flex-direction:column;gap:16px;">
           <div class="game-card" data-game="voidrun" style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px;">
-            <div style="font-size:40px;">⚡</div>
+            <div style="width:120px;height:120px;display:flex;align-items:center;justify-content:center;">
+              <img src="/voidrun.webp" alt="Void Run" style="width:100%;height:100%;object-fit:contain;" />
+            </div>
             <div style="flex:1;">
               <div class="game-title">VOID RUN</div>
               <div class="game-description" style="text-align:left;margin-top:6px;">Step through tiles. Multiplier grows — cash out or hit the void.</div>
@@ -863,7 +873,9 @@ export function generateGameHouseContent(walletAddress = null) {
             </div>
           </div>
           <div class="game-card" data-game="coinflip" style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px;">
-            <div style="font-size:40px;">🪙</div>
+            <div style="width:120px;height:120px;display:flex;align-items:center;justify-content:center;">
+              <img src="/heads.webp" alt="Coin Flip" style="width:100%;height:100%;object-fit:contain;" />
+            </div>
             <div style="flex:1;">
               <div class="game-title">HEADS OR TAILS</div>
               <div class="game-description" style="text-align:left;margin-top:6px;">Pick heads or tails! Flip the coin and win SOMI.</div>

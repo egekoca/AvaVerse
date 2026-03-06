@@ -26,11 +26,16 @@ const COSTUMES = {
  * Returns { owned: true/false }
  */
 export async function checkOwnership(req, res) {
-  const playerAddress = (req.query.playerAddress || '').toLowerCase();
+  const requestedAddress = (req.query.playerAddress || '').toLowerCase();
+  const playerAddress = requestedAddress || (req.user?.walletAddress || '').toLowerCase();
   const costumeId = req.query.costumeId || 'legendary';
 
   if (!playerAddress) {
     return res.status(400).json({ error: 'playerAddress is required' });
+  }
+
+  if (!COSTUMES[costumeId]) {
+    return res.status(400).json({ error: 'Invalid costumeId' });
   }
 
   try {
@@ -55,12 +60,22 @@ export async function checkOwnership(req, res) {
  */
 export async function purchaseCostume(req, res) {
   const { playerAddress, costumeId = 'legendary', txHash } = req.body || {};
+  const tokenWallet = (req.user?.walletAddress || '').toLowerCase();
 
-  if (!playerAddress || !txHash) {
-    return res.status(400).json({ error: 'playerAddress and txHash are required' });
+  if (!tokenWallet) {
+    return res.status(401).json({ error: 'Unauthorized', message: 'Authentication required' });
   }
 
-  const addr = playerAddress.toLowerCase();
+  if (!txHash) {
+    return res.status(400).json({ error: 'txHash is required' });
+  }
+
+  // Backward compatibility: if playerAddress is provided, it must match the authenticated wallet
+  if (playerAddress && playerAddress.toLowerCase() !== tokenWallet) {
+    return res.status(403).json({ error: 'Forbidden', message: 'playerAddress does not match authenticated wallet' });
+  }
+
+  const addr = tokenWallet;
   const costume = COSTUMES[costumeId];
   if (!costume) {
     return res.status(400).json({ error: 'Invalid costumeId' });
@@ -124,28 +139,55 @@ export async function purchaseCostume(req, res) {
       });
     }
 
-    // Record purchase
-    const { error: insertErr } = await supabase.from(TABLE).insert({
+    // Record purchase in Supabase — retry on transient failure so paying user always gets the costume
+    const purchaseRow = {
       player_address: addr,
       costume_id: costumeId,
       tx_hash: txHash.toLowerCase(),
       amount: ethers.formatEther(tx.value),
-    });
-
-    if (insertErr) {
-      // Might be a race condition / duplicate — check again
+    };
+    const maxAttempts = 4;
+    let lastError = null;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const { error: insertErr } = await supabase.from(TABLE).insert(purchaseRow);
+      if (!insertErr) {
+        lastError = null;
+        break;
+      }
       if (insertErr.code === '23505') {
         return res.json({ success: true, message: 'Already purchased' });
       }
-      console.error('[Costume] insert error:', insertErr);
+      lastError = insertErr;
+      console.warn(`[Costume] insert attempt ${attempt}/${maxAttempts} failed:`, insertErr.message);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 400 * attempt));
+      }
+    }
+    if (lastError) {
+      console.error('[Costume] insert error after retries:', lastError);
       return res.status(500).json({ error: 'Failed to record purchase' });
+    }
+
+    // Confirm row exists before returning success
+    const { data: confirmed } = await supabase
+      .from(TABLE)
+      .select('id')
+      .eq('player_address', addr)
+      .eq('costume_id', costumeId)
+      .maybeSingle();
+    if (!confirmed) {
+      console.error('[Costume] purchase row not found after insert — retrying insert once');
+      const { error: retryErr } = await supabase.from(TABLE).insert(purchaseRow);
+      if (retryErr && retryErr.code !== '23505') {
+        return res.status(500).json({ error: 'Failed to record purchase' });
+      }
     }
 
     // Grant one-time XP for this costume (500, 1000, 2500, 5000); ensure user exists (findOrCreate)
     const xpReward = costume.xpReward || 0;
     if (xpReward > 0) {
       try {
-        const user = await User.findOrCreate(addr);
+        const { user } = await User.findOrCreate(addr);
         if (user) {
           await user.addXP(xpReward);
           await supabase.from(TABLE).update({ xp_granted: true }).eq('player_address', addr).eq('costume_id', costumeId);
@@ -185,10 +227,17 @@ export async function getCostumeInfo(req, res) {
  * Grants XP for any owned costume that has not yet had XP granted (for existing owners).
  */
 export async function syncCostumeXP(req, res) {
-  const playerAddress = (req.query.playerAddress || '').toLowerCase();
-  if (!playerAddress) {
-    return res.status(400).json({ error: 'playerAddress is required' });
+  const requestedAddress = (req.query.playerAddress || '').toLowerCase();
+  const tokenWallet = (req.user?.walletAddress || '').toLowerCase();
+  if (!tokenWallet) {
+    return res.status(401).json({ error: 'Unauthorized', message: 'Authentication required' });
   }
+
+  if (requestedAddress && requestedAddress !== tokenWallet) {
+    return res.status(403).json({ error: 'Forbidden', message: 'playerAddress does not match authenticated wallet' });
+  }
+
+  const playerAddress = tokenWallet;
 
   try {
     const { data: rows } = await supabase

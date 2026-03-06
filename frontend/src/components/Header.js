@@ -20,12 +20,13 @@ import { AdminService } from '../services/AdminService.js';
 import { MetaMaskSDK } from '@metamask/sdk';
 
 export class Header {
-  constructor(profileModal = null, marketModal = null, leaderboardModal = null, adminModal = null) {
+  constructor(profileModal = null, marketModal = null, leaderboardModal = null, adminModal = null, howToPlayModal = null) {
     this.element = null;
     this.profileModal = profileModal;
     this.marketModal = marketModal;
     this.leaderboardModal = leaderboardModal;
     this.adminModal = adminModal;
+    this.howToPlayModal = howToPlayModal;
     this.isConnected = false;
     this.account = null;
     this.somName = null; // Somnia domain name (.somi)
@@ -156,6 +157,67 @@ export class Header {
             </div>
           </div>
         </nav>
+        <button type="button" class="header-admin-btn hidden" id="header-admin" title="Admin Panel" aria-label="Admin Panel">
+          <svg class="header-admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 1l7 4v6c0 5-3 9-7 11-4-2-7-6-7-11V5l7-4z"/>
+            <path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+          </svg>
+        </button>
+        <button type="button" class="header-how-to-play-btn hidden" id="header-how-to-play" title="How to play" aria-label="How to play">
+          <svg class="header-how-to-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 16v-4M12 8h.01"/>
+          </svg>
+        </button>
+        <button type="button" class="header-leaderboard-btn hidden" id="header-leaderboard" title="XP Leaderboard" aria-label="XP Leaderboard">
+          <svg class="header-leaderboard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 21V8h4v13H5z"/>
+            <path d="M10 21v-6h4v6h-4z"/>
+            <path d="M15 21v-10h4v10h-4z"/>
+            <path d="M3 21h18"/>
+          </svg>
+        </button>
+        <button type="button" class="header-market-btn hidden" id="header-market" title="Costume Market" aria-label="Costume Market">
+          <svg class="header-market-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="21" r="1"/>
+            <circle cx="20" cy="21" r="1"/>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+          </svg>
+        </button>
+        <button type="button" class="header-profile-btn hidden" id="header-profile" title="My Profile" aria-label="My Profile">
+          <svg class="header-profile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </button>
+        <div class="xp-display hidden" id="header-xp">
+          <div class="level-badge">
+            <span class="level-num">LEVEL 1</span>
+          </div>
+          <div class="xp-details">
+            <div class="xp-bar-container">
+              <div class="xp-bar-fill" style="width: 0%"></div>
+            </div>
+            <span class="xp-text">0 / 100 XP</span>
+          </div>
+        </div>
+        
+        <div class="wallet-section">
+          <button class="wallet-button" id="header-connect">
+            <span class="wallet-text">CONNECT WALLET</span>
+          </button>
+          
+          <div class="wallet-connected hidden" id="header-wallet-info">
+            <div class="wallet-info-btn" id="wallet-toggle">
+              <span class="wallet-dot">●</span>
+              <span class="wallet-addr"></span>
+              <span class="wallet-arrow">▼</span>
+            </div>
+            <div class="wallet-dropdown hidden">
+              <button class="dropdown-item disconnect-btn">DISCONNECT</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
     document.body.prepend(this.element);
@@ -172,6 +234,7 @@ export class Header {
     this.element.querySelector('.disconnect-btn').addEventListener('click', () => this.handleDisconnect());
 
     // Leaderboard icon: open XP leaderboard
+    this.element.querySelector('#header-how-to-play').addEventListener('click', () => this.openHowToPlay());
     this.element.querySelector('#header-leaderboard').addEventListener('click', () => this.openLeaderboard());
 
     // Market icon: open costume market
@@ -373,6 +436,8 @@ export class Header {
             if (xpDisplay) xpDisplay.classList.remove('hidden');
             const leaderboardBtn = this.element.querySelector('#header-leaderboard');
             if (leaderboardBtn) leaderboardBtn.classList.remove('hidden');
+            const howToPlayBtn = this.element.querySelector('#header-how-to-play');
+            if (howToPlayBtn) howToPlayBtn.classList.remove('hidden');
             const marketBtn = this.element.querySelector('#header-market');
             if (marketBtn) marketBtn.classList.remove('hidden');
             const profileBtn = this.element.querySelector('#header-profile');
@@ -736,6 +801,8 @@ export class Header {
       if (xpDisplay) xpDisplay.classList.remove('hidden');
       const leaderboardBtn = this.element.querySelector('#header-leaderboard');
       if (leaderboardBtn) leaderboardBtn.classList.remove('hidden');
+      const howToPlayBtn = this.element.querySelector('#header-how-to-play');
+      if (howToPlayBtn) howToPlayBtn.classList.remove('hidden');
       const marketBtn = this.element.querySelector('#header-market');
       if (marketBtn) marketBtn.classList.remove('hidden');
       const profileBtn = this.element.querySelector('#header-profile');
@@ -803,6 +870,8 @@ export class Header {
       if (xpDisplay) xpDisplay.classList.remove('hidden');
       const leaderboardBtn = this.element.querySelector('#header-leaderboard');
       if (leaderboardBtn) leaderboardBtn.classList.remove('hidden');
+      const howToPlayBtn = this.element.querySelector('#header-how-to-play');
+      if (howToPlayBtn) howToPlayBtn.classList.remove('hidden');
       const marketBtn = this.element.querySelector('#header-market');
       if (marketBtn) marketBtn.classList.remove('hidden');
       const profileBtn = this.element.querySelector('#header-profile');
@@ -845,9 +914,9 @@ export class Header {
         ProfileService.currentProfile = profile;
       }
 
-      // Dispatch event with somName included
+      // Dispatch event with somName and isNewUser (for first-time How to Play modal)
       window.dispatchEvent(new CustomEvent('walletConnected', { 
-        detail: { account, profile, somName: this.somName } 
+        detail: { account, profile, somName: this.somName, isNewUser: !!authData.isNewUser } 
       }));
 
       // Update admin icon visibility
@@ -902,6 +971,8 @@ export class Header {
     }
     const leaderboardBtn = this.element.querySelector('#header-leaderboard');
     if (leaderboardBtn) leaderboardBtn.classList.add('hidden');
+    const howToPlayBtn = this.element.querySelector('#header-how-to-play');
+    if (howToPlayBtn) howToPlayBtn.classList.add('hidden');
     const marketBtn = this.element.querySelector('#header-market');
     if (marketBtn) marketBtn.classList.add('hidden');
     const profileBtn = this.element.querySelector('#header-profile');
@@ -958,6 +1029,15 @@ export class Header {
   openLeaderboard() {
     if (this.leaderboardModal) {
       this.leaderboardModal.open(this.account || null);
+    }
+  }
+
+  /**
+   * Opens How to Play modal (movement, building entry, first-time guide).
+   */
+  openHowToPlay() {
+    if (this.howToPlayModal) {
+      this.howToPlayModal.show();
     }
   }
 

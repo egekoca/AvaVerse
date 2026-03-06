@@ -177,7 +177,7 @@ Timestamp: 2024-01-01T00:00:00.000Z`;
 
       ethers.verifyMessage.mockReturnValue(mockAddress);
       AuthNonce.findAndValidate.mockResolvedValue(mockNonce);
-      User.findOrCreate.mockResolvedValue(mockUser);
+      User.findOrCreate.mockResolvedValue({ user: mockUser, isNewUser: false });
       jwt.sign.mockReturnValue('mock-token');
 
       await AuthController.verifySignature(mockReq, mockRes);
@@ -201,6 +201,7 @@ Timestamp: 2024-01-01T00:00:00.000Z`;
           id: '1',
           wallet_address: mockAddress.toLowerCase(),
         }),
+        isNewUser: false,
       });
     });
 

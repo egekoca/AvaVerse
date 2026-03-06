@@ -9,7 +9,8 @@ import { ProfileService } from '../../../services/ProfileService.js';
 import { shuffle as localShuffle } from '../../../utils/voidrunShuffle.js';
 import { SoundManager } from '../utils/SoundManager.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
-
+import { getWinSharePopup } from '../../WinSharePopup.js';
+import { domainService } from '../../../services/DomainService.js';
 
 /**
  * Compute date range labels for leaderboard periods.
@@ -213,9 +214,9 @@ export class VoidRunHandler {
 
     this.modal.setContent(`
       <style>
-        .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; }
-        .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
-        .voidrun-game-area { min-width: 0; flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
+        .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+        .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow-y: auto; overflow-x: hidden; display: block; min-height: 0; -webkit-overflow-scrolling: touch; }
+        .voidrun-game-area { min-width: 0; min-height: 120px; display: flex; flex-direction: column; overflow: visible; }
         .voidrun-preview-wrap { flex: 1 1 auto; min-height: 80px; max-height: 42vh; overflow-x: hidden; overflow-y: auto; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; }
         .voidrun-preview-row { display: flex; align-items: center; justify-content: flex-start; gap: 4px; padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; background: rgba(30,35,42,0.7); border: 1px solid rgba(255,255,255,0.08); width: 100%; box-sizing: border-box; min-height: 44px; }
         .voidrun-preview-mult { font-size: 13px; font-weight: 700; color: rgba(0,255,100,0.9); width: 48px; min-width: 40px; flex-shrink: 0; text-align: left; font-variant-numeric: tabular-nums; }
@@ -365,7 +366,7 @@ export class VoidRunHandler {
       messageEl.style.display = text ? 'block' : 'none';
     };
 
-    const MIN_BET_SOMI = 1;
+    const MIN_BET_SOMI = 0.1;
     const maxBetEth =
       this.potLimits && this.potLimits.maxBetEth != null
         ? parseFloat(this.potLimits.maxBetEth)
@@ -384,21 +385,23 @@ export class VoidRunHandler {
     const clampBetInput = () => {
       if (!betInput) return;
       const raw = (betInput.value || '').trim();
+      // Allow free typing: do not touch empty, "0", or "0." (user may be typing or deleting)
+      if (raw === '' || raw.endsWith('.')) return;
       const num = parseFloat(raw);
-      if (raw === '' || Number.isNaN(num)) return;
+      if (Number.isNaN(num) || num === 0) return;
       let clamped = num;
       if (num < MIN_BET_SOMI) clamped = MIN_BET_SOMI;
       if (maxBetEth != null && maxBetEth > 0 && clamped > maxBetEth) clamped = maxBetEth;
       if (clamped !== num) {
-        betInput.value = clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2);
+        betInput.value = Number.isInteger(clamped) ? String(clamped) : (clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2));
       }
       this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => {
         const val = parseFloat(b.dataset.bet || '0');
         b.classList.toggle('active', !Number.isNaN(val) && Math.abs(val - clamped) < 1e-9);
       });
     };
+    // Only clamp on blur so user can freely type/delete (e.g. "0.", "0.1") without auto-correction
     betInput.addEventListener('input', clampBetInput);
-    betInput.addEventListener('blur', clampBetInput);
 
     this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn[data-bet]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -406,7 +409,7 @@ export class VoidRunHandler {
         if (maxBetEth != null && maxBetEth > 0 && val > maxBetEth) {
           val = maxBetEth;
         }
-        betInput.value = val < 0.01 ? val.toFixed(6) : val.toFixed(2);
+        betInput.value = Number.isInteger(val) ? String(val) : (val < 0.01 ? val.toFixed(6) : val.toFixed(2));
         this.modal.bodyEl.querySelectorAll('.voidrun-bet-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
       });
@@ -457,8 +460,8 @@ export class VoidRunHandler {
       // Save last bet for next game
       this.lastBetAmount = betStr;
       localStorage.setItem('voidrun_lastBet', betStr);
-      if (betWei < ethers.parseEther('1')) {
-        setMessage('Minimum bet is 1 SOMI.');
+      if (betWei < ethers.parseEther('0.1')) {
+        setMessage('Minimum bet is 0.1 SOMI.');
         return;
       }
 
@@ -596,6 +599,7 @@ export class VoidRunHandler {
       }
       const gameData = { gameConfig: game.gameConfig, rows: game.rows || [], betAmount: betAmountNormalized };
       const gameState = { currentRow: game.currentRow ?? (sel.length > 0 ? sel.length : 0), selectedTiles: sel };
+      this.lastWonGame = { gameData, gameState };
 
       // Render resume layout (board + leaderboard), then fill board rows with revealed safe tiles
       this.modal.setContent(this.getResumeLayoutHtml(leaderboardHtml));
@@ -877,9 +881,9 @@ export class VoidRunHandler {
   getResumeLayoutHtml(leaderboardHtml) {
     return `
       <style>
-        .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; }
-        .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
-        .voidrun-game-area { min-width: 0; flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
+        .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+        .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow-y: auto; overflow-x: hidden; display: block; min-height: 0; -webkit-overflow-scrolling: touch; }
+        .voidrun-game-area { min-width: 0; min-height: 120px; display: flex; flex-direction: column; overflow: visible; }
         #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 180px; max-height: 55vh; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px; align-items: stretch; width: 100%; box-sizing: border-box; background: linear-gradient(180deg, rgba(12,14,18,0.98) 0%, rgba(8,10,12,0.99) 100%); border-radius: 12px; border: 1px solid rgba(0,255,100,0.2); box-shadow: inset 0 0 40px rgba(0,0,0,0.4); justify-content: flex-start; }
         #voidrun-controls { flex-shrink: 0; margin-top: 12px; }
         .voidrun-board-row { display: flex; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; min-width: 0; padding: 8px 10px; margin-bottom: 0; border-radius: 10px; border: 2px solid rgba(255,255,255,0.12); background: rgba(30,35,42,0.8); transition: background 0.2s, border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
@@ -941,9 +945,9 @@ export class VoidRunHandler {
   getLastGameResultLayoutHtml(leaderboardHtml, resultHtml) {
     return `
       <style>
-        .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: stretch; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; }
-        .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
-        .voidrun-game-area { min-width: 0; flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
+        .voidrun-bet-layout { display: flex; gap: 20px; padding: 16px 20px; flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; max-height: calc(100vh - 140px); min-height: 280px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+        .voidrun-panel { flex: 1 1 420px; min-width: 280px; max-width: 100%; max-height: 100%; overflow-y: auto; overflow-x: hidden; display: block; min-height: 0; -webkit-overflow-scrolling: touch; }
+        .voidrun-game-area { min-width: 0; min-height: 120px; display: flex; flex-direction: column; overflow: visible; }
         .voidrun-result-inpanel { text-align: center; padding: 16px; margin-bottom: 12px; background: rgba(0,255,100,0.1); border: 1px solid rgba(0,255,100,0.35); border-radius: 10px; }
         .voidrun-result-inpanel.lost { background: rgba(255,80,80,0.1); border-color: rgba(255,80,80,0.35); }
         .voidrun-result-inpanel h3 { margin: 0 0 8px 0; font-size: 16px; }
@@ -984,6 +988,8 @@ export class VoidRunHandler {
       .voidrun-result-inpanel--compact.won { background: rgba(255,170,0,0.08); border: 1px solid rgba(255,170,0,0.3); }
       .voidrun-btn-new-inpanel { width: 100%; padding: 14px 20px; margin-top: 0; background: linear-gradient(135deg, #00ff64 0%, #00cc50 100%); color: #000; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; transition: background 0.2s, transform 0.15s, box-shadow 0.2s; box-shadow: 0 4px 16px rgba(0,255,100,0.35); }
       .voidrun-btn-new-inpanel:hover { background: linear-gradient(135deg, #33ff88 0%, #00ff64 100%); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,255,100,0.45); }
+      .voidrun-btn-share-inpanel { width: 100%; padding: 12px 18px; margin-top: 8px; background: rgba(0,255,204,0.2); color: #00ffcc; border: 1px solid rgba(0,255,204,0.5); border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 14px; transition: background 0.2s, box-shadow 0.2s; }
+      .voidrun-btn-share-inpanel:hover { background: rgba(0,255,204,0.3); box-shadow: 0 0 16px rgba(0,255,204,0.25); }
     `;
     this.modal.bodyEl.appendChild(style);
   }
@@ -1105,7 +1111,9 @@ export class VoidRunHandler {
           <strong>VoidRun Victory!</strong> — Cashed out at ${cashOutMultiplier.toFixed(2)}x · ${payoutText} SOMI
         </div>
         <div class="voidrun-result-inpanel won voidrun-result-inpanel--compact">
-          ${allowNew ? `<button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new">New Void Run</button>` : `<div style="opacity:0.9;color:rgba(255,255,255,0.8);font-size:13px;">Previous game</div>`}
+          ${allowNew ? `<button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new">New Void Run</button>` : ''}
+          <button type="button" class="voidrun-btn-share-inpanel" data-action="voidrun-share-win">Share win</button>
+          ${!allowNew ? `<div style="opacity:0.9;color:rgba(255,255,255,0.8);font-size:13px;">Previous game</div>` : ''}
         </div>
       `;
     }
@@ -1126,6 +1134,30 @@ export class VoidRunHandler {
         <button type="button" class="voidrun-cashout ${isFirstStep ? 'voidrun-cashout--disabled' : ''}" id="voidrun-cashout-btn" ${this.cashingOut || isFirstStep ? 'disabled' : ''}>CASH OUT</button>
       </div>
     `;
+  }
+
+  /**
+   * Open the win share popup with current/last won game data. Called when user clicks "Share win".
+   */
+  async showShareWinPopup() {
+    const last = this.lastWonGame;
+    if (!last) return;
+    const { gameData, gameState } = last;
+    const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : [];
+    const { cashOutMultiplier, payoutSomi } = this.getPayoutSomi(gameData, gameState, rows);
+    const investedSomi = parseFloat(gameData.betAmount || 0);
+    const profitSomi = payoutSomi - investedSomi;
+    const addr = this.modal?.walletAddress || '';
+    const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+    const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
+    getWinSharePopup().show({
+      gameName: 'Void Run',
+      profitSomi,
+      investedSomi,
+      totalWonSomi: payoutSomi,
+      positionText: `${cashOutMultiplier.toFixed(2)}x`,
+      username
+    });
   }
 
   /** Show Death Fun–style death overlay (skull + VOID COLLAPSE), auto-remove after 2.2s. Uses fixed positioning so it is always visible above modal content. */
@@ -1499,6 +1531,8 @@ export class VoidRunHandler {
             gameData.preliminaryGameId,
             playerAddr
           );
+          // Update header XP/stats from server response so puan (XP) bar updates
+          ProfileService.applyGameReward(loseData);
           const deathRes = await VoidRunService.getAllDeathTiles(gameData.preliminaryGameId, playerAddr);
           if (deathRes?.deathTiles) {
             Object.entries(deathRes.deathTiles).forEach(([r, pos]) => {
@@ -1609,6 +1643,9 @@ export class VoidRunHandler {
         walletAddress
       );
 
+      // Update header XP/stats from server response so puan (XP) bar updates
+      ProfileService.applyGameReward(cashoutData);
+
       const provider = new ethers.BrowserProvider(window.ethereum);
       const signer = await provider.getSigner();
       const contract = new ethers.Contract(VOIDRUN_CONFIG.CONTRACT_ADDRESS, VOID_RUN_ABI, signer);
@@ -1623,6 +1660,7 @@ export class VoidRunHandler {
 
       this.isGameOverWon = true;
       this.isGameOver = true;
+      this.lastWonGame = { gameData: this.voidrunGameData, gameState: this.voidrunGameState };
       SoundManager.playPayoutCoinsSound(0.65);
       this.renderBoardInPlace();
       // XP is now granted server-side in VoidRun cashout endpoint

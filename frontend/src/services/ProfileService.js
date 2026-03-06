@@ -9,8 +9,8 @@
  * 
  * @example
  * ```javascript
- * const profile = await ProfileService.getOrCreateProfile(walletAddress);
- * await ProfileService.addXP(walletAddress, 100);
+ * const profile = await ProfileService.getProfile(walletAddress);
+ * await ProfileService.claimReward(txHash, 'swap', {});
  * ```
  */
 
@@ -99,33 +99,6 @@ class ProfileServiceClass {
   }
 
   /**
-   * Get or create profile (Login)
-   * Note: This now requires authentication. Use AuthService.authenticate() first.
-   */
-  async getOrCreateProfile(walletAddress) {
-    if (!walletAddress) return null;
-
-    try {
-      // SECURITY: Wallet address is extracted from JWT token on backend
-      // No need to send it in URL (prevents it from appearing in logs/history)
-      // Backend will use req.user.walletAddress from authenticateToken middleware
-      const profile = await this.request(`/profile/me`, {
-        method: 'POST', // Using POST for "create or update" semantics
-        body: JSON.stringify({}) 
-      });
-
-      if (profile) {
-        this.currentProfile = profile;
-      }
-
-      return profile;
-    } catch (error) {
-      console.error('Error getting/creating profile:', error);
-      return null;
-    }
-  }
-
-  /**
    * Get profile by wallet address
    */
   async getProfile(walletAddress) {
@@ -146,6 +119,22 @@ class ProfileServiceClass {
     if (currentWallet) url += `&me=${encodeURIComponent(currentWallet)}`;
     const res = await this.request(url);
     return res || { items: [], total: 0 };
+  }
+
+  /**
+   * Get current user's lending daily XP status from backend (deposit/withdraw xpToday and cap).
+   * Used to show correct "X/150 Daily Limit" and "X/100 Daily Limit" when opening the lending modal.
+   * @returns {Promise<{ deposit: { xpToday: number, cap: number }, withdraw: { xpToday: number, cap: number } }|null>}
+   */
+  async getLendingXpStatus() {
+    try {
+      const res = await this.request('/profile/me/lending-xp');
+      if (res && res.deposit && res.withdraw) return res;
+      return null;
+    } catch (e) {
+      console.warn('Failed to load lending XP status:', e?.message || e);
+      return null;
+    }
   }
 
   /**
@@ -174,17 +163,47 @@ class ProfileServiceClass {
           }
         }
 
-        // Dispatch XP event if XP was granted
-        if (response.xpGranted > 0) {
+        // Dispatch XP event if XP was granted (backend may send xpGranted or added)
+        const xpGranted = response.xpGranted ?? response.added ?? 0;
+        if (xpGranted > 0) {
           window.dispatchEvent(new CustomEvent('xpGained', {
-            detail: { amount: response.xpGranted, totalXP: response.xp, level: response.level }
+            detail: { amount: xpGranted, totalXP: response.xp, level: response.level }
           }));
         }
 
-        // Dispatch stats event if stat was updated
-        if (response.statKey) {
+        // Dispatch lending XP progress event (for lending tower UI)
+        if (response.lendingXpCap != null && response.lendingXpToday != null) {
+          const progressDetail = {
+            actionType: response.actionType || actionType,
+            xpToday: response.lendingXpToday,
+            xpCap: response.lendingXpCap,
+          };
+
+          // Store globally so newly opened modals can show latest state
+          if (!window.__lendingXpState) {
+            window.__lendingXpState = {};
+          }
+          const key =
+            progressDetail.actionType === 'lending_deposit'
+              ? 'deposit'
+              : progressDetail.actionType === 'lending_withdraw'
+              ? 'withdraw'
+              : null;
+          if (key) {
+            window.__lendingXpState[key] = {
+              xpToday: progressDetail.xpToday,
+              xpCap: progressDetail.xpCap,
+            };
+          }
+
+          window.dispatchEvent(new CustomEvent('lendingXpProgress', { detail: progressDetail }));
+        }
+
+        // Dispatch stats event if stat was updated (backend may send statKey or stat)
+        const statKey = response.statKey ?? response.stat;
+        if (statKey && (response.stats || this.currentProfile?.stats)) {
           window.dispatchEvent(new CustomEvent('statsUpdated', {
-            detail: { statKey: response.statKey, stats: response.stats }
+            detail: { statKey, stats: response.stats || this.currentProfile.stats }
           }));
         }
       }
@@ -194,102 +213,6 @@ class ProfileServiceClass {
       console.error('Error claiming reward:', error);
       return null;
     }
-  }
-
-  /**
-   * Add XP to profile
-   */
-  async addXP(walletAddress, amount) {
-    try {
-      const response = await this.request(`/profile/${walletAddress}/xp`, {
-        method: 'POST',
-        body: JSON.stringify({ amount })
-      });
-
-      if (response) {
-        // Update local cache if it matches current profile
-        if (this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-          this.currentProfile.xp = response.xp;
-          this.currentProfile.level = response.level;
-          this.currentProfile.visual_config = response.visual_config;
-        }
-
-        // Dispatch XP event
-        window.dispatchEvent(new CustomEvent('xpGained', {
-          detail: { amount, totalXP: response.xp, level: response.level }
-        }));
-        
-        // If visual config changed, we might want to dispatch an event for that too
-        if (response.visual_config) {
-           window.dispatchEvent(new CustomEvent('visualsUpdated', {
-              detail: response.visual_config
-           }));
-        }
-      }
-
-      return response;
-    } catch (error) {
-      console.error('Error adding XP:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Add NFT to profile
-   */
-  async addNFT(walletAddress, nft) {
-    try {
-      const newNFT = await this.request(`/profile/${walletAddress}/nfts`, {
-        method: 'POST',
-        body: JSON.stringify(nft)
-      });
-
-      if (newNFT && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-        this.currentProfile.nfts.push(newNFT);
-      }
-
-      return newNFT;
-    } catch (error) {
-      console.error('Error adding NFT:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Update stats
-   */
-  async updateStats(walletAddress, statKey, increment = 1) {
-    try {
-      const stats = await this.request(`/profile/${walletAddress}/stats`, {
-        method: 'POST',
-        body: JSON.stringify({ stat: statKey, increment })
-      });
-
-      if (stats && this.currentProfile && this.currentProfile.wallet_address === walletAddress) {
-        this.currentProfile.stats = stats;
-      }
-
-      // Notify UI (e.g., ProfileModal) that stats changed
-      if (stats) {
-        window.dispatchEvent(new CustomEvent('statsUpdated', {
-          detail: { walletAddress, statKey, increment, stats }
-        }));
-      }
-
-      return stats;
-    } catch (error) {
-      console.error('Error updating stats:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Update position
-   * DISABLED: Position saving is disabled for performance
-   */
-  async updatePosition(walletAddress, pos) {
-    // Position saving is disabled - do nothing
-    return;
   }
 
   /**
@@ -317,6 +240,31 @@ class ProfileServiceClass {
     } catch (error) {
       console.error('Error updating visual config:', error);
       return null;
+    }
+  }
+
+  /**
+   * Apply game reward (Coinflip/VoidRun resolve/cashout/lose) to local profile and dispatch XP/stats events.
+   * Call after backend returns xp, level, stats, xpGranted in the response.
+   * @param {{ xp?: number, level?: number, stats?: object, xpGranted?: number }} response - Game resolve/cashout/lose response
+   */
+  applyGameReward(response) {
+    if (!response || (response.xp === undefined && response.level === undefined)) return;
+    if (this.currentProfile) {
+      if (response.xp !== undefined) this.currentProfile.xp = response.xp;
+      if (response.level !== undefined) this.currentProfile.level = response.level;
+      if (response.stats) this.currentProfile.stats = response.stats;
+    }
+    const xpGranted = response.xpGranted ?? 0;
+    if (xpGranted > 0) {
+      window.dispatchEvent(new CustomEvent('xpGained', {
+        detail: { amount: xpGranted, totalXP: response.xp, level: response.level }
+      }));
+    }
+    if (response.stats) {
+      window.dispatchEvent(new CustomEvent('statsUpdated', {
+        detail: { statKey: 'gamesPlayed', stats: response.stats }
+      }));
     }
   }
 

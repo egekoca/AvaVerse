@@ -9,7 +9,7 @@
  * @example
  * ```javascript
  * router.get('/:address', ProfileController.getProfile);
- * router.post('/:address/xp', ProfileController.addXP);
+ * router.post('/me/claim-reward', ProfileController.claimReward);
  * ```
  */
 import { User } from '../models/User.js';
@@ -17,6 +17,7 @@ import { formatErrorResponse, logError } from '../utils/errorMessages.js';
 import { resolvePrimaryDomain } from '../utils/domainResolver.js';
 import { verifyTransaction, recordVerifiedTransaction } from '../utils/txVerifier.js';
 import { QuestActivity } from '../models/QuestActivity.js';
+import { supabase } from '../config/supabase.js';
 
 export class ProfileController {
   /**
@@ -80,7 +81,7 @@ export class ProfileController {
     }
 
     try {
-      const user = await User.findOrCreate(address);
+      const { user } = await User.findOrCreate(address);
       res.json(user);
     } catch (error) {
       console.error('Create/Update Profile Error:', {
@@ -109,54 +110,6 @@ export class ProfileController {
       }
       
       res.status(500).json(formatErrorResponse('Failed to create or update profile', error.message));
-    }
-  }
-
-  /**
-   * Add XP to profile
-   * 
-   * @param {Object} req - Express request object
-   * @param {Object} req.params - Request parameters
-   * @param {string} req.params.address - Wallet address
-   * @param {Object} req.body - Request body
-   * @param {number} req.body.amount - XP amount to add
-   * @param {Object} res - Express response object
-   * @returns {Promise<void>}
-   * @description Adds experience points to a user profile and updates level if threshold is reached.
-   * Returns updated XP, level, and visual_config. Returns 404 if profile not found,
-   * 400 if address or amount is invalid, or 500 on server error.
-   * 
-   * @example
-   * POST /api/profile/0x1234.../xp
-   * Body: { amount: 100 }
-   * Response: { xp: 150, level: 2, added: 100, visual_config: {...} }
-   */
-  static async addXP(req, res) {
-    const { address } = req.params;
-    const { amount } = req.body;
-
-    if (!address || typeof amount !== 'number') {
-      return res.status(400).json({ error: 'Wallet address and XP amount required' });
-    }
-
-    try {
-      let user = await User.findByAddress(address);
-      
-      if (!user) {
-        return res.status(404).json({ error: 'Profile not found' });
-      }
-
-      user = await user.addXP(amount);
-
-      res.json({
-        xp: user.xp,
-        level: user.level,
-        added: amount,
-        visual_config: user.visual_config // Return visual updates
-      });
-    } catch (error) {
-      logError(error, 'ProfileController.addXP');
-      res.status(500).json(formatErrorResponse('Internal server error', error.message));
     }
   }
 
@@ -246,48 +199,6 @@ export class ProfileController {
   }
 
   /**
-   * Update stats
-   * 
-   * @param {Object} req - Express request object
-   * @param {Object} req.params - Request parameters
-   * @param {string} req.params.address - Wallet address
-   * @param {Object} req.body - Request body
-   * @param {string} req.body.stat - Stat key to update (e.g., 'swapsCompleted', 'lendingActions')
-   * @param {number} [req.body.increment=1] - Increment amount (default: 1)
-   * @param {Object} res - Express response object
-   * @returns {Promise<void>}
-   * @description Updates a specific stat for a user profile. Returns 404 if profile not found,
-   * 400 if address or stat key is missing, or 500 on server error.
-   * 
-   * @example
-   * POST /api/profile/0x1234.../stats
-   * Body: { stat: 'swapsCompleted', increment: 1 }
-   * Response: { swapsCompleted: 5, lendingActions: 2, ... }
-   */
-  static async updateStats(req, res) {
-    const { address } = req.params;
-    const { stat, increment = 1 } = req.body;
-
-    if (!address || !stat) {
-      return res.status(400).json({ error: 'Wallet address and stat key required' });
-    }
-
-    try {
-      let user = await User.findByAddress(address);
-
-      if (!user) {
-        return res.status(404).json(formatErrorResponse('Profile not found', null, 404));
-      }
-
-      const stats = await user.updateStat(stat, increment);
-      res.json(stats);
-    } catch (error) {
-      logError(error, 'ProfileController.updateStats');
-      res.status(500).json(formatErrorResponse('Internal server error', error.message));
-    }
-  }
-
-  /**
    * Update Position
    * 
    * @param {Object} req - Express request object
@@ -345,8 +256,31 @@ export class ProfileController {
    * Response: [{ wallet_address, xp, level, ... }, ...]
    */
   static async getLeaderboard(req, res) {
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
-    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const MAX_RANK = 100;
+    const rawLimit = parseInt(req.query.limit, 10);
+    const rawOffset = parseInt(req.query.offset, 10);
+
+    let limit = Math.min(100, Math.max(1, Number.isNaN(rawLimit) ? 20 : rawLimit));
+    let offset = Math.max(0, Number.isNaN(rawOffset) ? 0 : rawOffset);
+
+    // Clamp to top MAX_RANK entries overall
+    if (offset >= MAX_RANK) {
+      const meAddressEarly = typeof req.query.me === 'string' ? req.query.me.trim() : null;
+      let meEarly = null;
+      if (meAddressEarly) {
+        try {
+          meEarly = await User.getRankByAddress(meAddressEarly);
+        } catch (e) {
+          // ignore, will be handled below if needed
+        }
+      }
+      return res.json({ items: [], total: MAX_RANK, me: meEarly || undefined });
+    }
+
+    if (offset + limit > MAX_RANK) {
+      limit = MAX_RANK - offset;
+    }
+
     const meAddress = typeof req.query.me === 'string' ? req.query.me.trim() : null;
 
     try {
@@ -355,7 +289,8 @@ export class ProfileController {
       if (meAddress) {
         me = await User.getRankByAddress(meAddress);
       }
-      res.json({ items, total, me: me || undefined });
+      const cappedTotal = Math.min(total, MAX_RANK);
+      res.json({ items, total: cappedTotal, me: me || undefined });
     } catch (error) {
       logError(error, 'ProfileController.getLeaderboard');
       res.status(500).json(formatErrorResponse('Internal server error', error.message));
@@ -455,10 +390,80 @@ export class ProfileController {
     swap:              { xp: 50,  stat: 'swapsCompleted' },
     wrap:              { xp: 50,  stat: 'swapsCompleted' },
     unwrap:            { xp: 50,  stat: 'swapsCompleted' },
+    bridge:            { xp: 50,  stat: 'bridgeActions' },
     lending_deposit:   { xp: 75,  stat: 'lendingActions' },
     lending_withdraw:  { xp: 50,  stat: 'lendingActions' },
-    nft_mint:          { xp: 0,   stat: 'nftsMinted' },
+    nft_mint:          { xp: 1000,  stat: 'nftsMinted' },
   };
+
+  /**
+   * Daily XP caps for lending actions (per action type).
+   * These are applied based on total XP granted today for that specific action type.
+   */
+  static LENDING_DAILY_XP_CAPS = {
+    lending_deposit: 150,
+    lending_withdraw: 100,
+  };
+
+  /**
+   * Get how much XP the user has already earned today for a specific lending action.
+   * Uses the verified_transactions table and created_at timestamp (UTC day).
+   *
+   * @param {string} walletAddress
+   * @param {string} actionType - 'lending_deposit' or 'lending_withdraw'
+   * @returns {Promise<number>}
+   */
+  static async getTodayLendingXpTotal(walletAddress, actionType) {
+    if (!supabase) return 0;
+
+    try {
+      const startOfDay = new Date();
+      startOfDay.setUTCHours(0, 0, 0, 0);
+
+      const { data, error } = await supabase
+        .from('verified_transactions')
+        .select('xp_granted')
+        .eq('wallet_address', walletAddress.toLowerCase())
+        .eq('action_type', actionType)
+        .gte('created_at', startOfDay.toISOString());
+
+      if (error) {
+        console.warn('[ProfileController] Failed to fetch lending XP daily total:', error.message);
+        return 0;
+      }
+
+      if (!data || !Array.isArray(data)) return 0;
+
+      const total = data.reduce((sum, row) => sum + (Number(row.xp_granted) || 0), 0);
+      return total;
+    } catch (e) {
+      console.warn('[ProfileController] Exception while fetching lending XP daily total:', e.message);
+      return 0;
+    }
+  }
+
+  /**
+   * Get current user's lending daily XP status (for UI: e.g. 75/150 Daily Limit).
+   * GET /api/profile/me/lending-xp — requires authenticateToken.
+   */
+  static async getLendingXpStatus(req, res) {
+    const walletAddress = req.user?.walletAddress;
+    if (!walletAddress) {
+      return res.status(401).json({ error: 'Wallet address required' });
+    }
+    try {
+      const depositToday = await ProfileController.getTodayLendingXpTotal(walletAddress, 'lending_deposit');
+      const withdrawToday = await ProfileController.getTodayLendingXpTotal(walletAddress, 'lending_withdraw');
+      const caps = ProfileController.LENDING_DAILY_XP_CAPS;
+      res.json({
+        deposit: { xpToday: depositToday, cap: caps.lending_deposit },
+        withdraw: { xpToday: withdrawToday, cap: caps.lending_withdraw },
+      });
+    } catch (error) {
+      logError(error, 'ProfileController.getLendingXpStatus');
+      res.status(500).json(formatErrorResponse('Internal server error', error.message));
+    }
+  }
 
   /**
    * Claim reward for a verified on-chain transaction.
@@ -496,29 +501,50 @@ export class ProfileController {
         return res.status(404).json({ error: 'Profile not found' });
       }
 
-      // 2. Grant XP
-      let updatedUser = user;
-      if (rewardDef.xp > 0) {
-        updatedUser = await user.addXP(rewardDef.xp);
+      // 2. Determine how much XP to grant (apply daily lending XP caps if needed)
+      let xpToGrant = rewardDef.xp;
+
+      let lendingXpToday = null;
+      let lendingXpCap = null;
+
+      if (actionType === 'lending_deposit' || actionType === 'lending_withdraw') {
+        const cap = ProfileController.LENDING_DAILY_XP_CAPS[actionType];
+        if (typeof cap === 'number' && cap > 0) {
+          const todayTotal = await ProfileController.getTodayLendingXpTotal(walletAddress, actionType);
+          const remaining = cap - todayTotal;
+          if (remaining <= 0) {
+            xpToGrant = 0;
+          } else if (remaining < xpToGrant) {
+            xpToGrant = remaining;
+          }
+          lendingXpToday = Math.min(cap, Math.max(0, todayTotal + xpToGrant));
+          lendingXpCap = cap;
+        }
       }
 
-      // 3. Update stat
+      // 3. Grant XP (if any)
+      let updatedUser = user;
+      if (xpToGrant > 0) {
+        updatedUser = await user.addXP(xpToGrant);
+      }
+
+      // 4. Update stat
       let statValue = null;
       if (rewardDef.stat) {
         const stats = await updatedUser.updateStat(rewardDef.stat, 1);
         statValue = stats[rewardDef.stat];
       }
 
-      // 4. Record in dedup table
+      // 5. Record in dedup table (store actual XP granted after limit)
       await recordVerifiedTransaction(
         txHash,
         walletAddress,
         actionType,
-        rewardDef.xp,
+        xpToGrant,
         rewardDef.stat
       );
 
-      // 5. Log quest activity (non-blocking)
+      // 6. Log quest activity (non-blocking)
       try {
         let questActivityType = actionType;
         // Map action types to quest activity types
@@ -534,7 +560,7 @@ export class ProfileController {
         await QuestActivity.logActivity(walletAddress, questActivityType, {
           ...metadata,
           txHash,
-          xpGranted: rewardDef.xp,
+          xpGranted: xpToGrant,
         });
       } catch (e) {
         console.warn('[claimReward] Failed to log quest activity:', e?.message || e);
@@ -543,11 +569,18 @@ export class ProfileController {
       res.json({
         xp: updatedUser.xp,
         level: updatedUser.level,
-        added: rewardDef.xp,
+        added: xpToGrant,
+        xpGranted: xpToGrant,
         stat: rewardDef.stat,
+        statKey: rewardDef.stat,
         statValue,
+        stats: updatedUser.stats,
         actionType,
         visual_config: updatedUser.visual_config,
+        ...(lendingXpCap != null && {
+          lendingXpToday,
+          lendingXpCap,
+        }),
       });
     } catch (error) {
       logError(error, 'ProfileController.claimReward');

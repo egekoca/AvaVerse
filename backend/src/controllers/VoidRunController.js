@@ -667,12 +667,14 @@ export async function cashout(req, res) {
       console.warn('[VoidRun] failed to log quest activity for cashout:', e?.message || e);
     }
 
-    // Update gamesPlayed stat + XP server-side (not exposed to client)
+    // Update gamesPlayed stat + XP server-side; return updated profile for UI
+    let updatedUser = null;
     try {
       const user = await User.findByAddress(game.playerAddress);
       if (user) {
         await user.updateStat('gamesPlayed', 1);
         await user.addXP(30);
+        updatedUser = user;
       }
     } catch (e) {
       console.warn('[VoidRun] failed to update stats/XP (win):', e?.message || e);
@@ -685,6 +687,7 @@ export async function cashout(req, res) {
       deadline,
       gameSeed: game.seed,
       calculatedPayoutAmount: calculatedPayoutAmount.toString(),
+      ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 30 }),
     });
   } catch (error) {
     console.error('VoidRun cashout error:', error);
@@ -802,12 +805,14 @@ export async function lose(req, res) {
       console.warn('[VoidRun] failed to log quest activity for lose:', e?.message || e);
     }
 
-    // Update gamesPlayed stat + XP server-side (not exposed to client)
+    // Update gamesPlayed stat + XP server-side; return updated profile for UI
+    let updatedUser = null;
     try {
       const user = await User.findByAddress(game.playerAddress);
       if (user) {
         await user.updateStat('gamesPlayed', 1);
         await user.addXP(10);
+        updatedUser = user;
       }
     } catch (e) {
       console.warn('[VoidRun] failed to update stats/XP (lose):', e?.message || e);
@@ -819,6 +824,7 @@ export async function lose(req, res) {
       serverSignature,
       deadline,
       gameSeed: game.seed,
+      ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 10 }),
     });
   } catch (error) {
     console.error('VoidRun lose error:', error);

@@ -13,6 +13,8 @@ import { ethers } from 'ethers';
 import COINFLIP_SERVICE from '../../../services/CoinflipService.js';
 import { VOIDRUN_CONFIG, VOID_RUN_ABI } from '../../../config/voidrun.config.js';
 import { NETWORK_CONFIG } from '../../../config/network.config.js';
+import { getWinSharePopup } from '../../WinSharePopup.js';
+import { domainService } from '../../../services/DomainService.js';
 
 export class GameHandler {
   constructor(modal) {
@@ -233,14 +235,16 @@ export class GameHandler {
           width: 200px;
           height: 200px;
           border-radius: 50%;
-          background: linear-gradient(135deg, #ffd700, #ffaa00);
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 80px;
-          border: 4px solid #ffcc00;
-          box-shadow: 0 0 30px rgba(255, 170, 0, 0.6);
           transition: transform 0.3s;
+          overflow: hidden;
+        }
+        .coin-display img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
         }
         .coin-display.flipping {
           animation: coinFlip 0.6s linear infinite;
@@ -273,9 +277,53 @@ export class GameHandler {
         .coin-btn:hover {
           background: rgba(255, 170, 0, 0.4);
         }
+        .coin-btn.selected {
+          background: rgba(255, 170, 0, 0.6);
+          border-color: #ffcc00;
+          box-shadow: 0 0 15px rgba(255, 170, 0, 0.5);
+        }
         .coin-btn:disabled {
           opacity: 0.5;
           cursor: not-allowed;
+        }
+        .coin-play-btn {
+          padding: 14px 32px;
+          background: rgba(0, 255, 136, 0.2);
+          border: 2px solid #00ff88;
+          color: #00ff88;
+          border-radius: 8px;
+          font-family: 'Courier New', monospace;
+          font-size: 16px;
+          font-weight: bold;
+          cursor: pointer;
+          transition: all 0.2s;
+          margin-top: 10px;
+        }
+        .coin-play-btn:hover:not(:disabled) {
+          background: rgba(0, 255, 136, 0.4);
+          box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+        }
+        .coin-play-btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+        .coin-win-share-wrap {
+          margin-top: 14px;
+          text-align: center;
+        }
+        .coin-share-win-btn {
+          padding: 10px 20px;
+          background: rgba(0, 255, 136, 0.15);
+          border: 2px solid rgba(0, 255, 136, 0.6);
+          color: #00ff88;
+          border-radius: 8px;
+          font-family: 'Courier New', monospace;
+          font-size: 13px;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .coin-share-win-btn:hover {
+          background: rgba(0, 255, 136, 0.25);
         }
         .back-btn {
           align-self: flex-start;
@@ -333,11 +381,17 @@ export class GameHandler {
             <div id="coin-payout" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;">Win payout: — SOMI</div>
           </div>
           <div class="coin-game-container">
-            <div class="coin-display" id="coin-display">🪙</div>
+            <div class="coin-display" id="coin-display">
+              <img src="/heads.webp" alt="Coin" id="coin-image" />
+            </div>
             <div class="coin-result" id="coin-result">Choose Heads or Tails</div>
             <div class="coin-buttons">
-              <button class="coin-btn" data-action="flip-heads">HEADS</button>
-              <button class="coin-btn" data-action="flip-tails">TAILS</button>
+              <button class="coin-btn" data-choice="heads" id="coin-btn-heads">HEADS</button>
+              <button class="coin-btn" data-choice="tails" id="coin-btn-tails">TAILS</button>
+            </div>
+            <button class="coin-play-btn" id="coin-play-btn" disabled>PLAY</button>
+            <div id="coin-win-share-wrap" class="coin-win-share-wrap" style="display:none;">
+              <button type="button" id="coin-share-win-btn" class="coin-share-win-btn">Share win</button>
             </div>
           </div>
         </div>
@@ -435,13 +489,16 @@ export class GameHandler {
     });
 
     // Add event listeners
-    const headsBtn = this.modal.bodyEl.querySelector('[data-action="flip-heads"]');
-    const tailsBtn = this.modal.bodyEl.querySelector('[data-action="flip-tails"]');
+    const headsBtn = this.modal.bodyEl.querySelector('#coin-btn-heads');
+    const tailsBtn = this.modal.bodyEl.querySelector('#coin-btn-tails');
+    const playBtn = this.modal.bodyEl.querySelector('#coin-play-btn');
     const backBtn = this.modal.bodyEl.querySelector('[data-action="back-to-games"]');
     const coinDisplay = this.modal.bodyEl.querySelector('#coin-display');
     const coinResult = this.modal.bodyEl.querySelector('#coin-result');
     const betInput = this.modal.bodyEl.querySelector('#coin-bet-amount');
     const betButtons = this.modal.bodyEl.querySelectorAll('.coin-bet-btn');
+
+    let selectedChoice = null;
 
     const housePercent = Number(import.meta.env.VITE_COINFLIP_HOUSE_PERCENT || '5');
     const payoutNumerator = 200 - 2 * housePercent;
@@ -511,25 +568,29 @@ export class GameHandler {
             val = coinflipMaxBetEth < 0.01 ? coinflipMaxBetEth.toFixed(6) : coinflipMaxBetEth.toFixed(2);
           }
         }
+        const numVal = parseFloat(val);
+        const displayVal = Number.isInteger(numVal) ? String(numVal) : val;
         betButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        if (betInput) betInput.value = val;
+        if (betInput) betInput.value = displayVal;
         updatePayoutDisplay();
         updateBalanceCheck();
       });
     });
 
-    const MIN_BET_SOMI = 1;
+    const MIN_BET_SOMI = 0.1;
     const clampCoinBetInput = () => {
       if (!betInput) return;
       const raw = (betInput.value || '').trim();
+      // Allow free typing: do not touch empty, "0", or "0." (user may be typing or deleting)
+      if (raw === '' || raw.endsWith('.')) return;
       const num = parseFloat(raw);
-      if (raw === '' || Number.isNaN(num)) return;
+      if (Number.isNaN(num) || num === 0) return;
       let clamped = num;
       if (num < MIN_BET_SOMI) clamped = MIN_BET_SOMI;
       if (coinflipMaxBetEth != null && coinflipMaxBetEth > 0 && clamped > coinflipMaxBetEth) clamped = coinflipMaxBetEth;
       if (clamped !== num) {
-        betInput.value = clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2);
+        betInput.value = Number.isInteger(clamped) ? String(clamped) : (clamped < 0.01 ? clamped.toFixed(6) : clamped.toFixed(2));
         betButtons.forEach(b => b.classList.toggle('active', b.dataset.bet === String(clamped)));
       } else if (num < MIN_BET_SOMI) {
         betInput.value = String(MIN_BET_SOMI);
@@ -553,22 +614,95 @@ export class GameHandler {
     updatePayoutDisplay();
     updateBalanceCheck();
 
+    // Selection buttons event listeners
+    headsBtn.addEventListener('click', () => {
+      if (isFlipping) return;
+
+      // Start new game - reset previous state
+      headsBtn.disabled = false;
+      tailsBtn.disabled = false;
+      playBtn.disabled = false;
+      headsBtn.classList.remove('selected');
+      tailsBtn.classList.remove('selected');
+      const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+      if (shareWrap) shareWrap.style.display = 'none';
+
+      // Make selection
+      selectedChoice = 'HEADS';
+      headsBtn.classList.add('selected');
+      coinResult.textContent = 'HEADS selected - Click PLAY to flip!';
+      coinResult.style.color = '#ffaa00';
+
+      // Change coin image immediately
+      const coinImage = this.modal.bodyEl.querySelector('#coin-image');
+      if (coinImage) {
+        coinImage.src = '/heads.webp';
+      }
+    });
+
+    tailsBtn.addEventListener('click', () => {
+      if (isFlipping) return;
+
+      // Start new game - reset previous state
+      headsBtn.disabled = false;
+      tailsBtn.disabled = false;
+      playBtn.disabled = false;
+      headsBtn.classList.remove('selected');
+      tailsBtn.classList.remove('selected');
+      const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+      if (shareWrap) shareWrap.style.display = 'none';
+
+      // Make selection
+      selectedChoice = 'TAILS';
+      tailsBtn.classList.add('selected');
+      coinResult.textContent = 'TAILS selected - Click PLAY to flip!';
+      coinResult.style.color = '#ffaa00';
+
+      // Change coin image immediately
+      const coinImage = this.modal.bodyEl.querySelector('#coin-image');
+      if (coinImage) {
+        coinImage.src = '/tails.webp';
+      }
+    });
+
     let isFlipping = false;
 
     const flipCoin = (choice) => {
       if (isFlipping) return;
+      const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+      if (shareWrap) shareWrap.style.display = 'none';
       isFlipping = true;
       headsBtn.disabled = true;
       tailsBtn.disabled = true;
+      playBtn.disabled = true;
 
       coinDisplay.classList.add('flipping');
       coinResult.textContent = 'Flipping...';
       const spinSoundInterval = setInterval(() => SoundManager.playCoinSpinSound(0.35), 380);
 
+      // Animate coin flipping between heads and tails
+      const coinImage = this.modal.bodyEl.querySelector('#coin-image');
+
+      // Start flip animation with opposite side of selection
+      if (coinImage) {
+        coinImage.src = selectedChoice === 'HEADS' ? '/tails.webp' : '/heads.webp';
+      }
+
+      // Then alternate between both sides
+      let flipToggle = selectedChoice === 'HEADS'; // true = heads, false = tails
+      const flipImageInterval = setInterval(() => {
+        if (coinImage) {
+          coinImage.src = flipToggle ? '/heads.webp' : '/tails.webp';
+          flipToggle = !flipToggle;
+        }
+      }, 100);
+
       (async () => {
         try {
           const walletAddress = this.modal.walletAddress;
           if (!walletAddress) {
+            clearInterval(spinSoundInterval);
+            clearInterval(flipImageInterval);
             coinResult.textContent = 'Connect your wallet first.';
             coinResult.style.color = '#ffcc00';
             isFlipping = false;
@@ -585,6 +719,8 @@ export class GameHandler {
           try {
             betWei = ethers.parseEther(betStr);
           } catch (err) {
+            clearInterval(spinSoundInterval);
+            clearInterval(flipImageInterval);
             coinResult.textContent = 'Invalid bet amount.';
             coinResult.style.color = '#ffcc00';
             isFlipping = false;
@@ -594,8 +730,10 @@ export class GameHandler {
             return;
           }
 
-          if (betWei < ethers.parseEther('1')) {
-            coinResult.textContent = 'Minimum bet is 1 SOMI.';
+          if (betWei < ethers.parseEther('0.1')) {
+            clearInterval(spinSoundInterval);
+            clearInterval(flipImageInterval);
+            coinResult.textContent = 'Minimum bet is 0.1 SOMI.';
             coinResult.style.color = '#ffcc00';
             isFlipping = false;
             headsBtn.disabled = false;
@@ -607,6 +745,8 @@ export class GameHandler {
           if (coinflipMaxBetEth != null && coinflipMaxBetEth > 0) {
             const maxBetWei = ethers.parseEther(coinflipMaxBetEth.toString());
             if (betWei > maxBetWei) {
+              clearInterval(spinSoundInterval);
+              clearInterval(flipImageInterval);
               coinResult.textContent = `Max bet is ${coinflipMaxBetEth.toFixed(2)} SOMI.`;
               coinResult.style.color = '#ffcc00';
               isFlipping = false;
@@ -622,6 +762,8 @@ export class GameHandler {
           try {
             createData = await COINFLIP_SERVICE.createGame(walletAddress, betWei.toString(), choice.toUpperCase());
           } catch (createErr) {
+            clearInterval(spinSoundInterval);
+            clearInterval(flipImageInterval);
             const msg = createErr?.body?.error || createErr?.message || 'Create game failed';
             coinResult.textContent = msg;
             coinResult.style.color = '#ffcc00';
@@ -649,6 +791,8 @@ export class GameHandler {
           coinResult.textContent = 'Flipping...';
           const receipt = await tx.wait();
           if (!receipt || receipt.status !== 1) {
+            clearInterval(spinSoundInterval);
+            clearInterval(flipImageInterval);
             coinResult.textContent = 'Transaction failed.';
             isFlipping = false;
             headsBtn.disabled = false;
@@ -667,6 +811,9 @@ export class GameHandler {
           // 4) Ask backend to resolve (deterministic result, server will sign cashOut or lost)
           const resolveData = await COINFLIP_SERVICE.resolveGame(createData.preliminaryGameId, walletAddress, onChainGameId.toString());
 
+          // Update header XP/stats from server response so puan (XP) bar updates
+          ProfileService.applyGameReward(resolveData);
+
           if (resolveData.won) {
             coinResult.textContent = 'Flipping...';
             const cashTx = await contract.cashOut(
@@ -680,28 +827,60 @@ export class GameHandler {
             const cashRec = await cashTx.wait();
             if (cashRec && cashRec.status === 1) {
               clearInterval(spinSoundInterval);
+              clearInterval(flipImageInterval);
               SoundManager.playPayoutCoinsSound(0.65);
               await new Promise((r) => setTimeout(r, 120));
-              coinResult.textContent = `YOU WIN! Result: ${JSON.parse(resolveData.gameState).result}`;
+              const result = JSON.parse(resolveData.gameState).result;
+              coinResult.textContent = `YOU WIN! Result: ${result}`;
               coinResult.style.color = '#00ff00';
+              const coinImage = this.modal.bodyEl.querySelector('#coin-image');
+              if (coinImage) {
+                const resultUpper = String(result).toUpperCase();
+                coinImage.src = resultUpper === 'HEADS' ? '/heads.webp' : '/tails.webp';
+                console.log('Win - Result:', result, 'Image:', coinImage.src);
+              }
               // XP is now granted server-side in coinflip resolve
               NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
               const payoutWei = BigInt(resolveData.payoutAmount);
               const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
+              const betSomi = Number(ethers.formatEther(betWei));
               await this.refreshGameHouseBalanceWithDelta(profitSomi);
               const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
               loadCoinLeaderboard(coinLbPeriod);
+              const addr = this.modal.walletAddress || '';
+              const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+              const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
+              const totalWonSomi = Number(ethers.formatEther(payoutWei));
+              this.lastCoinWinShareData = {
+                gameName: 'Coin Flip',
+                profitSomi,
+                investedSomi: betSomi,
+                totalWonSomi,
+                positionText: JSON.parse(resolveData.gameState).result,
+                username
+              };
+              const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+              if (shareWrap) shareWrap.style.display = 'block';
             } else {
               clearInterval(spinSoundInterval);
+              clearInterval(flipImageInterval);
               coinResult.textContent = 'Payout transaction failed.';
               coinResult.style.color = '#ffcc00';
             }
           } else {
             // Loss — no on-chain TX needed, backend already recorded the result
             clearInterval(spinSoundInterval);
+            clearInterval(flipImageInterval);
             await new Promise((r) => setTimeout(r, 120));
-            coinResult.textContent = `YOU LOSE! Result: ${JSON.parse(resolveData.gameState).result}`;
+            const result = JSON.parse(resolveData.gameState).result;
+            coinResult.textContent = `YOU LOSE! Result: ${result}`;
             coinResult.style.color = '#ff0000';
+            const coinImage = this.modal.bodyEl.querySelector('#coin-image');
+            if (coinImage) {
+              const resultUpper = String(result).toUpperCase();
+              coinImage.src = resultUpper === 'HEADS' ? '/heads.webp' : '/tails.webp';
+              console.log('Loss - Result:', result, 'Image:', coinImage.src);
+            }
             SoundManager.playDeathSound();
             // XP is now granted server-side in coinflip resolve
             NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
@@ -720,16 +899,29 @@ export class GameHandler {
           coinResult.style.color = '#ffcc00';
         } finally {
           clearInterval(spinSoundInterval);
+          clearInterval(flipImageInterval);
           isFlipping = false;
+          coinDisplay.classList.remove('flipping');
+          // Enable buttons so user can start new game
           headsBtn.disabled = false;
           tailsBtn.disabled = false;
-          coinDisplay.classList.remove('flipping');
+          // Don't reset selection/result - let user see the result
         }
       })();
     };
 
-    headsBtn.addEventListener('click', () => flipCoin('HEADS'));
-    tailsBtn.addEventListener('click', () => flipCoin('TAILS'));
+    const shareWinBtn = this.modal.bodyEl.querySelector('#coin-share-win-btn');
+    if (shareWinBtn) {
+      shareWinBtn.addEventListener('click', () => {
+        if (this.lastCoinWinShareData) getWinSharePopup().show(this.lastCoinWinShareData);
+      });
+    }
+
+    playBtn.addEventListener('click', () => {
+      if (!selectedChoice || isFlipping) return;
+      flipCoin(selectedChoice);
+    });
+
     backBtn.addEventListener('click', () => this.showGameSelection());
   }
 
@@ -1110,6 +1302,27 @@ export class GameHandler {
                     txEl.innerHTML = `Game created: ${dateStr}`;
                   } catch (e) {}
                 }
+                // If this was a win, show share button
+                const payoutWei = gameObj.payoutAmount ?? null;
+                if (payoutWei && BigInt(payoutWei) > 0n) {
+                  const betWei = gameObj.betAmount ?? 0n;
+                  const addr = this.modal.walletAddress || '';
+                  const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+                  const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
+                  const totalWonSomi = Number(ethers.formatEther(String(payoutWei)));
+                  const investedSomi = Number(ethers.formatEther(String(betWei)));
+                  const profitSomi = totalWonSomi - investedSomi;
+                  this.lastCoinWinShareData = {
+                    gameName: 'Coin Flip',
+                    profitSomi,
+                    investedSomi,
+                    totalWonSomi,
+                    positionText: (gameObj.result || gameObj.outcome || '').toString(),
+                    username
+                  };
+                  const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+                  if (shareWrap) shareWrap.style.display = 'block';
+                }
               } else {
                 // Fallback: use activity metadata if present on button (show win/lose)
                 if (resultEl) {
@@ -1134,14 +1347,34 @@ export class GameHandler {
                 if (match) {
                   this.showCoinFlipGame();
                   const resultEl2 = this.modal.bodyEl.querySelector('#coin-result');
+                  const matchPayoutWei = match.payout_amount ?? match.payoutAmount ?? null;
                   if (resultEl2) {
                     try {
-                      const payoutWei = match.payout_amount ?? match.payoutAmount ?? null;
-                      const payoutDisplay = payoutWei ? ethers.formatUnits(String(payoutWei), 18) : '—';
+                      const payoutDisplay = matchPayoutWei ? ethers.formatUnits(String(matchPayoutWei), 18) : '—';
                       resultEl2.textContent = `Result: ${match.result || '—'} · Payout: ${payoutDisplay === '—' ? '—' : Number(payoutDisplay).toFixed(6)}`;
                     } catch (e) {
                       resultEl2.textContent = `Result: ${match.result || '—'} · Payout: —`;
                     }
+                  }
+                  // If this was a win, show share button
+                  if (matchPayoutWei && BigInt(matchPayoutWei) > 0n) {
+                    const betWei = match.bet_amount ?? match.betAmount ?? 0n;
+                    const addr = this.modal.walletAddress || '';
+                    const primaryDomain = addr ? (await domainService.getPrimaryDomain(addr).catch(() => '')) : '';
+                    const username = primaryDomain ? `${String(primaryDomain).trim()}.somi` : (addr ? `@${addr.slice(0, 6)}...${addr.slice(-4)}` : '@player');
+                    const totalWonSomi = Number(ethers.formatEther(String(matchPayoutWei)));
+                    const investedSomi = Number(ethers.formatEther(String(betWei || '0')));
+                    const profitSomi = totalWonSomi - investedSomi;
+                    this.lastCoinWinShareData = {
+                      gameName: 'Coin Flip',
+                      profitSomi,
+                      investedSomi,
+                      totalWonSomi,
+                      positionText: (match.result || '').toString(),
+                      username
+                    };
+                    const shareWrap = this.modal.bodyEl.querySelector('#coin-win-share-wrap');
+                    if (shareWrap) shareWrap.style.display = 'block';
                   }
                 }
               } catch (e2) {
