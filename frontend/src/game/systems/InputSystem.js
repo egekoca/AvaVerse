@@ -1,8 +1,9 @@
 import { CONFIG } from '../config.js';
+import { TouchInputSystem } from './TouchInputSystem.js';
 
 /**
  * Input System
- * Klavye girdileri yönetimi
+ * Klavye + dokunmatik ekran girdileri yönetimi
  */
 export class InputSystem {
   constructor() {
@@ -20,6 +21,9 @@ export class InputSystem {
     this.enabled = true;
     this.actionCallback = null;
     this.setupEventListeners();
+
+    // Mobile touch input (no-op on desktop)
+    this.touchInput = new TouchInputSystem();
   }
 
   setupEventListeners() {
@@ -106,6 +110,14 @@ export class InputSystem {
     // Keep constant speed in all directions (including diagonals).
     const speed = baseSpeed;
 
+    // If keyboard is not moving, check touch input
+    if (!isMoving && this.touchInput && this.touchInput.active) {
+      const touch = this.touchInput.getMovement(player);
+      if (touch.isMoving) {
+        return touch;
+      }
+    }
+
     return {
       dx: dx * speed,
       dz: dz * speed,
@@ -115,6 +127,7 @@ export class InputSystem {
 
   enable() {
     this.enabled = true;
+    if (this.touchInput) this.touchInput.enable();
   }
 
   disable() {
@@ -123,6 +136,7 @@ export class InputSystem {
     Object.keys(this.keys).forEach(key => {
       this.keys[key] = false;
     });
+    if (this.touchInput) this.touchInput.disable();
   }
 
   isEnabled() {

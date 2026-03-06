@@ -289,6 +289,25 @@ export class VoidRunHandler {
         .voidrun-death-overlay .voidrun-death-text { font-size: 22px; font-weight: 800; letter-spacing: 0.2em; color: #ff3333; text-shadow: 0 0 20px rgba(255,50,50,0.8); animation: voidrunDeathPop 0.4s 0.08s ease-out both; }
         @keyframes voidrunDeathBg { from { background: rgba(255,0,0,0.2); } to { background: rgba(0,0,0,0.75); } }
         @keyframes voidrunDeathPop { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
+        @media (max-width: 768px) {
+          .voidrun-bet-layout { flex-direction: column; gap: 12px; padding: 10px 10px; max-height: none; overflow-y: visible; }
+          .voidrun-panel { flex: 1 1 auto; min-width: 0; max-height: none; overflow: visible; }
+          .voidrun-game-area { overflow: visible; }
+          .voidrun-preview-wrap { max-height: 36vh; }
+          .voidrun-preview-tile { flex: 0 1 30px; height: 30px; min-width: 18px; min-height: 18px; }
+          .voidrun-preview-row { padding: 5px 6px; min-height: 34px; margin-bottom: 3px; }
+          .voidrun-preview-mult { font-size: 11px; width: 36px; min-width: 30px; }
+          .voidrun-tile { flex: 0 1 36px; height: 36px; min-width: 22px; min-height: 22px; font-size: 14px; }
+          .voidrun-board-row { padding: 5px 6px; gap: 3px; }
+          .voidrun-row-mult { width: 38px; min-width: 32px; font-size: 12px; }
+          .voidrun-row-tiles { gap: 4px; }
+          .voidrun-bet-row input { width: 72px; padding: 8px 10px; font-size: 13px; }
+          .voidrun-bet-btn { padding: 7px 10px; font-size: 11px; }
+          .voidrun-shuffle-btn { padding: 7px 10px; font-size: 11px; }
+          .voidrun-death-overlay .voidrun-death-skull { font-size: 48px; }
+          .voidrun-death-overlay .voidrun-death-text { font-size: 16px; letter-spacing: 0.1em; }
+          #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { max-height: 42vh; }
+        }
       </style>
       <div class="voidrun-bet-layout">
         <div class="voidrun-panel">
@@ -897,6 +916,18 @@ export class VoidRunHandler {
         .voidrun-death-overlay .voidrun-death-text { font-size: 22px; font-weight: 800; letter-spacing: 0.2em; color: #ff3333; text-shadow: 0 0 20px rgba(255,50,50,0.8); animation: voidrunDeathPop 0.4s 0.08s ease-out both; }
         @keyframes voidrunDeathBg { from { background: rgba(255,0,0,0.2); } to { background: rgba(0,0,0,0.75); } }
         @keyframes voidrunDeathPop { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
+        @media (max-width: 768px) {
+          .voidrun-bet-layout { flex-direction: column; gap: 12px; padding: 10px 10px; max-height: none; overflow-y: visible; }
+          .voidrun-panel { flex: 1 1 auto; min-width: 0; max-height: none; overflow: visible; }
+          .voidrun-game-area { overflow: visible; }
+          .voidrun-tile { flex: 0 1 36px; height: 36px; min-width: 22px; min-height: 22px; font-size: 14px; }
+          .voidrun-board-row { padding: 5px 6px; gap: 3px; }
+          .voidrun-row-mult { width: 38px; min-width: 32px; font-size: 12px; }
+          .voidrun-row-tiles { gap: 4px; }
+          .voidrun-death-overlay .voidrun-death-skull { font-size: 48px; }
+          .voidrun-death-overlay .voidrun-death-text { font-size: 16px; letter-spacing: 0.1em; }
+          #voidrun-board-rows.voidrun-board-rows-inpanel, .voidrun-board-rows-inpanel { max-height: 42vh; }
+        }
       </style>
       <div class="voidrun-bet-layout">
         <div class="voidrun-panel">
@@ -925,6 +956,11 @@ export class VoidRunHandler {
         .voidrun-btn-new-inpanel { width: 100%; padding: 12px 18px; margin-top: 10px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
         .voidrun-btn-new-inpanel:hover { background: #33ff88; }
         /* Leaderboard: see styles/leaderboard.css (global) */
+        @media (max-width: 768px) {
+          .voidrun-bet-layout { flex-direction: column; gap: 12px; padding: 10px 10px; max-height: none; overflow-y: visible; }
+          .voidrun-panel { flex: 1 1 auto; min-width: 0; max-height: none; overflow: visible; }
+          .voidrun-game-area { overflow: visible; }
+        }
       </style>
       <div class="voidrun-bet-layout">
         <div class="voidrun-panel">
@@ -1367,6 +1403,16 @@ export class VoidRunHandler {
         .voidrun-btn-new { padding: 12px 24px; background: #00ff64; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
         .voidrun-btn-new:hover { background: #33ff88; }
         .voidrun-msg { color: #ff6b6b; font-size: 12px; margin-top: 8px; text-align: center; }
+        @media (max-width: 768px) {
+          .voidrun-board { padding: 10px 8px; }
+          #voidrun-board-rows { max-height: 42vh; }
+          .voidrun-tile { flex: 0 1 36px; height: 36px; min-width: 22px; min-height: 22px; font-size: 14px; }
+          .voidrun-board-row { padding: 5px 6px; gap: 3px; }
+          .voidrun-row-mult { width: 38px; min-width: 32px; font-size: 12px; }
+          .voidrun-row-tiles { gap: 4px; }
+          .voidrun-cashout-section { max-width: 100%; padding: 10px 12px; }
+          .voidrun-payout-display { font-size: 16px; }
+        }
       </style>
       <div class="voidrun-board">
         ${isGameOverWon ? `

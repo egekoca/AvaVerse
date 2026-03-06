@@ -520,6 +520,9 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: pan-y;      /* allow vertical scroll through the canvas */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .market-costume-info {
@@ -2238,6 +2241,80 @@ body.leaderboard-modal-open {
   padding-bottom: 16px;
 }
 
+@media (max-width: 768px) {
+  /* Modal kutusu sınırlarını korur, body scroll eder */
+  #game-modal.modal--voidrun {
+    max-height: 90vh !important;
+    overflow: hidden !important;
+  }
+  #game-modal.modal--voidrun .modal-body {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    max-height: none !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+  }
+  #game-modal.modal--voidrun .voidrun-bet-layout {
+    overflow: visible !important;
+    max-height: none !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    min-height: auto !important;
+  }
+  #game-modal.modal--voidrun .voidrun-panel {
+    max-height: none !important;
+    overflow: visible !important;
+    flex: 0 0 auto !important;
+  }
+  #game-modal.modal--voidrun .voidrun-game-area {
+    overflow: visible !important;
+    flex: 0 0 auto !important;
+  }
+  /* Preview board ve board rows — mobilde sabit yükseklik ile scroll */
+  #game-modal.modal--voidrun .voidrun-preview-wrap {
+    max-height: 35vh !important;
+    flex: 0 0 auto !important;
+  }
+  #game-modal.modal--voidrun #voidrun-board-rows,
+  #game-modal.modal--voidrun .voidrun-board-rows-inpanel {
+    max-height: 38vh !important;
+    flex: 0 0 auto !important;
+  }
+  /* Leaderboard tam genişlikte altta */
+  #game-modal.modal--voidrun .voidrun-leaderboard {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+  }
+
+  /* Tüm game modal'lar için modal-body scroll */
+  #game-modal .modal-body {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    max-height: none !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+  }
+
+  /* Coinflip modal — aynı scroll davranışı */
+  .modal-body .coin-flip-layout {
+    flex-direction: column !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .modal-body .coin-flip-panel {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+  }
+  .modal-body .coin-flip-layout .voidrun-leaderboard {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+  }
+}
+
 #game-modal.modal--voidrun .voidrun-board {
   display: flex;
   flex-direction: column;
@@ -3018,6 +3095,58 @@ body.leaderboard-modal-open {
   width: 22px;
   height: 22px;
   color: #ff0066;
+}
+
+/* --- Nav labels (visible only in mobile hamburger menu) --- */
+.nav-label {
+  display: none;
+}
+
+/* --- Hamburger button (hidden on desktop) --- */
+.hamburger-btn {
+  display: none;          /* hidden on desktop */
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  width: 42px;
+  height: 42px;
+  padding: 8px;
+  background: rgba(0, 20, 10, 0.85);
+  border: 1px solid #00ff99;
+  border-radius: 6px;
+  cursor: pointer;
+  z-index: 1010;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.hamburger-btn:hover {
+  background: rgba(0, 255, 153, 0.15);
+}
+.hamburger-line {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: #00ff99;
+  border-radius: 2px;
+  transition: transform 0.3s, opacity 0.3s;
+}
+/* X animation when open */
+.hamburger-btn.active .hamburger-line:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+.hamburger-btn.active .hamburger-line:nth-child(2) {
+  opacity: 0;
+}
+.hamburger-btn.active .hamburger-line:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+/* --- Header nav (desktop: inline flex, mobile: dropdown) --- */
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .wallet-section {
@@ -5309,5 +5438,761 @@ body.admin-panel-open .daily-quest {
   text-align: center;
   margin: 0;
   line-height: 1.5;
+}
+
+/* =====================================================
+   MOBILE HAMBURGER MENU
+   On screens ≤768px the header nav items collapse into
+   a dropdown opened by the hamburger button.  Level/XP
+   display stays visible in the header.
+   ===================================================== */
+@media (max-width: 768px) {
+  /* Show hamburger button */
+  .hamburger-btn {
+    display: flex !important;
+  }
+
+  /* Header shrink */
+  #game-header {
+    padding: 0 12px !important;
+    height: 56px !important;
+  }
+
+  .header-logo {
+    height: 30px !important;
+  }
+
+  /* XP display compact on mobile */
+  #header-xp.xp-display {
+    padding: 0 10px !important;
+    height: 36px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    gap: 8px !important;
+    margin-right: 6px !important;
+  }
+  #header-xp .xp-details {
+    width: 80px !important;
+  }
+  #header-xp .level-num {
+    font-size: 10px !important;
+  }
+  #header-xp .xp-text {
+    font-size: 8px !important;
+  }
+
+  /* Nav becomes a dropdown */
+  .header-nav {
+    display: none;
+    position: absolute;
+    top: 56px;
+    right: 12px;
+    flex-direction: column;
+    gap: 0;
+    background: rgba(5, 5, 12, 0.96);
+    border: 1px solid rgba(0, 255, 153, 0.35);
+    border-radius: 10px;
+    padding: 8px 0;
+    min-width: 200px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+    z-index: 1050;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .header-nav.open {
+    display: flex;
+  }
+
+  /* Nav item rows */
+  .header-nav .header-admin-btn,
+  .header-nav .header-leaderboard-btn,
+  .header-nav .header-market-btn,
+  .header-nav .header-profile-btn {
+    width: 100% !important;
+    height: auto !important;
+    border-radius: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    clip-path: none !important;
+    box-shadow: none !important;
+    padding: 12px 18px !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #fff;
+    transition: background 0.15s;
+  }
+  .header-nav .header-admin-btn:hover,
+  .header-nav .header-leaderboard-btn:hover,
+  .header-nav .header-market-btn:hover,
+  .header-nav .header-profile-btn:hover {
+    background: rgba(0, 255, 153, 0.1) !important;
+  }
+
+  /* Show nav labels on mobile */
+  .header-nav .nav-label {
+    display: inline !important;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+    font-family: 'Orbitron', sans-serif;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  /* Icons inside nav — fixed size */
+  .header-nav .header-admin-icon,
+  .header-nav .header-leaderboard-icon,
+  .header-nav .header-market-icon,
+  .header-nav .header-profile-icon {
+    width: 20px !important;
+    height: 20px !important;
+    flex-shrink: 0;
+  }
+
+  /* Wallet section inside hamburger */
+  .header-nav .wallet-section {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+  .header-nav .wallet-section .wallet-button,
+  .header-nav .wallet-section .wallet-info-btn {
+    width: 100% !important;
+    height: auto !important;
+    clip-path: none !important;
+    border-radius: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 12px 18px !important;
+    justify-content: flex-start !important;
+    font-size: 12px !important;
+  }
+  .header-nav .wallet-section .wallet-button:hover,
+  .header-nav .wallet-section .wallet-info-btn:hover {
+    background: rgba(0, 255, 153, 0.1) !important;
+  }
+
+  /* Wallet dropdown inside hamburger menu: position static */
+  .header-nav .wallet-section .wallet-dropdown {
+    position: static !important;
+    border: none !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+    margin-top: 0 !important;
+    background: rgba(0, 0, 0, 0.3) !important;
+  }
+  .header-nav .wallet-section .dropdown-item {
+    padding: 12px 18px !important;
+  }
+}
+
+/* Even smaller phones */
+@media (max-width: 420px) {
+  #header-xp.xp-display {
+    padding: 0 6px !important;
+    height: 32px !important;
+    gap: 5px !important;
+    margin-right: 4px !important;
+  }
+  #header-xp .xp-details {
+    width: 60px !important;
+  }
+  #header-xp .level-num {
+    font-size: 9px !important;
+  }
+  .hamburger-btn {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .hamburger-line {
+    width: 18px !important;
+  }
+}
+
+/* === MOBILE TOUCH CONTROLS === */
+
+/* Touch zone: invisible overlay that captures touch events for the joystick.
+   Only visible on touch devices. Sits above the Three.js canvas but below
+   all UI (action button, modals, header, etc.) */
+#touch-zone {
+  display: none; /* Hidden by default — shown only on touch devices */
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5; /* Above canvas (z:auto) but below action-button (z:10), modals (z:3000), header (z:100) */
+  touch-action: none; /* Prevent browser scroll/zoom/rubber-band on this overlay */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Show touch-zone only on touch-capable devices with no hover (phones/tablets) */
+@media (hover: none) and (pointer: coarse) {
+  #touch-zone {
+    display: block;
+  }
+
+  /* Prevent canvas from capturing browser gestures */
+  canvas {
+    touch-action: none;
+  }
+
+  /* Make action button slightly larger on mobile for easier tapping */
+  #action-button {
+    font-size: 14px;
+    padding: 14px 34px;
+    min-height: 48px; /* iOS tap target minimum */
+  }
+}
+
+/* =====================================================
+   MOBILE RESPONSIVE FIXES
+   Comprehensive mobile support for all modals, VoidRun,
+   leaderboard, profile, market, and game UI.
+   ===================================================== */
+
+/* --- Base mobile: modal body always scrollable --- */
+@media (max-width: 768px) {
+  .modal-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* VoidRun bet layout — stack vertically on mobile */
+  .voidrun-bet-layout {
+    flex-direction: column !important;
+    gap: 14px !important;
+    padding: 10px 12px !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .voidrun-panel {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .voidrun-game-area {
+    overflow: visible !important;
+  }
+
+  /* Leaderboard goes full-width below the game panel */
+  .voidrun-leaderboard {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* VoidRun preview board — smaller tiles and rows */
+  .voidrun-preview-wrap {
+    max-height: 35vh !important;
+    padding: 8px 8px !important;
+    margin-bottom: 8px !important;
+  }
+
+  .voidrun-preview-row {
+    padding: 6px 6px !important;
+    margin-bottom: 4px !important;
+    min-height: 36px !important;
+  }
+
+  .voidrun-preview-mult {
+    font-size: 11px !important;
+    width: 38px !important;
+    min-width: 32px !important;
+  }
+
+  .voidrun-preview-tile {
+    flex: 0 1 32px !important;
+    height: 32px !important;
+    min-width: 20px !important;
+    min-height: 20px !important;
+    border-radius: 6px !important;
+  }
+
+  /* VoidRun board rows — scrollable and compact */
+  #voidrun-board-rows,
+  #voidrun-board-rows.voidrun-board-rows-inpanel,
+  .voidrun-board-rows-inpanel {
+    max-height: 45vh !important;
+    padding: 6px 6px !important;
+  }
+
+  .voidrun-board-row {
+    padding: 6px 6px !important;
+    gap: 3px !important;
+  }
+
+  .voidrun-row-mult {
+    width: 40px !important;
+    min-width: 34px !important;
+    font-size: 12px !important;
+  }
+
+  .voidrun-row-tiles {
+    gap: 4px !important;
+  }
+
+  .voidrun-tile {
+    flex: 0 1 38px !important;
+    height: 38px !important;
+    min-width: 24px !important;
+    min-height: 24px !important;
+    border-radius: 8px !important;
+    font-size: 15px !important;
+  }
+
+  /* VoidRun bet input row */
+  .voidrun-bet-row {
+    gap: 6px !important;
+  }
+
+  .voidrun-bet-row input {
+    width: 80px !important;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+  }
+
+  .voidrun-bet-btn {
+    padding: 7px 10px !important;
+    font-size: 11px !important;
+  }
+
+  .voidrun-shuffle-btn {
+    padding: 7px 10px !important;
+    font-size: 11px !important;
+  }
+
+  .voidrun-cashout-section {
+    padding: 10px 12px !important;
+    max-width: 100% !important;
+  }
+
+  .voidrun-payout-display {
+    font-size: 16px !important;
+  }
+
+  /* VoidRun board (standalone fullscreen mode) */
+  .voidrun-board {
+    padding: 10px 8px !important;
+  }
+
+  /* VoidRun voidrun modal body should allow scrolling */
+  #game-modal.modal--voidrun .modal-body {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  #game-modal.modal--voidrun .voidrun-bet-layout {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  /* Leaderboard modal — compact podium */
+  .leaderboard-top3 {
+    gap: 0 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .leaderboard-podium {
+    min-width: 90px;
+    padding: 10px 6px;
+  }
+
+  .leaderboard-podium-1st {
+    min-width: 120px;
+  }
+
+  .leaderboard-podium-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 1rem;
+  }
+
+  .leaderboard-podium-name {
+    font-size: 0.7rem;
+  }
+
+  .leaderboard-podium-xp {
+    font-size: 0.75rem;
+  }
+
+  .leaderboard-podium-level {
+    font-size: 0.68rem;
+  }
+
+  .leaderboard-podium-rank {
+    font-size: 0.7rem;
+  }
+
+  .leaderboard-modal-header {
+    padding: 14px 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .leaderboard-modal-title {
+    font-size: 18px;
+    letter-spacing: 2px;
+  }
+
+  /* Leaderboard table compact */
+  .leaderboard-table th,
+  .leaderboard-table td {
+    padding: 8px 6px;
+    font-size: 0.75rem;
+  }
+
+  .leaderboard-th-xp,
+  .leaderboard-td-xp {
+    width: 64px;
+  }
+
+  .leaderboard-th-level,
+  .leaderboard-td-level {
+    width: 52px;
+  }
+
+  /* Profile modal compact */
+  .profile-header {
+    padding: 14px 16px;
+  }
+
+  .profile-title {
+    font-size: 18px;
+    letter-spacing: 2px;
+  }
+
+  .profile-content {
+    padding: 14px;
+    gap: 14px;
+  }
+
+  /* Market modal compact */
+  .market-modal-header {
+    padding: 14px 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Modal header compact */
+  .modal-header {
+    padding: 14px 16px;
+  }
+
+  .modal-title {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+
+  .close-btn {
+    font-size: 24px;
+  }
+
+  /* Header balance compact */
+  .modal-header-balance-logo {
+    width: 22px;
+    height: 22px;
+  }
+
+  .modal-header-balance-label {
+    font-size: 10px;
+  }
+
+  .modal-header-center {
+    font-size: 12px;
+  }
+
+  /* Bridge selector — stack to single column */
+  .bridge-selector {
+    grid-template-columns: 1fr !important;
+  }
+
+  .bridge-chain-list {
+    max-height: 120px !important;
+    overflow-y: auto !important;
+  }
+}
+
+/* --- Small phones (< 480px) --- */
+@media (max-width: 480px) {
+  /* VoidRun even more compact */
+  .voidrun-bet-layout {
+    padding: 6px 8px !important;
+    gap: 10px !important;
+  }
+
+  .voidrun-preview-wrap {
+    max-height: 30vh !important;
+  }
+
+  .voidrun-preview-tile {
+    flex: 0 1 26px !important;
+    height: 26px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+    border-radius: 5px !important;
+    border-width: 1px !important;
+  }
+
+  .voidrun-preview-row {
+    padding: 4px 4px !important;
+    min-height: 30px !important;
+  }
+
+  .voidrun-preview-mult {
+    font-size: 10px !important;
+    width: 32px !important;
+    min-width: 28px !important;
+  }
+
+  #voidrun-board-rows,
+  #voidrun-board-rows.voidrun-board-rows-inpanel,
+  .voidrun-board-rows-inpanel {
+    max-height: 40vh !important;
+    padding: 4px 4px !important;
+  }
+
+  .voidrun-tile {
+    flex: 0 1 32px !important;
+    height: 32px !important;
+    min-width: 20px !important;
+    min-height: 20px !important;
+    border-radius: 6px !important;
+    font-size: 13px !important;
+    border-width: 1.5px !important;
+  }
+
+  .voidrun-board-row {
+    padding: 4px 4px !important;
+    gap: 2px !important;
+    border-width: 1.5px !important;
+    border-radius: 8px !important;
+  }
+
+  .voidrun-row-mult {
+    width: 34px !important;
+    min-width: 28px !important;
+    font-size: 11px !important;
+  }
+
+  .voidrun-row-tiles {
+    gap: 3px !important;
+  }
+
+  .voidrun-bet-row input {
+    width: 64px !important;
+    padding: 7px 8px !important;
+    font-size: 12px !important;
+  }
+
+  .voidrun-bet-btn {
+    padding: 6px 8px !important;
+    font-size: 10px !important;
+  }
+
+  .voidrun-bet-btn-logo {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .voidrun-shuffle-btn {
+    padding: 6px 8px !important;
+    font-size: 10px !important;
+  }
+
+  .voidrun-actions .voidrun-btn-launch {
+    padding: 10px 14px !important;
+    font-size: 13px !important;
+  }
+
+  .voidrun-cashout-section {
+    padding: 8px 10px !important;
+  }
+
+  .voidrun-payout-display {
+    font-size: 14px !important;
+    margin-bottom: 6px !important;
+  }
+
+  .voidrun-cashout {
+    padding: 10px !important;
+    font-size: 13px !important;
+  }
+
+  .voidrun-death-overlay .voidrun-death-skull {
+    font-size: 48px !important;
+  }
+
+  .voidrun-death-overlay .voidrun-death-text {
+    font-size: 16px !important;
+    letter-spacing: 0.12em !important;
+  }
+
+  /* VoidRun leaderboard compact */
+  .voidrun-leaderboard {
+    padding: 12px 10px !important;
+    border-radius: 10px !important;
+  }
+
+  .voidrun-leaderboard h4 {
+    font-size: 11px !important;
+  }
+
+  .voidrun-lb-tabs {
+    gap: 4px;
+  }
+
+  .voidrun-lb-tab {
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+
+  #voidrun-leaderboard-list {
+    max-height: 200px;
+  }
+
+  .voidrun-lb-row {
+    padding: 8px 8px;
+    font-size: 11px;
+  }
+
+  .voidrun-lb-addr {
+    font-size: 10px;
+  }
+
+  /* XP Leaderboard podium compact */
+  .leaderboard-top3 {
+    gap: 0 2px;
+  }
+
+  .leaderboard-podium {
+    min-width: 80px;
+    padding: 8px 4px;
+    border-radius: 10px;
+  }
+
+  .leaderboard-podium-1st {
+    min-width: 100px;
+  }
+
+  .leaderboard-podium-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.9rem;
+  }
+
+  .leaderboard-podium-name {
+    font-size: 0.65rem;
+  }
+
+  .leaderboard-podium-xp {
+    font-size: 0.7rem;
+  }
+
+  .leaderboard-podium-rank {
+    font-size: 0.65rem;
+  }
+
+  .leaderboard-podium-level {
+    font-size: 0.6rem;
+  }
+
+  /* Profile */
+  .profile-header {
+    padding: 12px 12px;
+  }
+
+  .profile-title {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+
+  .profile-content {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .profile-close-btn {
+    font-size: 26px;
+  }
+
+  /* Game modal — tighter clip-path corners for mobile */
+  #game-modal {
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  }
+
+  /* Modal header — single line compact */
+  .modal-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .modal-title {
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+
+  /* General inline content: game house cards */
+  .game-house-container {
+    gap: 10px !important;
+    padding: 10px !important;
+  }
+
+  .game-house-card {
+    padding: 12px !important;
+  }
+
+  .game-icon {
+    font-size: 28px !important;
+  }
+
+  .game-title {
+    font-size: 13px !important;
+  }
+
+  /* Market modal */
+  .market-modal-header {
+    padding: 12px 14px;
+  }
+}
+
+/* --- Very small phones / landscape (< 360px) --- */
+@media (max-width: 360px) {
+  .voidrun-tile {
+    flex: 0 1 26px !important;
+    height: 26px !important;
+    min-width: 16px !important;
+    min-height: 16px !important;
+    font-size: 11px !important;
+  }
+
+  .voidrun-row-mult {
+    width: 28px !important;
+    min-width: 24px !important;
+    font-size: 10px !important;
+  }
+
+  .voidrun-bet-row {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+
+  .leaderboard-podium {
+    min-width: 70px;
+    padding: 6px 3px;
+  }
+
+  .leaderboard-podium-1st {
+    min-width: 90px;
+  }
 }
 

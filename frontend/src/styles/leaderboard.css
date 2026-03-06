@@ -152,3 +152,30 @@
   color: #ffd875;
   font-weight: 800;
 }
+
+/* Mobile: leaderboard goes full-width when stacked vertically */
+@media (max-width: 768px) {
+  .voidrun-leaderboard {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #voidrun-leaderboard-list {
+    max-height: 220px;
+  }
+
+  .voidrun-lb-tab {
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+
+  .voidrun-lb-row {
+    padding: 8px 8px;
+    font-size: 12px;
+  }
+
+  .voidrun-lb-addr {
+    font-size: 11px;
+  }
+}

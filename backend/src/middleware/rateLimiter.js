@@ -43,7 +43,7 @@ export const profileLimiter = rateLimit({
 // Game endpoint rate limiter (180 requests per minute)
 export const gameLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: 1000, // 180 requests per windowMs
+  max: 10000, // 180 requests per windowMs
   message: {
     error: 'Too many requests',
     message: 'Game endpoint rate limit exceeded. Please try again later.'

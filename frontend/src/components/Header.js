@@ -17,6 +17,7 @@ import { ProfileService } from '../services/ProfileService.js';
 import { SomniaNameService } from '../services/SomniaNameService.js';
 import { DomainService } from '../services/DomainService.js';
 import { AdminService } from '../services/AdminService.js';
+import { MetaMaskSDK } from '@metamask/sdk';
 
 export class Header {
   constructor(profileModal = null, marketModal = null, leaderboardModal = null, adminModal = null, howToPlayModal = null) {
@@ -35,9 +36,35 @@ export class Header {
     this.domainService = new DomainService();
     this.walletConnected = false; // Wallet bağlı ama account authenticate edilmemiş
     this.connectModal = null; // Wallet connection modal
+    this.sdk = null; // MetaMask SDK instance
     
     this.create();
     this.setupListeners();
+    this.initMetaMaskSDK();
+  }
+
+  /**
+   * Initialize MetaMask SDK — allows regular browsers (mobile & desktop)
+   * to connect to the MetaMask mobile app via deep link / QR code.
+   * If the extension is already present the SDK simply wraps it.
+   */
+  async initMetaMaskSDK() {
+    try {
+      this.sdk = new MetaMaskSDK({
+        dappMetadata: {
+          name: 'SomiVerse',
+          url: window.location.href,
+        },
+        // On mobile the SDK opens MetaMask app automatically; on desktop it
+        // shows a QR code modal so the user can scan with the MM app.
+        checkInstallationImmediately: false,
+        // Prefer the extension when it exists
+        preferDesktop: false,
+      });
+      await this.sdk.init();
+    } catch (err) {
+      console.warn('MetaMask SDK init failed (non-fatal):', err);
+    }
   }
 
   setWalletLabel(text) {
@@ -58,72 +85,78 @@ export class Header {
       <div class="header-left">
         <img src="/Somi.png" alt="SomiVerse" class="header-logo" />
       </div>
-      
-      <div class="header-center">
-      </div>
-      
+      <div class="header-center"></div>
       <div class="header-right">
-        <button type="button" class="header-admin-btn hidden" id="header-admin" title="Admin Panel" aria-label="Admin Panel">
-          <svg class="header-admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 1l7 4v6c0 5-3 9-7 11-4-2-7-6-7-11V5l7-4z"/>
-            <path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
-          </svg>
+        <button type="button" class="hamburger-btn" id="header-hamburger" aria-label="Menu">
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
+          <span class="hamburger-line"></span>
         </button>
-        <button type="button" class="header-how-to-play-btn hidden" id="header-how-to-play" title="How to play" aria-label="How to play">
-          <svg class="header-how-to-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M12 16v-4M12 8h.01"/>
-          </svg>
-        </button>
-        <button type="button" class="header-leaderboard-btn hidden" id="header-leaderboard" title="XP Leaderboard" aria-label="XP Leaderboard">
-          <svg class="header-leaderboard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 21V8h4v13H5z"/>
-            <path d="M10 21v-6h4v6h-4z"/>
-            <path d="M15 21v-10h4v10h-4z"/>
-            <path d="M3 21h18"/>
-          </svg>
-        </button>
-        <button type="button" class="header-market-btn hidden" id="header-market" title="Costume Market" aria-label="Costume Market">
-          <svg class="header-market-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="9" cy="21" r="1"/>
-            <circle cx="20" cy="21" r="1"/>
-            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-          </svg>
-        </button>
-        <button type="button" class="header-profile-btn hidden" id="header-profile" title="My Profile" aria-label="My Profile">
-          <svg class="header-profile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-            <circle cx="12" cy="7" r="4"/>
-          </svg>
-        </button>
-        <div class="xp-display hidden" id="header-xp">
-          <div class="level-badge">
-            <span class="level-num">LEVEL 1</span>
-          </div>
-          <div class="xp-details">
-            <div class="xp-bar-container">
-              <div class="xp-bar-fill" style="width: 0%"></div>
-            </div>
-            <span class="xp-text">0 / 100 XP</span>
-          </div>
-        </div>
-        
-        <div class="wallet-section">
-          <button class="wallet-button" id="header-connect">
-            <span class="wallet-text">CONNECT WALLET</span>
+        <nav class="header-nav" id="header-nav">
+          <button type="button" class="header-how-to-play-btn hidden" id="header-how-to-play" title="How to play" aria-label="How to play">
+            <svg class="header-how-to-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 16v-4M12 8h.01"/>
+            </svg>
           </button>
-          
-          <div class="wallet-connected hidden" id="header-wallet-info">
-            <div class="wallet-info-btn" id="wallet-toggle">
-              <span class="wallet-dot">●</span>
-              <span class="wallet-addr"></span>
-              <span class="wallet-arrow">▼</span>
+          <button type="button" class="header-leaderboard-btn hidden" id="header-leaderboard" title="XP Leaderboard" aria-label="XP Leaderboard">
+            <svg class="header-leaderboard-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 21V8h4v13H5z"/>
+              <path d="M10 21v-6h4v6h-4z"/>
+              <path d="M15 21v-10h4v10h-4z"/>
+              <path d="M3 21h18"/>
+            </svg>
+            <span class="nav-label">Leaderboard</span>
+          </button>
+          <button type="button" class="header-market-btn hidden" id="header-market" title="Costume Market" aria-label="Costume Market">
+            <svg class="header-market-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="21" r="1"/>
+              <circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
+            <span class="nav-label">Market</span>
+          </button>
+          <button type="button" class="header-profile-btn hidden" id="header-profile" title="My Profile" aria-label="My Profile">
+            <svg class="header-profile-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            <span class="nav-label">Profile</span>
+          </button>
+          <div class="xp-display hidden" id="header-xp">
+            <div class="level-badge">
+              <span class="level-num">LEVEL 1</span>
             </div>
-            <div class="wallet-dropdown hidden">
-              <button class="dropdown-item disconnect-btn">DISCONNECT</button>
+            <div class="xp-details">
+              <div class="xp-bar-container">
+                <div class="xp-bar-fill" style="width: 0%"></div>
+              </div>
+              <span class="xp-text">0 / 100 XP</span>
             </div>
           </div>
-        </div>
+          <button type="button" class="header-admin-btn hidden" id="header-admin" title="Admin Panel" aria-label="Admin Panel">
+            <svg class="header-admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1l7 4v6c0 5-3 9-7 11-4-2-7-6-7-11V5l7-4z"/>
+              <path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+            </svg>
+            <span class="nav-label">Admin</span>
+          </button>
+          <div class="wallet-section">
+            <button class="wallet-button" id="header-connect">
+              <span class="wallet-text">CONNECT WALLET</span>
+            </button>
+            <div class="wallet-connected hidden" id="header-wallet-info">
+              <div class="wallet-info-btn" id="wallet-toggle">
+                <span class="wallet-dot">●</span>
+                <span class="wallet-addr"></span>
+                <span class="wallet-arrow">▼</span>
+              </div>
+              <div class="wallet-dropdown hidden">
+                <button class="dropdown-item disconnect-btn">DISCONNECT</button>
+              </div>
+            </div>
+          </div>
+        </nav>
       </div>
     `;
     document.body.prepend(this.element);
@@ -151,11 +184,27 @@ export class Header {
 
     // Profile icon: open My Profile
     this.element.querySelector('#header-profile').addEventListener('click', () => this.openProfile());
+
+    // Hamburger menu toggle
+    const hamburgerBtn = this.element.querySelector('#header-hamburger');
+    const headerNav = this.element.querySelector('#header-nav');
+    if (hamburgerBtn && headerNav) {
+      hamburgerBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = headerNav.classList.toggle('open');
+        hamburgerBtn.classList.toggle('active', isOpen);
+      });
+    }
     
-    // Close dropdown on outside click
+    // Close dropdown AND hamburger on outside click
     document.addEventListener('click', (e) => {
       if (!this.element.querySelector('.wallet-section').contains(e.target)) {
         this.closeDropdown();
+      }
+      // Close hamburger menu on outside click
+      if (headerNav && hamburgerBtn && !headerNav.contains(e.target) && !hamburgerBtn.contains(e.target)) {
+        headerNav.classList.remove('open');
+        hamburgerBtn.classList.remove('active');
       }
     });
 
@@ -397,6 +446,20 @@ export class Header {
   }
 
   /**
+   * Detect if user is on a mobile device (phone/tablet browser)
+   */
+  isMobileDevice() {
+    return /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  }
+
+  /**
+   * Check if we are inside the MetaMask in-app browser
+   */
+  isMetaMaskBrowser() {
+    return typeof window.ethereum !== 'undefined' && (window.ethereum.isMetaMask === true);
+  }
+
+  /**
    * Show wallet selection modal (sadece MetaMask)
    */
   showWalletSelectionModal() {
@@ -454,21 +517,25 @@ export class Header {
   }
 
   /**
-   * Connect MetaMask wallet (Aşama 2: Direkt MetaMask popup)
+   * Connect MetaMask wallet via SDK
+   * - Extension present → uses it directly
+   * - Mobile browser → deep links to MetaMask app, returns with connection
+   * - Desktop no extension → shows QR code to scan with MetaMask app
    */
   async connectMetaMask() {
-    if (typeof window.ethereum === 'undefined') {
-      window.open('https://metamask.io/download/', '_blank');
-      this.hideWalletSelectionModal();
-      return;
-    }
-
     try {
-      // Modal'ı kapat
       this.hideWalletSelectionModal();
-      
-      // MetaMask popup'ı açılacak - kullanıcı onaylayacak (cüzdan bağlantısı)
-      const accounts = await window.ethereum.request({ 
+
+      // Get the provider from the SDK (handles extension, deep link, or QR)
+      const provider = this.sdk?.getProvider() ?? window.ethereum;
+
+      if (!provider) {
+        // Absolute fallback — should not happen after SDK init
+        window.open('https://metamask.io/download/', '_blank');
+        return;
+      }
+
+      const accounts = await provider.request({ 
         method: 'eth_requestAccounts' 
       });
       
