@@ -855,7 +855,9 @@ export function generateGameHouseContent(walletAddress = null) {
             </div>
           </div>
           <div class="game-card" data-game="coinflip" style="display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px;">
-            <div style="font-size:40px;">🪙</div>
+            <div style="width:80px;height:80px;display:flex;align-items:center;justify-content:center;">
+              <img src="/heads.webp" alt="Coin Flip" style="width:100%;height:100%;object-fit:contain;" />
+            </div>
             <div style="flex:1;">
               <div class="game-title">HEADS OR TAILS</div>
               <div class="game-description" style="text-align:left;margin-top:6px;">Pick heads or tails! Flip the coin and win SOMI.</div>
