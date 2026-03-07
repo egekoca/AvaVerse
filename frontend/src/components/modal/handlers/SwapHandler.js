@@ -100,12 +100,19 @@ export class SwapHandler {
     if (fromAmountInput) {
       this.quoteTimeout = null;
       this.inputHandler = () => {
-        // Clear previous timeout
+        const amt = fromAmountInput.value?.trim();
+        const num = parseFloat(amt);
+        const fromBtn = this.modal.bodyEl.querySelector('#swap-from-btn');
+        const toBtn = this.modal.bodyEl.querySelector('#swap-to-btn');
+        const fromToken = fromBtn?.dataset?.token || fromBtn?.querySelector('[data-token-symbol]')?.textContent?.trim() || 'SOMI';
+        const toToken = toBtn?.dataset?.token || toBtn?.querySelector('[data-token-symbol]')?.textContent?.trim() || 'WSOMI';
+        if (!amt || isNaN(num) || num <= 0) {
+          this.setXpDisplayEmpty();
+        } else if (fromToken === 'SOMI' || fromToken === 'WSOMI') {
+          this.setXpDisplayFromSomiAmount(num);
+        }
         if (this.quoteTimeout) clearTimeout(this.quoteTimeout);
-        // Debounce: wait 500ms after user stops typing
-        this.quoteTimeout = setTimeout(() => {
-          this.handleQuote();
-        }, 500);
+        this.quoteTimeout = setTimeout(() => this.handleQuote(), 500);
       };
       this.changeHandler = () => {
         if (this.quoteTimeout) clearTimeout(this.quoteTimeout);
@@ -213,6 +220,40 @@ export class SwapHandler {
       showXpTableBtn.removeEventListener('click', this.xpTableToggleHandler);
       this.xpTableToggleHandler = null;
     }
+  }
+
+  /**
+   * Set XP reward display when no amount entered: show max tier hint (75 XP if 10+ SOMI).
+   */
+  setXpDisplayEmpty() {
+    const xpRewardEl = this.modal.bodyEl?.querySelector('#swap-xp-reward');
+    const xpRangeEl = this.modal.bodyEl?.querySelector('#swap-xp-range-badge');
+    const quoteXpEl = this.modal.bodyEl?.querySelector('#quote-xp-reward');
+    if (xpRewardEl) xpRewardEl.textContent = '75 XP';
+    if (xpRangeEl) xpRangeEl.textContent = 'if 10+ SOMI';
+    if (quoteXpEl) quoteXpEl.textContent = '75 XP';
+  }
+
+  /**
+   * Update XP reward display from SOMI-equivalent amount (used on input and after quote).
+   * @param {number} somiAmount - Transaction size in SOMI terms
+   */
+  setXpDisplayFromSomiAmount(somiAmount) {
+    const xpReward = getSwapXpForSomiAmount(somiAmount);
+    const label =
+      somiAmount <= 2 ? '0–2 SOMI' :
+      somiAmount <= 4 ? '2.01–4 SOMI' :
+      somiAmount <= 6 ? '4.01–6 SOMI' :
+      somiAmount <= 8 ? '6.01–8 SOMI' :
+      somiAmount <= 10 ? '8.01–10 SOMI' :
+      '10+ SOMI';
+    const xpRewardEl = this.modal.bodyEl?.querySelector('#swap-xp-reward');
+    const xpRangeEl = this.modal.bodyEl?.querySelector('#swap-xp-range-badge');
+    const quoteXpEl = this.modal.bodyEl?.querySelector('#quote-xp-reward');
+    const xpText = `+${xpReward} XP`;
+    if (xpRewardEl) xpRewardEl.textContent = xpText;
+    if (xpRangeEl) xpRangeEl.textContent = label;
+    if (quoteXpEl) quoteXpEl.textContent = xpText;
   }
 
   /**
@@ -908,13 +949,6 @@ export class SwapHandler {
     const swapBtn = this.modal.bodyEl.querySelector('#swap-btn');
     const quoteInfo = this.modal.bodyEl.querySelector('#quote-info');
 
-    const setXpDefaults = () => {
-      const xpRewardEl = this.modal.bodyEl.querySelector('#swap-xp-reward');
-      const xpRangeEl = this.modal.bodyEl.querySelector('#swap-xp-range-badge');
-      if (xpRewardEl) xpRewardEl.textContent = '+50 XP';
-      if (xpRangeEl) xpRangeEl.textContent = '8.01–10 SOMI';
-    };
-
     // Validate input
     if (!amount || parseFloat(amount) <= 0 || fromToken === toToken) {
       if (toAmountInput) toAmountInput.textContent = '0'; // to-amount is a div, use textContent
@@ -924,7 +958,7 @@ export class SwapHandler {
       const toUsdEl   = this.modal.bodyEl.querySelector('#to-usd-value');
       if (fromUsdEl) { fromUsdEl.textContent = ''; fromUsdEl.classList.remove('has-value'); }
       if (toUsdEl)   { toUsdEl.textContent   = ''; toUsdEl.classList.remove('has-value'); }
-      setXpDefaults();
+      this.setXpDisplayEmpty();
       return;
     }
 
@@ -994,26 +1028,13 @@ export class SwapHandler {
 
       // Liquidity provider fee (AMM)
       if (impactEl) impactEl.textContent = quote.priceImpact;
-      // Update XP reward (SOMI-equivalent tier)
+      // Update XP reward from SOMI-equivalent amount (so user sees correct XP for this swap)
       const somiAmount = (fromToken === 'SOMI' || fromToken === 'WSOMI')
         ? parseFloat(amount)
         : (toToken === 'SOMI' || toToken === 'WSOMI')
           ? parseFloat(quote.outputAmount || 0)
           : 0;
-      const xpReward = getSwapXpForSomiAmount(somiAmount);
-      const xpRewardEl = this.modal.bodyEl.querySelector('#swap-xp-reward');
-      if (xpRewardEl) xpRewardEl.textContent = `+${xpReward} XP`;
-      const xpRangeEl = this.modal.bodyEl.querySelector('#swap-xp-range-badge');
-      if (xpRangeEl) {
-        const label =
-          somiAmount <= 2 ? '0–2 SOMI' :
-          somiAmount <= 4 ? '2.01–4 SOMI' :
-          somiAmount <= 6 ? '4.01–6 SOMI' :
-          somiAmount <= 8 ? '6.01–8 SOMI' :
-          somiAmount <= 10 ? '8.01–10 SOMI' :
-          '10+ SOMI';
-        xpRangeEl.textContent = label;
-      }
+      this.setXpDisplayFromSomiAmount(somiAmount);
       if (feeEl) {
         if ((fromToken === 'SOMI' && toToken === 'WSOMI') || (fromToken === 'WSOMI' && toToken === 'SOMI')) {
           feeEl.textContent = '0 (wrap/unwrap)';
@@ -1196,7 +1217,7 @@ export class SwapHandler {
       if (quoteInfo) quoteInfo.classList.add('hidden');
       // Use modal's showMessage method
       this.modal.showMessage('Failed to get quote: ' + error.message, 'error');
-      setXpDefaults();
+      this.setXpDisplayEmpty();
     }
   }
 

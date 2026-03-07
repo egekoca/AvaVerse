@@ -539,15 +539,15 @@ export async function generateSwapContent(walletAddress = null) {
         </div>
         <div class="detail-row highlight">
           <span>XP Reward</span>
-          <span class="text-neon" id="swap-xp-reward">--</span>
+          <span class="text-neon" id="quote-xp-reward">—</span>
         </div>
       </div>
 
       <div class="swap-xp-summary">
         <div class="swap-xp-summary-left">
           <span class="swap-xp-summary-label">XP Reward</span>
-          <span class="text-neon" id="swap-xp-reward">+50 XP</span>
-          <span class="swap-xp-range-badge" id="swap-xp-range-badge">8.01–10 SOMI</span>
+          <span class="text-neon" id="swap-xp-reward">75 XP</span>
+          <span class="swap-xp-range-badge" id="swap-xp-range-badge">if 10+ SOMI</span>
         </div>
         <button class="swap-xp-info-btn" id="swap-show-xp-table-btn" type="button" aria-label="Show XP table" title="Show XP table">i</button>
       </div>
