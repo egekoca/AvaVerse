@@ -1,11 +1,20 @@
 /**
  * LeaderboardModal Component
  * XP leaderboard: top 3 special design, then table; pagination 15; only top 100 ranks overall; yellow "your position" if not in top 100.
+ * Shows badge + owned legendary costume hexagon icons (like My Profile) next to each player name.
  */
 import { ProfileService } from '../services/ProfileService.js';
 import badgeService from '../services/BadgeService.js';
 
 const PAGE_SIZE = 15;
+
+/** Legendary costume order, hex, and Sovereign display name for tooltips. */
+const LEGENDARY_COSTUMES = [
+  { id: 'legendary_green', hex: '#22ff88', name: 'Verdant Sovereign' },
+  { id: 'legendary_purple', hex: '#aa66ff', name: 'Violet Sovereign' },
+  { id: 'legendary', hex: '#e8f4ff', name: 'Astral Sovereign' },
+  { id: 'legendary_red', hex: '#ff0022', name: 'Crimson Sovereign' },
+];
 
 export class LeaderboardModal {
   constructor() {
@@ -68,7 +77,13 @@ export class LeaderboardModal {
     this.element.querySelector('.leaderboard-next').addEventListener('click', () => this.goNext());
   }
 
-  displayName(item, hasBadge = false) {
+  /**
+   * Build HTML for player cell: optional badge + costume hexagon icons (side by side) + name.
+   * @param {Object} item - Leaderboard item (may have ownedCostumeIds)
+   * @param {boolean} hasBadge
+   * @param {string[]} [ownedCostumeIds] - Optional override (default from item.ownedCostumeIds)
+   */
+  displayName(item, hasBadge = false, ownedCostumeIds = null) {
     if (!item) return '—';
 
     let name = '';
@@ -84,12 +99,14 @@ export class LeaderboardModal {
       }
     }
 
-    // Add badge icon if player has minted Quest Badge
-    if (hasBadge) {
-      return `<img src="/badge.webp" class="leaderboard-badge-icon" alt="Quest Badge" /> ${name}`;
-    }
+    const ids = ownedCostumeIds ?? item.ownedCostumeIds ?? [];
+    const hexagons = LEGENDARY_COSTUMES.filter((c) => ids.includes(c.id))
+      .map((c) => `<span class="leaderboard-costume-hexagon" style="background-color:${c.hex}" title="${this.escapeHtml(c.name)}" aria-label="${this.escapeHtml(c.name)}"></span>`)
+      .join('');
 
-    return name;
+    const badgeHtml = hasBadge ? '<img src="/badge.webp" class="leaderboard-badge-icon" alt="Quest Badge" /> ' : '';
+    const costumeHtml = hexagons ? `<span class="leaderboard-costume-hexagons">${hexagons}</span> ` : '';
+    return `${badgeHtml}${costumeHtml}${this.escapeHtml(name)}`;
   }
 
   isCurrentUser(item) {
@@ -155,23 +172,17 @@ export class LeaderboardModal {
       return;
     }
 
-    // Check badge for current user
     const addr = (me.fullAddress || '').toLowerCase();
     let hasBadge = badgeStatuses ? badgeStatuses.get(addr) : false;
-
-    // If not in badgeStatuses (different page), fetch it
     if (!hasBadge && me.fullAddress) {
       hasBadge = await badgeService.hasBadge(me.fullAddress);
     }
 
-    const badgeHtml = hasBadge ? '<img src="/badge.webp" class="leaderboard-badge-icon" alt="Quest Badge" /> ' : '';
-    const name = me.domainName
-      ? (me.domainName.endsWith('.somi') ? me.domainName : `${me.domainName}.somi`)
-      : `${me.fullAddress?.slice(0, 6)}...${me.fullAddress?.slice(-4) || ''}`;
+    const namePart = this.displayName(me, hasBadge, me.ownedCostumeIds);
     wrap.innerHTML = `
       <div class="leaderboard-me-row">
         <span class="leaderboard-me-label">Your position</span>
-        <span class="leaderboard-me-value">${me.rank}. ${badgeHtml}${this.escapeHtml(name)} • Level ${Number(me.level) || 0} • ${Number(me.xp) || 0} XP</span>
+        <span class="leaderboard-me-value">${me.rank}. ${namePart} • Level ${Number(me.level) || 0} • ${Number(me.xp) || 0} XP</span>
       </div>
     `;
     wrap.classList.remove('hidden');
