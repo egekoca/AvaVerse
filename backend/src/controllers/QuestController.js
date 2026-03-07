@@ -277,6 +277,22 @@ export class QuestController {
       res.status(500).json(formatErrorResponse('Unable to log quest activity', error.message));
     }
   }
+
+  /**
+   * GET /api/quest/domain-sales-count
+   * Returns count of domains registered through this app since 1 March 2026 (UTC).
+   * Public endpoint for domain building modal stat.
+   */
+  static async getDomainSalesCount(req, res) {
+    const sinceIso = '2026-03-01T00:00:00.000Z';
+    try {
+      const count = await QuestActivity.countDomainPurchasesSince(sinceIso);
+      res.json({ count, since: '2026-03-01' });
+    } catch (error) {
+      logError(error, 'QuestController.getDomainSalesCount');
+      res.status(500).json(formatErrorResponse('Unable to get domain sales count', error.message));
+    }
+  }
 }
 
 export default QuestController;

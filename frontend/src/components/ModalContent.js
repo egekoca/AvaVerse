@@ -1474,6 +1474,14 @@ export async function generateDomainContent(walletAddress = null) {
         font-weight: bold;
         font-family: 'Courier New', monospace;
       }
+      .domain-stats-footer {
+        margin-top: auto;
+        padding-top: 12px;
+        text-align: right;
+        font-size: 0.75em;
+        color: rgba(255, 255, 255, 0.45);
+        font-family: 'Courier New', monospace;
+      }
     </style>
 
     <div class="domain-container">
@@ -1570,6 +1578,10 @@ export async function generateDomainContent(walletAddress = null) {
             ${isConnected ? 'Loading domains...' : 'Please connect your wallet to view your domains'}
           </div>
         </div>
+      </div>
+
+      <div id="domain-sales-count" class="domain-stats-footer" aria-live="polite">
+        Loading…
       </div>
     </div>
   `;

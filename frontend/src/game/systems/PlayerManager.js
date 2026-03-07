@@ -89,70 +89,65 @@ export class PlayerManager {
 
 
   async handleWalletConnected(detail) {
-    const { profile, somName } = detail;
-    
-    if (this.player && profile) {
-      this.currentProfile = profile;
-      
-      this.resetPlayerState(profile);
+    // Clear previous wallet's domain and label immediately so old name never persists when switching wallet
+    this.currentSomName = null;
+    if (this.player) this.player.removeNameLabel();
 
-      // Check ownership for all legendary variants (so we can show correct appearance)
-      try {
-        const [r0, r1, r2, r3] = await Promise.all([
-          CostumeService.checkOwnership(profile.wallet_address, 'legendary'),
-          CostumeService.checkOwnership(profile.wallet_address, 'legendary_red'),
-          CostumeService.checkOwnership(profile.wallet_address, 'legendary_green'),
-          CostumeService.checkOwnership(profile.wallet_address, 'legendary_purple'),
-        ]);
-        this.ownsLegendary = r0.owned;
-        this.ownedCostumes = {
-          legendary: r0.owned,
-          legendary_red: r1.owned,
-          legendary_green: r2.owned,
-          legendary_purple: r3.owned,
-        };
-      } catch {
-        this.ownsLegendary = false;
-        this.ownedCostumes = {};
+    const { profile } = detail;
+    if (!this.player || !profile) return;
+
+    this.currentProfile = profile;
+    this.resetPlayerState(profile);
+
+    // Check ownership for all legendary variants (so we can show correct appearance)
+    try {
+      const [r0, r1, r2, r3] = await Promise.all([
+        CostumeService.checkOwnership(profile.wallet_address, 'legendary'),
+        CostumeService.checkOwnership(profile.wallet_address, 'legendary_red'),
+        CostumeService.checkOwnership(profile.wallet_address, 'legendary_green'),
+        CostumeService.checkOwnership(profile.wallet_address, 'legendary_purple'),
+      ]);
+      this.ownsLegendary = r0.owned;
+      this.ownedCostumes = {
+        legendary: r0.owned,
+        legendary_red: r1.owned,
+        legendary_green: r2.owned,
+        legendary_purple: r3.owned,
+      };
+    } catch {
+      this.ownsLegendary = false;
+      this.ownedCostumes = {};
+    }
+
+    // Apply saved costume from profile (database) so F5 / reload shows correct outfit
+    if (profile.visual_config && profile.visual_config.lightColor) {
+      const hexColor = profile.visual_config.lightColor.replace('#', '').trim();
+      const colorInt = parseInt(hexColor, 16);
+      if (!isNaN(colorInt)) {
+        this.player.setNeonColor(colorInt);
+        const modelType = (profile.visual_config.modelType || '').toLowerCase();
+        const isLegendaryByModel = modelType === 'legendary';
+        const isLegendaryHex = [0xe8f4ff, 0xd0e8ff, 0xff0022, 0x22ff88, 0xaa66ff].some(h => (colorInt & 0xffffff) === (h & 0xffffff));
+        this.player.setLegendaryMode(!!(isLegendaryByModel || isLegendaryHex));
       }
+    }
 
-      // Apply saved costume from profile (database) so F5 / reload shows correct outfit
-      if (profile.visual_config && profile.visual_config.lightColor) {
-        const hexColor = profile.visual_config.lightColor.replace('#', '').trim();
-        const colorInt = parseInt(hexColor, 16);
-        if (!isNaN(colorInt)) {
-          this.player.setNeonColor(colorInt);
-          const modelType = (profile.visual_config.modelType || '').toLowerCase();
-          const isLegendaryByModel = modelType === 'legendary';
-          const isLegendaryHex = [0xe8f4ff, 0xd0e8ff, 0xff0022, 0x22ff88, 0xaa66ff].some(h => (colorInt & 0xffffff) === (h & 0xffffff));
-          this.player.setLegendaryMode(!!(isLegendaryByModel || isLegendaryHex));
-        }
-      }
-
-      // Only use somName if it's actually a primary domain (set primary)
-      // Check primary domain from service to ensure it's set as primary
-      let primaryDomain = null;
-      try {
-        const { domainService } = await import('../../services/DomainService.js');
-        primaryDomain = await domainService.getPrimaryDomain(profile.wallet_address);
-        
-        if (primaryDomain && primaryDomain.trim()) {
-          // Only set if there's a valid primary domain
-          const domainName = primaryDomain.endsWith('.somi') ? primaryDomain : `${primaryDomain}.somi`;
-          this.currentSomName = domainName;
-          this.updatePlayerLabel(profile, domainName);
-        } else {
-          // No primary domain set - show wallet address
-          this.currentSomName = null;
-          this.updatePlayerLabel(profile, null);
-        }
-      } catch (err) {
-        console.warn('Failed to check primary domain on wallet connect:', err);
-        // Fallback: only use somName if it was explicitly set as primary
-        // Otherwise show wallet address
+    // Resolve primary domain for THIS wallet (never use event's somName to avoid stale old wallet name)
+    try {
+      const { domainService } = await import('../../services/DomainService.js');
+      const primaryDomain = await domainService.getPrimaryDomain(profile.wallet_address);
+      if (primaryDomain && primaryDomain.trim()) {
+        const domainName = primaryDomain.endsWith('.somi') ? primaryDomain : `${primaryDomain}.somi`;
+        this.currentSomName = domainName;
+        this.updatePlayerLabel(profile, domainName);
+      } else {
         this.currentSomName = null;
         this.updatePlayerLabel(profile, null);
       }
+    } catch (err) {
+      console.warn('Failed to check primary domain on wallet connect:', err);
+      this.currentSomName = null;
+      this.updatePlayerLabel(profile, null);
     }
   }
 

@@ -209,4 +209,23 @@ export class QuestActivity {
 
     return count || 0;
   }
+
+  /**
+   * Count domain_purchase activities since a given date (app-wide stat for "domains sold through this app").
+   * @param {string} sinceIso - ISO date string (e.g. '2026-03-01T00:00:00.000Z')
+   * @returns {Promise<number>}
+   */
+  static async countDomainPurchasesSince(sinceIso) {
+    const { count, error } = await supabase
+      .from('user_quest_activities')
+      .select('id', { count: 'exact', head: true })
+      .eq('activity_type', 'domain_purchase')
+      .gte('timestamp', sinceIso);
+
+    if (error) {
+      console.error('Error counting domain purchases:', error);
+      throw error;
+    }
+    return count ?? 0;
+  }
 }

@@ -1195,20 +1195,24 @@ export async function getAllDeathTiles(req, res) {
 
 /**
  * Compute period date filter boundaries.
- * Returns { startDate: ISO string, period, rangeLabel: human-readable } or null for 'all'.
+ * Daily = current calendar day in UTC (e.g. 8 Mar 2026 00:00–23:59 UTC).
+ * Weekly = rolling last 7 days.
+ * Returns { startDate, endDate?, period, rangeLabel } or null for 'all'.
  */
 function getPeriodFilter(period) {
   const now = new Date();
   if (period === 'daily') {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-    return { startDate: start.toISOString(), endDate: end.toISOString(), period, rangeLabel: `${start.toISOString().slice(0, 10)} 00:00 – 23:59 UTC` };
+    const y = now.getUTCFullYear();
+    const m = now.getUTCMonth();
+    const d = now.getUTCDate();
+    const start = new Date(Date.UTC(y, m, d));
+    const end = new Date(Date.UTC(y, m, d + 1));
+    const rangeLabel = `${d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m]} ${y} (UTC)`;
+    return { startDate: start.toISOString(), endDate: end.toISOString(), period, rangeLabel };
   }
   if (period === 'weekly') {
-    const dayOfWeek = now.getUTCDay();
-    const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - ((dayOfWeek + 6) % 7)));
-    const sunday = new Date(monday.getTime() + 7 * 24 * 60 * 60 * 1000);
-    return { startDate: monday.toISOString(), endDate: sunday.toISOString(), period, rangeLabel: `${monday.toISOString().slice(0, 10)} – ${new Date(sunday.getTime() - 1).toISOString().slice(0, 10)} UTC` };
+    const start = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    return { startDate: start.toISOString(), period, rangeLabel: 'Last 7 days' };
   }
   return null;
 }
@@ -1226,6 +1230,9 @@ export async function getLeaderboard(req, res) {
     const period = ['daily', 'weekly'].includes(rawPeriod) ? rawPeriod : 'all';
     const pf = getPeriodFilter(period);
     const rangeLabel = pf ? pf.rangeLabel : 'All time';
+    if (process.env.NODE_ENV !== 'production' && pf) {
+      console.log('[VoidRun] Leaderboard period=', period, 'filter=', pf.startDate, pf.endDate ?? '(no end)');
+    }
 
     if (!USE_SUPABASE || !supabase) {
       return res.json({ entries: [], total: 0, period, rangeLabel });
@@ -1234,10 +1241,13 @@ export async function getLeaderboard(req, res) {
     if (byPlayer) {
       let query = supabase
         .from(VOIDRUN_RESULTS_TABLE)
-        .select('player_address, status, payout_amount, bet_amount')
+        .select('player_address, status, payout_amount, bet_amount, created_at')
         .order('created_at', { ascending: false })
         .limit(5000);
-      if (pf) query = query.gte('created_at', pf.startDate);
+      if (pf) {
+        query = query.gte('created_at', pf.startDate);
+        if (pf.endDate) query = query.lt('created_at', pf.endDate);
+      }
       const { data: rows, error } = await query;
       if (error) {
         console.warn('[VoidRun] Leaderboard query failed:', error.message);
@@ -1304,7 +1314,10 @@ export async function getLeaderboard(req, res) {
       .eq('status', 'won')
       .order('created_at', { ascending: false })
       .limit(500);
-    if (pf) query = query.gte('created_at', pf.startDate);
+    if (pf) {
+      query = query.gte('created_at', pf.startDate);
+      if (pf.endDate) query = query.lt('created_at', pf.endDate);
+    }
     const { data: rows, error } = await query;
     if (error) {
       console.warn('[VoidRun] Leaderboard query failed:', error.message);

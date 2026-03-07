@@ -193,6 +193,19 @@ class QuestServiceClass {
       return null;
     }
   }
+
+  /**
+   * Get count of domains sold through this app since 1 March 2026 (public stat for domain modal).
+   * @returns {Promise<{ count: number, since: string }|null>}
+   */
+  async getDomainSalesCount() {
+    try {
+      return await this.request('/quest/domain-sales-count', { method: 'GET' });
+    } catch (error) {
+      console.warn('QuestService.getDomainSalesCount failed:', error);
+      return null;
+    }
+  }
 }
 
 // Singleton instance
