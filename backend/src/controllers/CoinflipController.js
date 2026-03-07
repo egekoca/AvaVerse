@@ -288,7 +288,7 @@ export async function resolve(req, res) {
         const user = await User.findByAddress(game.playerAddress);
         if (user) {
           await user.updateStat('gamesPlayed', 1);
-          await user.addXP(30);
+          await user.addXP(100);
           updatedUser = user;
         }
       } catch (e) {
@@ -302,7 +302,7 @@ export async function resolve(req, res) {
         gameSeed,
         deadline,
         serverSignature,
-        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 30 }),
+        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 100 }),
       });
     } else {
       let serverSignature = '0x';
@@ -352,7 +352,7 @@ export async function resolve(req, res) {
         const user = await User.findByAddress(game.playerAddress);
         if (user) {
           await user.updateStat('gamesPlayed', 1);
-          await user.addXP(10);
+          await user.addXP(50);
           updatedUser = user;
         }
       } catch (e) {
@@ -365,7 +365,7 @@ export async function resolve(req, res) {
         gameSeed,
         deadline,
         serverSignature,
-        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 10 }),
+        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 50 }),
       });
     }
   } catch (error) {

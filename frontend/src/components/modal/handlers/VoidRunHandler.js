@@ -1545,8 +1545,8 @@ export class VoidRunHandler {
           console.error('Lose finalization error', e);
           setMsg(e?.message || 'Finalize failed');
         }
-        // XP is now granted server-side in VoidRun lose endpoint
-        NotificationManager.showXPPopup('VOID RUN', 10, '#ffaa00');
+        // XP is now granted server-side in VoidRun lose endpoint (50 XP on loss)
+        NotificationManager.showXPPopup('VOID RUN', 50, '#ffaa00');
         const betEth = this.normalizeBetToEth(gameData);
         if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
           this.gameHandler.refreshGameHouseBalanceWithDelta(-betEth);
@@ -1663,8 +1663,8 @@ export class VoidRunHandler {
       this.lastWonGame = { gameData: this.voidrunGameData, gameState: this.voidrunGameState };
       SoundManager.playPayoutCoinsSound(0.65);
       this.renderBoardInPlace();
-      // XP is now granted server-side in VoidRun cashout endpoint
-      NotificationManager.showXPPopup('VOID RUN WIN', 30, '#ffaa00');
+      // XP is now granted server-side in VoidRun cashout endpoint (100 XP on win)
+      NotificationManager.showXPPopup('VOID RUN WIN', 100, '#ffaa00');
       const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
       if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
         this.gameHandler.refreshGameHouseBalanceWithDelta(profitSomi);

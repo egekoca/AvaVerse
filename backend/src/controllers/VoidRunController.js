@@ -674,7 +674,7 @@ export async function cashout(req, res) {
       const user = await User.findByAddress(game.playerAddress);
       if (user) {
         await user.updateStat('gamesPlayed', 1);
-        await user.addXP(30);
+        await user.addXP(100);
         updatedUser = user;
       }
     } catch (e) {
@@ -688,7 +688,7 @@ export async function cashout(req, res) {
       deadline,
       gameSeed: game.seed,
       calculatedPayoutAmount: calculatedPayoutAmount.toString(),
-      ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 30 }),
+      ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 100 }),
     });
   } catch (error) {
     console.error('VoidRun cashout error:', error);
@@ -812,7 +812,7 @@ export async function lose(req, res) {
       const user = await User.findByAddress(game.playerAddress);
       if (user) {
         await user.updateStat('gamesPlayed', 1);
-        await user.addXP(10);
+        await user.addXP(50);
         updatedUser = user;
       }
     } catch (e) {
@@ -825,7 +825,7 @@ export async function lose(req, res) {
       serverSignature,
       deadline,
       gameSeed: game.seed,
-      ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 10 }),
+      ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 50 }),
     });
   } catch (error) {
     console.error('VoidRun lose error:', error);

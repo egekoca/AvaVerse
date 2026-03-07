@@ -839,8 +839,8 @@ export class GameHandler {
                 coinImage.src = resultUpper === 'HEADS' ? '/heads.webp' : '/tails.webp';
                 console.log('Win - Result:', result, 'Image:', coinImage.src);
               }
-              // XP is now granted server-side in coinflip resolve
-              NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
+              // XP is now granted server-side in coinflip resolve (100 XP on win)
+              NotificationManager.showXPPopup('COIN FLIP WIN', 100, '#ffaa00');
               const payoutWei = BigInt(resolveData.payoutAmount);
               const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
               const betSomi = Number(ethers.formatEther(betWei));
@@ -882,8 +882,8 @@ export class GameHandler {
               console.log('Loss - Result:', result, 'Image:', coinImage.src);
             }
             SoundManager.playDeathSound();
-            // XP is now granted server-side in coinflip resolve
-            NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
+            // XP is now granted server-side in coinflip resolve (50 XP on loss)
+            NotificationManager.showXPPopup('COIN FLIP', 50, '#ffaa00');
             const lossSomi = -Number(ethers.formatEther(betWei));
             await this.refreshGameHouseBalanceWithDelta(lossSomi);
             const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';
