@@ -216,7 +216,7 @@ export class Player {
       : color;
 
     context.shadowColor = shadowColor;
-    context.shadowBlur = 25; // Slightly increased blur for stronger glow
+    context.shadowBlur = 10; // Subtle glow (reduced from 25 to avoid excessive brightness)
     context.fillStyle = color; // Use original color for fill
 
     // Draw text so badge+text block is centered: text center = content start + badge + gap + half text
