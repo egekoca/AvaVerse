@@ -16,7 +16,6 @@ import { GEARBOX_CONFIG } from '../config/gearbox.config.js';
  */
 export async function generateSwapContent(walletAddress = null) {
   const tokens = await SwapService.getSupportedTokens();
-  const settings = SwapService.getSettings();
   
   // Default tokens (mainnet)
   const defaultFrom = 'SOMI';
@@ -235,6 +234,95 @@ export async function generateSwapContent(walletAddress = null) {
       }
       .text-green { color: #00ffaa; }
       .text-neon { color: var(--theme-color); }
+      .swap-xp-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+        padding: 8px 10px;
+        background: rgba(0, 0, 0, 0.22);
+        border: 1px solid rgba(var(--theme-rgb), 0.25);
+        border-radius: 10px;
+      }
+      .swap-xp-summary-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .swap-xp-summary-label {
+        font-size: 0.8em;
+        color: rgba(255,255,255,0.7);
+        font-family: 'Courier New', monospace;
+        white-space: nowrap;
+      }
+      .swap-xp-range-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(255,255,255,0.16);
+        background: rgba(255,255,255,0.06);
+        color: rgba(255,255,255,0.75);
+        font-size: 0.75em;
+        font-family: 'Courier New', monospace;
+        white-space: nowrap;
+      }
+      .swap-xp-info-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid rgba(255,255,255,0.4);
+        background: rgba(255,255,255,0.06);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: var(--theme-color);
+        font-family: 'Courier New', monospace;
+        font-size: 0.85em;
+        font-weight: 700;
+        flex-shrink: 0;
+        transition: background 0.2s, border-color 0.2s;
+      }
+      .swap-xp-info-btn:hover {
+        background: rgba(var(--theme-rgb), 0.15);
+        border-color: rgba(var(--theme-rgb), 0.5);
+      }
+      .swap-xp-tiers-box {
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(var(--theme-rgb), 0.35);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+      }
+      .swap-xp-tiers-box.hidden {
+        display: none;
+      }
+      .swap-xp-tiers-title {
+        font-size: 0.85em;
+        color: rgba(255, 255, 255, 0.85);
+        margin-bottom: 10px;
+        font-weight: 600;
+      }
+      .swap-xp-tiers-table {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .swap-xp-tier-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.8em;
+        color: rgba(255, 255, 255, 0.75);
+        font-family: 'Courier New', monospace;
+      }
+      .swap-xp-tier-row span:last-child {
+        color: var(--theme-color);
+        font-weight: 700;
+      }
       /* ── USD Value display ── */
       .swap-usd-value {
         font-family: 'Courier New', monospace;
@@ -449,13 +537,28 @@ export async function generateSwapContent(walletAddress = null) {
         </div>
         <div class="detail-row highlight">
           <span>XP Reward</span>
-          <span class="text-neon">+${settings.xpReward} XP</span>
+          <span class="text-neon" id="swap-xp-reward">--</span>
         </div>
       </div>
 
-      <div style="background: rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 4px; margin-bottom: 10px; text-align: center; border: 1px solid rgba(var(--theme-rgb), 0.3);">
-        <div style="font-size: 0.85em; color: rgba(255, 255, 255, 0.7); margin-bottom: 4px;">XP Reward</div>
-        <div style="font-size: 1.2em; color: var(--theme-color, #aa00ff); font-weight: bold; font-family: 'Courier New', monospace;">+${settings.xpReward} XP</div>
+      <div class="swap-xp-summary">
+        <div class="swap-xp-summary-left">
+          <span class="swap-xp-summary-label">XP Reward</span>
+          <span class="text-neon" id="swap-xp-reward">+50 XP</span>
+          <span class="swap-xp-range-badge" id="swap-xp-range-badge">8.01–10 SOMI</span>
+        </div>
+        <button class="swap-xp-info-btn" id="swap-show-xp-table-btn" type="button" aria-label="Show XP table" title="Show XP table">i</button>
+      </div>
+      <div class="swap-xp-tiers-box hidden" id="swap-xp-tiers-box">
+        <div class="swap-xp-tiers-title">XP per transaction (by SOMI value)</div>
+        <div class="swap-xp-tiers-table">
+          <div class="swap-xp-tier-row"><span>0 – 2 SOMI</span><span>10 XP</span></div>
+          <div class="swap-xp-tier-row"><span>2.01 – 4 SOMI</span><span>20 XP</span></div>
+          <div class="swap-xp-tier-row"><span>4.01 – 6 SOMI</span><span>30 XP</span></div>
+          <div class="swap-xp-tier-row"><span>6.01 – 8 SOMI</span><span>40 XP</span></div>
+          <div class="swap-xp-tier-row"><span>8.01 – 10 SOMI</span><span>50 XP</span></div>
+          <div class="swap-xp-tier-row"><span>10+ SOMI</span><span>75 XP</span></div>
+        </div>
       </div>
 
       <button class="primary-btn swap-btn" id="swap-btn" data-action="swap" ${buttonDisabled}>

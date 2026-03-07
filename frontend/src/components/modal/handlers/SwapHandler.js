@@ -15,7 +15,7 @@
  * ```
  */
 import { SwapService } from '../../../services/SwapService.js';
-import { SWAP_CONFIG } from '../../../config/swap.config.js';
+import { SWAP_CONFIG, getSwapXpForSomiAmount } from '../../../config/swap.config.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
 import { NetworkManager } from '../utils/NetworkManager.js';
 import { SoundManager } from '../utils/SoundManager.js';
@@ -146,6 +146,19 @@ export class SwapHandler {
 
     // Slippage settings
     this.initSlippageSettings();
+
+    // Show XP table toggle (i button)
+    const showXpTableBtn = this.modal.bodyEl.querySelector('#swap-show-xp-table-btn');
+    const xpTiersBox = this.modal.bodyEl.querySelector('#swap-xp-tiers-box');
+    if (showXpTableBtn && xpTiersBox) {
+      this.xpTableToggleHandler = () => {
+        const isHidden = xpTiersBox.classList.toggle('hidden');
+        const title = isHidden ? 'Show XP table' : 'Hide XP table';
+        showXpTableBtn.title = title;
+        showXpTableBtn.setAttribute('aria-label', title);
+      };
+      showXpTableBtn.addEventListener('click', this.xpTableToggleHandler);
+    }
   }
 
   /**
@@ -192,6 +205,13 @@ export class SwapHandler {
         btn.removeEventListener('click', handler);
       });
       this.percentHandlers = [];
+    }
+
+    // Remove XP table toggle listener
+    const showXpTableBtn = this.modal.bodyEl?.querySelector('#swap-show-xp-table-btn');
+    if (showXpTableBtn && this.xpTableToggleHandler) {
+      showXpTableBtn.removeEventListener('click', this.xpTableToggleHandler);
+      this.xpTableToggleHandler = null;
     }
   }
 
@@ -888,6 +908,13 @@ export class SwapHandler {
     const swapBtn = this.modal.bodyEl.querySelector('#swap-btn');
     const quoteInfo = this.modal.bodyEl.querySelector('#quote-info');
 
+    const setXpDefaults = () => {
+      const xpRewardEl = this.modal.bodyEl.querySelector('#swap-xp-reward');
+      const xpRangeEl = this.modal.bodyEl.querySelector('#swap-xp-range-badge');
+      if (xpRewardEl) xpRewardEl.textContent = '+50 XP';
+      if (xpRangeEl) xpRangeEl.textContent = '8.01–10 SOMI';
+    };
+
     // Validate input
     if (!amount || parseFloat(amount) <= 0 || fromToken === toToken) {
       if (toAmountInput) toAmountInput.textContent = '0'; // to-amount is a div, use textContent
@@ -897,6 +924,7 @@ export class SwapHandler {
       const toUsdEl   = this.modal.bodyEl.querySelector('#to-usd-value');
       if (fromUsdEl) { fromUsdEl.textContent = ''; fromUsdEl.classList.remove('has-value'); }
       if (toUsdEl)   { toUsdEl.textContent   = ''; toUsdEl.classList.remove('has-value'); }
+      setXpDefaults();
       return;
     }
 
@@ -965,6 +993,27 @@ export class SwapHandler {
       }
 
       // Liquidity provider fee (AMM)
+      if (impactEl) impactEl.textContent = quote.priceImpact;
+      // Update XP reward (SOMI-equivalent tier)
+      const somiAmount = (fromToken === 'SOMI' || fromToken === 'WSOMI')
+        ? parseFloat(amount)
+        : (toToken === 'SOMI' || toToken === 'WSOMI')
+          ? parseFloat(quote.outputAmount || 0)
+          : 0;
+      const xpReward = getSwapXpForSomiAmount(somiAmount);
+      const xpRewardEl = this.modal.bodyEl.querySelector('#swap-xp-reward');
+      if (xpRewardEl) xpRewardEl.textContent = `+${xpReward} XP`;
+      const xpRangeEl = this.modal.bodyEl.querySelector('#swap-xp-range-badge');
+      if (xpRangeEl) {
+        const label =
+          somiAmount <= 2 ? '0–2 SOMI' :
+          somiAmount <= 4 ? '2.01–4 SOMI' :
+          somiAmount <= 6 ? '4.01–6 SOMI' :
+          somiAmount <= 8 ? '6.01–8 SOMI' :
+          somiAmount <= 10 ? '8.01–10 SOMI' :
+          '10+ SOMI';
+        xpRangeEl.textContent = label;
+      }
       if (feeEl) {
         if ((fromToken === 'SOMI' && toToken === 'WSOMI') || (fromToken === 'WSOMI' && toToken === 'SOMI')) {
           feeEl.textContent = '0 (wrap/unwrap)';
@@ -1147,6 +1196,7 @@ export class SwapHandler {
       if (quoteInfo) quoteInfo.classList.add('hidden');
       // Use modal's showMessage method
       this.modal.showMessage('Failed to get quote: ' + error.message, 'error');
+      setXpDefaults();
     }
   }
 
@@ -1220,8 +1270,9 @@ export class SwapHandler {
         // Play success sound
         SoundManager.playActionSuccessSound('swap');
         
-        // Show XP Popup
-        NotificationManager.showXPPopup('SWAP COMPLETED', 50);
+        // Show XP Popup (dynamic XP from result)
+        const xp = result.xpReward != null ? result.xpReward : 10;
+        NotificationManager.showXPPopup('SWAP COMPLETED', xp);
 
         // Show transaction link
         if (result.txHash) {

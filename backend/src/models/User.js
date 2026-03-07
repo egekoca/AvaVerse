@@ -265,7 +265,42 @@ export class User {
       xp: u.xp
     }));
 
+    const addresses = items.map((i) => i.fullAddress).filter(Boolean);
+    const costumeMap = await User.getOwnedCostumesByAddresses(addresses);
+    items.forEach((item) => {
+      const key = (item.fullAddress || '').toLowerCase();
+      item.ownedCostumeIds = costumeMap.get(key) || [];
+    });
+
     return { items, total };
+  }
+
+  /**
+   * Get owned costume IDs per address (for leaderboard display).
+   * @param {string[]} addresses - Wallet addresses (any case)
+   * @returns {Promise<Map<string, string[]>>} Map of address (lowercase) -> costume_id[]
+   */
+  static async getOwnedCostumesByAddresses(addresses) {
+    if (!addresses || addresses.length === 0) return new Map();
+    const normalized = [...new Set(addresses.map((a) => String(a).toLowerCase().trim()).filter(Boolean))];
+    const { data, error } = await supabase
+      .from('costume_purchases')
+      .select('player_address, costume_id')
+      .in('player_address', normalized);
+
+    if (error) {
+      console.warn('getOwnedCostumesByAddresses error:', error.message);
+      return new Map();
+    }
+
+    const map = new Map();
+    (data || []).forEach((row) => {
+      const key = (row.player_address || '').toLowerCase();
+      if (!map.has(key)) map.set(key, []);
+      const list = map.get(key);
+      if (!list.includes(row.costume_id)) list.push(row.costume_id);
+    });
+    return map;
   }
 
   /**
@@ -292,12 +327,16 @@ export class User {
     if (countError) return null;
     const rank = typeof count === 'number' ? count + 1 : 1;
 
+    const costumeMap = await User.getOwnedCostumesByAddresses([userRow.wallet_address]);
+    const ownedCostumeIds = costumeMap.get(addr) || [];
+
     return {
       rank,
       fullAddress: userRow.wallet_address,
       domainName: userRow.domain_name || null,
       level: Number(userRow.level) || 1,
-      xp: Number(userRow.xp) || 0
+      xp: Number(userRow.xp) || 0,
+      ownedCostumeIds
     };
   }
 

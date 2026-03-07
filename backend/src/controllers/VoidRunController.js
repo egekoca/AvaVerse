@@ -417,6 +417,7 @@ export async function confirmGame(req, res) {
     if (game.confirmed) {
       return res.json({ success: true, message: 'Game already confirmed' });
     }
+    //todo: verify onchain game id from blockchain 
 
     game.confirmed = true;
     game.onChainGameId = String(onChainGameId);

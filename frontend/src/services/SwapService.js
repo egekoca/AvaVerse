@@ -18,6 +18,7 @@ import { ethers } from 'ethers';
 import { NETWORK_CONFIG } from '../config/network.config.js';
 import { 
   SWAP_CONFIG, 
+  getSwapXpForSomiAmount,
   ERC20_ABI, 
   UNISWAP_ROUTER_ABI, 
   UNISWAP_FACTORY_ABI, 
@@ -684,14 +685,22 @@ class SwapServiceClass {
       if (receipt.status !== 1) {
         throw new Error('Transaction failed');
       }
-
+      
       const outputAmount = ethers.formatUnits(routeQuote.amountOut, toDecimals);
+      const somiAmount = (fromToken === 'SOMI' || fromToken === 'WSOMI')
+        ? parseFloat(amount)
+        : (toToken === 'SOMI' || toToken === 'WSOMI')
+          ? parseFloat(outputAmount)
+          : 0;
+      const xpReward = getSwapXpForSomiAmount(somiAmount);
 
       // Claim reward via backend (verifies tx on-chain, grants XP + stat)
       ProfileService.claimReward(swapTx.hash, 'swap', {
         amount: amount.toString(),
         fromToken,
-        toToken
+        toToken,
+        outputAmount,
+        somiAmount
       });
 
       // Dispatch success event
@@ -702,7 +711,7 @@ class SwapServiceClass {
           amount,
           outputAmount,
           txHash: swapTx.hash,
-          xpReward: 50
+          xpReward
         }
       }));
 
@@ -710,7 +719,8 @@ class SwapServiceClass {
         success: true,
         message: `Successfully swapped ${amount} ${fromToken} to ${parseFloat(outputAmount).toFixed(4)} ${toToken}!`,
         txHash: swapTx.hash,
-        outputAmount
+        outputAmount,
+        xpReward
       };
 
     } catch (error) {
@@ -1321,11 +1331,15 @@ class SwapServiceClass {
         throw new Error('Transaction failed');
       }
 
-      // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+      // Testnet: no SOMI pair, use 0 for somiAmount (min XP tier)
+      const somiAmount = 0;
+      const xpReward = getSwapXpForSomiAmount(somiAmount);
       ProfileService.claimReward(swapTx.hash, 'swap', {
         fromToken,
         toToken,
-        amount: amount.toString()
+        amount: amount.toString(),
+        outputAmount: quote.outputAmount,
+        somiAmount
       });
 
       // Dispatch success event
@@ -1336,7 +1350,7 @@ class SwapServiceClass {
           amount,
           outputAmount: quote.outputAmount,
           txHash: swapTx.hash,
-          xpReward: 50
+          xpReward
         }
       }));
 
@@ -1344,7 +1358,8 @@ class SwapServiceClass {
         success: true,
         message: `Successfully swapped ${amount} ${fromToken} to ${quote.outputAmount} ${toToken}!`,
         txHash: swapTx.hash,
-        outputAmount: quote.outputAmount
+        outputAmount: quote.outputAmount,
+        xpReward
       };
 
     } catch (error) {
@@ -1576,10 +1591,13 @@ class SwapServiceClass {
       }
 
       // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+      const somiAmount = parseFloat(amount);
+      const xpReward = getSwapXpForSomiAmount(somiAmount);
       ProfileService.claimReward(wrapTx.hash, 'wrap', {
         amount: amount.toString(),
         fromToken: 'SOMI',
-        toToken: 'WSOMI'
+        toToken: 'WSOMI',
+        somiAmount
       });
 
       // Dispatch success event
@@ -1590,7 +1608,7 @@ class SwapServiceClass {
           amount,
           outputAmount: amount, // 1:1 wrapping
           txHash: wrapTx.hash,
-          xpReward: 50
+          xpReward
         }
       }));
 
@@ -1598,7 +1616,8 @@ class SwapServiceClass {
         success: true,
         message: `Successfully wrapped ${amount} SOMI to ${amount} WSOMI!`,
         txHash: wrapTx.hash,
-        outputAmount: amount
+        outputAmount: amount,
+        xpReward
       };
 
     } catch (error) {
@@ -1708,10 +1727,13 @@ class SwapServiceClass {
       }
 
       // Claim reward via backend (verifies tx on-chain, grants XP + stat)
+      const somiAmount = parseFloat(amount);
+      const xpReward = getSwapXpForSomiAmount(somiAmount);
       ProfileService.claimReward(unwrapTx.hash, 'unwrap', {
         amount: amount.toString(),
         fromToken: 'WSOMI',
-        toToken: 'SOMI'
+        toToken: 'SOMI',
+        somiAmount
       });
 
       // Dispatch success event
@@ -1721,7 +1743,8 @@ class SwapServiceClass {
           toToken: 'SOMI',
           amount,
           outputAmount: amount, // 1:1 unwrapping
-          txHash: unwrapTx.hash
+          txHash: unwrapTx.hash,
+          xpReward
         }
       }));
 
@@ -1729,7 +1752,8 @@ class SwapServiceClass {
         success: true,
         message: `Successfully unwrapped ${amount} WSOMI to ${amount} SOMI!`,
         txHash: unwrapTx.hash,
-        outputAmount: amount
+        outputAmount: amount,
+        xpReward
       };
 
     } catch (error) {
