@@ -620,9 +620,7 @@ class SwapServiceClass {
 
     // ── Approve whichever router will be used ──
     if (!isFromNative) {
-      const routerToApprove = isMultiHop
-        ? ethers.getAddress(SWAP_CONFIG.quickswap.swapRouter)
-        : ethers.getAddress(SWAP_CONFIG.feeSwapRouter);
+      const routerToApprove = ethers.getAddress(SWAP_CONFIG.feeSwapRouter);
       const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, signer);
       const currentAllowance = await tokenContract.allowance(userAddress, routerToApprove);
       if (currentAllowance < totalAmountIn) {
@@ -634,38 +632,27 @@ class SwapServiceClass {
     let swapTx;
     try {
       if (isMultiHop) {
-        // ── Multi-hop: QuickSwap SwapRouter exactInput directly ──
-        // FeeSwapRouter only supports single-hop, so we call QuickSwap directly.
-        // Platform fee is NOT charged on multi-hop routes.
-        const swapRouterAddress = ethers.getAddress(SWAP_CONFIG.quickswap.swapRouter);
-        const swapRouter = new ethers.Contract(swapRouterAddress, ALGEBRA_SWAP_ROUTER_ABI, signer);
-
+        // ── Multi-hop: ──
         // Algebra V4 path encoding:
         // tokenA (20 bytes) + deployer (20 bytes) + tokenB (20 bytes) [+ deployer + tokenC ...]
-        // Unlike Uniswap V3 (which uses uint24 fee tiers), Algebra V4 uses the deployer address
-        // between each token pair. On Somnia this is always the zero address.
+        // On Somnia the deployer is always the zero address.
         const deployerHex = '0000000000000000000000000000000000000000'; // 20 bytes, zero deployer
         const pathHex = routeQuote.routeAddresses.reduce((acc, addr, i) => {
           if (i === 0) return acc + addr.slice(2);
           return acc + deployerHex + addr.slice(2);
         }, '0x');
 
-        const exactInputParams = {
-          path: pathHex,
-          recipient: userAddress,
-          deadline,
-          amountIn: totalAmountIn,
-          amountOutMinimum: minAmountOut
-        };
+        const feeRouterAddress = ethers.getAddress(SWAP_CONFIG.feeSwapRouter);
+        const feeRouter = new ethers.Contract(feeRouterAddress, FEE_SWAP_ROUTER_ABI, signer);
 
         if (isFromNative) {
           if (isToNative) throw new Error('Cannot swap SOMI to SOMI');
-          swapTx = await swapRouter.exactInput(exactInputParams, { value: totalAmountIn });
+          swapTx = await feeRouter.swapNativeToTokenMultiHop(pathHex, deadline, minAmountOut, { value: totalAmountIn });
         } else {
-          swapTx = await swapRouter.exactInput(exactInputParams);
+          swapTx = await feeRouter.swapTokenToTokenMultiHop(pathHex, tokenInAddress, deadline, totalAmountIn, minAmountOut, isToNative);
         }
       } else {
-        // ── Single-hop: FeeSwapRouter (collects 2.5% platform fee) ──
+        // ── Single-hop:  ──
         const feeRouterAddress = ethers.getAddress(SWAP_CONFIG.feeSwapRouter);
         const feeRouter = new ethers.Contract(feeRouterAddress, FEE_SWAP_ROUTER_ABI, signer);
 
@@ -998,9 +985,7 @@ class SwapServiceClass {
           rate,
           priceImpact,
           fee: feeLabel,
-          // Platform fee is only charged on single-hop (FeeSwapRouter);
-          // multi-hop goes through QuickSwap directly — no platform fee.
-          platformFee: routeQuote.hops > 1 ? '0' : parseFloat(platformFee).toFixed(4),
+          platformFee: parseFloat(platformFee).toFixed(4),
           minimumReceived: parseFloat(minimumReceived).toFixed(6),
           route: routeText,
           routeSymbols: routeQuote.routeSymbols,

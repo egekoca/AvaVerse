@@ -982,8 +982,11 @@ export class SwapHandler {
         if (isWrap) {
           platformFeeEl.textContent = '0 (wrap/unwrap)';
         } else if (quote.hops > 1) {
-          // Multi-hop executed via QuickSwap directly — no platform fee
-          platformFeeEl.innerHTML = '0 <span style="color:rgba(255,255,255,0.4);font-size:0.85em;">(multi-hop, via QuickSwap)</span>';
+          // Multi-hop now goes through FeeSwapRouter — fee is charged
+          const pctMulti = settings.platformFee != null ? (settings.platformFee * 100).toFixed(2) : null;
+          platformFeeEl.textContent = pctMulti
+            ? `${quote.platformFee} ${fromToken} (${pctMulti}%)`
+            : `${quote.platformFee} ${fromToken}`;
         } else if (quote.platformFee && parseFloat(quote.platformFee) > 0) {
           const pct = settings.platformFee != null ? (settings.platformFee * 100).toFixed(2) : null;
           platformFeeEl.textContent = pct

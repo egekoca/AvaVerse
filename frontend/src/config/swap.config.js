@@ -23,7 +23,7 @@ export const SWAP_CONFIG = {
   },
 
   // FeeSwapRouter - proxy contract that collects 2.5% fee + swaps in a single TX
-  feeSwapRouter: '0xF29Ba4Ef6B755a7C65396be2fDF5ADF51536F755',
+  feeSwapRouter: '0x9614e7b5dEf94FA75708615aefa6cBC85C83e2D4',
   
   // Token addresses
   tokens: {
@@ -93,7 +93,7 @@ export const SWAP_CONFIG = {
   
   // Swap settings
   settings: {
-    slippageTolerance: 0.005, // 0.50% default slippage tolerance
+    slippageTolerance: 0.01, // 1.00% default slippage tolerance
     deadline: 600, // 10 minutes
     fee: 0.003, // 0.3% AMM swap fee (display only)
     platformFee: 0.025, // 2.5% platform fee deducted from input before swap
@@ -225,6 +225,8 @@ export default SWAP_CONFIG;
 // FeeSwapRouter ABI (proxy contract: fee + swap in a single TX)
 export const FEE_SWAP_ROUTER_ABI = [
   'function swapNativeToToken(address tokenOut, address deployer, uint256 deadline, uint256 amountOutMin, uint160 limitSqrtPrice) payable returns (uint256 amountOut)',
-  'function swapTokenToToken(address tokenIn, address tokenOut, address deployer, uint256 deadline, uint256 amountIn, uint256 amountOutMin, uint160 limitSqrtPrice, bool unwrapToNative) returns (uint256 amountOut)'
+  'function swapTokenToToken(address tokenIn, address tokenOut, address deployer, uint256 deadline, uint256 amountIn, uint256 amountOutMin, uint160 limitSqrtPrice, bool unwrapToNative) returns (uint256 amountOut)',
+  'function swapNativeToTokenMultiHop(bytes path, uint256 deadline, uint256 amountOutMin) payable returns (uint256 amountOut)',
+  'function swapTokenToTokenMultiHop(bytes path, address tokenIn, uint256 deadline, uint256 amountIn, uint256 amountOutMin, bool unwrapToNative) returns (uint256 amountOut)'
 ];
 
