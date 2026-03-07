@@ -204,20 +204,16 @@ export class Player {
       }
     }
 
-    // Text style
+    // Text style — subtle glow in costume color (red = red glow, cyan = cyan glow, etc.)
     context.font = 'bold 60px "Orbitron", sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-
-    // Glow effect - enhance red color for better visibility
-    // For red colors, use pure red for shadow to avoid pink tint
     const shadowColor = color.toLowerCase() === '#ff0022' || color.toLowerCase() === '#ff0000'
-      ? '#ff0000' // Pure red shadow for red text
+      ? '#ff0000'
       : color;
-
     context.shadowColor = shadowColor;
-    context.shadowBlur = 10; // Subtle glow (reduced from 25 to avoid excessive brightness)
-    context.fillStyle = color; // Use original color for fill
+    context.shadowBlur = 8;
+    context.fillStyle = color;
 
     // Draw text so badge+text block is centered: text center = content start + badge + gap + half text
     const textCenterX = hasBadge
