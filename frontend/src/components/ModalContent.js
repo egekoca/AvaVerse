@@ -52,6 +52,8 @@ export async function generateSwapContent(walletAddress = null) {
   const fromIsTestnet = fromTokenInfo.network === 'testnet';
   const toIsTestnet = toTokenInfo.network === 'testnet';
 
+  const settings = SWAP_CONFIG.settings;
+
   return `
     <style>
       .swap-container {
