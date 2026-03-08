@@ -23,7 +23,7 @@ export const SWAP_CONFIG = {
   },
 
   // FeeSwapRouter - proxy contract that collects 2.5% fee + swaps in a single TX
-  feeSwapRouter: '0x9614e7b5dEf94FA75708615aefa6cBC85C83e2D4',
+  feeSwapRouter: '0xD6a461F2042CEC8FdEAB30cDF3F8a108E4e7C40B',
   
   // Token addresses
   tokens: {

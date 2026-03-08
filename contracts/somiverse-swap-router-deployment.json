@@ -1,9 +1,9 @@
 {
   "network": "Somnia Mainnet",
   "chainId": 5031,
-  "contractAddress": "0x9614e7b5dEf94FA75708615aefa6cBC85C83e2D4",
-  "deployedAt": "2026-03-07T15:18:20.904Z",
-  "deployer": "0x6463cF50bCc7e05de6e645e986E1ab837175b180",
+  "contractAddress": "0xD6a461F2042CEC8FdEAB30cDF3F8a108E4e7C40B",
+  "deployedAt": "2026-03-08T14:41:41.002Z",
+  "deployer": "0xd725f868484A8EBc245ee2B98CDaE681998dc5f8",
   "constructorArgs": {
     "router": "0x1582f6f3D26658F7208A799Be46e34b1f366CE44",
     "wsomi": "0x046EDe9564A72571df6F5e44d0405360c0f4dCab",

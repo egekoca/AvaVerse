@@ -9,7 +9,7 @@
  */
 const { ethers } = require('hardhat');
 
-const CONTRACT = '0x9614e7b5dEf94FA75708615aefa6cBC85C83e2D4';
+const CONTRACT = '0xD6a461F2042CEC8FdEAB30cDF3F8a108E4e7C40B';
 const TOKEN    = process.env.TOKEN; // optional: ERC-20 address
 
 const ERC20_ABI = [
