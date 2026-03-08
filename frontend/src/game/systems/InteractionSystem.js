@@ -94,9 +94,9 @@ export class InteractionSystem {
     // Require wallet for building transactions
     const walletAddr = this.walletAddress || (this.modal && this.modal.walletAddress) || null;
     if (needsWallet && !walletAddr) {
-      NotificationManager.showMessage('Connect your wallet to use this building.', 'warning');
+      NotificationManager.showNotificationBar('Connect your wallet to use this building.', 'warning');
       window.dispatchEvent(new CustomEvent('requestWalletConnect'));
-      return true;
+      return false; // No modal opened — do not disable game input
     }
 
     // Require Somnia Mainnet for all building actions (transactions must run on Somnia only)
@@ -105,8 +105,8 @@ export class InteractionSystem {
         await ensureSomniaMainnet();
       } catch (err) {
         const msg = err?.message || 'Please switch to Somnia Mainnet in your wallet.';
-        NotificationManager.showMessage(msg, 'warning');
-        return true;
+        NotificationManager.showNotificationBar(msg, 'warning');
+        return false; // No modal opened — do not disable game input
       }
     }
 

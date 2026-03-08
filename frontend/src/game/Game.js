@@ -112,8 +112,8 @@ export class Game {
     this.interactionSystem.setBuildings(this.worldManager.getBuildings());
 
     // Action button click handler
-    this.actionButton.onClick = () => {
-      if (this.interactionSystem.interact()) {
+    this.actionButton.onClick = async () => {
+      if (await this.interactionSystem.interact()) {
         this.inputSystem.disable();
       }
     };
