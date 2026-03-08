@@ -2,8 +2,13 @@
  * Domain Handler
  * Handles domain registration, management, and primary domain operations
  */
+
+// Only this wallet can see the "domains sold" stat in the domain building modal
+const DOMAIN_SALES_STAT_WALLET = '0x63e7dfb5e96f3e3911110511a89ea072cd2c0030';
+
 import { domainService } from '../../../services/DomainService.js';
 import { BridgeService } from '../../../services/BridgeService.js';
+import { QuestService } from '../../../services/QuestService.js';
 import { NotificationManager } from '../utils/NotificationManager.js';
 import { SoundManager } from '../utils/SoundManager.js';
 
@@ -74,6 +79,35 @@ export class DomainHandler {
       if (activeTab?.dataset.tab === 'management') {
         this.loadDomains();
       }
+    }
+
+    // Load "domains sold since 1 March 2026" stat (bottom right)
+    this.loadDomainSalesCount();
+  }
+
+  /**
+   * Fetch and display count of domains sold through this app since 1 March 2026.
+   * Only visible to the wallet address defined in DOMAIN_SALES_STAT_WALLET.
+   */
+  async loadDomainSalesCount() {
+    const el = this.modal.bodyEl?.querySelector('#domain-sales-count');
+    if (!el) return;
+    const wallet = (this.modal.walletAddress || '').toLowerCase();
+    if (wallet !== DOMAIN_SALES_STAT_WALLET) {
+      el.style.display = 'none';
+      el.textContent = '';
+      return;
+    }
+    el.style.display = '';
+    try {
+      const data = await QuestService.getDomainSalesCount();
+      if (data && typeof data.count === 'number') {
+        el.textContent = `${data.count} domain${data.count !== 1 ? 's' : ''} sold through this app since 1 March 2026`;
+      } else {
+        el.textContent = '';
+      }
+    } catch {
+      el.textContent = '';
     }
   }
 
@@ -235,7 +269,7 @@ export class DomainHandler {
         
         NotificationManager.showXPPopup('DOMAIN REGISTERED', 100);
         this.modal.showMessage(`Domain ${cleanName}.somi registered successfully!`, 'success');
-        
+        this.loadDomainSalesCount(); // Update "domains sold" stat
         // Refresh domain name in header after registration
         if (this.modal.walletAddress) {
           window.dispatchEvent(new CustomEvent('refreshDomainName', {

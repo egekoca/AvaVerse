@@ -180,10 +180,10 @@ export class Player {
     const badgeSize = 60;
     const badgeGap = 15; // Gap between badge and text
 
-    // Calculate canvas dimensions with padding
-    const padding = 40; // 20px padding on each side
-    const badgeWidth = hasBadge ? (badgeSize + badgeGap) : 0;
-    const canvasWidth = Math.max(512, Math.ceil(textWidth + badgeWidth) + padding);
+    // Canvas width: no limit — ensure full badge + text + padding so badge is never clipped
+    const padding = 40;
+    const contentWidth = hasBadge ? (badgeSize + badgeGap + textWidth) : textWidth;
+    const canvasWidth = Math.max(512, Math.ceil(contentWidth) + padding);
     const canvasHeight = 128;
 
     // Create canvas for text
@@ -192,12 +192,11 @@ export class Player {
     canvas.width = canvasWidth;
     canvas.height = canvasHeight;
 
-    // Load and draw badge if player has it
+    // Draw badge (if any) and text so the whole block is centered — badge fully visible
     if (hasBadge) {
       try {
         const badgeImg = await this.loadImage('/badge.webp');
-        // Draw badge on the left side, vertically centered
-        const badgeX = (canvasWidth / 2) - (textWidth / 2) - badgeGap - badgeSize;
+        const badgeX = (canvasWidth - contentWidth) / 2;
         const badgeY = (canvasHeight / 2) - (badgeSize / 2);
         context.drawImage(badgeImg, badgeX, badgeY, badgeSize, badgeSize);
       } catch (err) {
@@ -205,23 +204,22 @@ export class Player {
       }
     }
 
-    // Text style
+    // Text style — subtle glow in costume color (red = red glow, cyan = cyan glow, etc.)
     context.font = 'bold 60px "Orbitron", sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-
-    // Glow effect - enhance red color for better visibility
-    // For red colors, use pure red for shadow to avoid pink tint
     const shadowColor = color.toLowerCase() === '#ff0022' || color.toLowerCase() === '#ff0000'
-      ? '#ff0000' // Pure red shadow for red text
+      ? '#ff0000'
       : color;
-
     context.shadowColor = shadowColor;
-    context.shadowBlur = 25; // Slightly increased blur for stronger glow
-    context.fillStyle = color; // Use original color for fill
+    context.shadowBlur = 8;
+    context.fillStyle = color;
 
-    // Draw text centered in canvas
-    context.fillText(text, canvasWidth / 2, canvasHeight / 2);
+    // Draw text so badge+text block is centered: text center = content start + badge + gap + half text
+    const textCenterX = hasBadge
+      ? (canvasWidth - contentWidth) / 2 + badgeSize + badgeGap + textWidth / 2
+      : canvasWidth / 2;
+    context.fillText(text, textCenterX, canvasHeight / 2);
 
     // Create sprite
     const texture = new THREE.CanvasTexture(canvas);

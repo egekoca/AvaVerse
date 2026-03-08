@@ -429,7 +429,17 @@ export class GameHandler {
     async function loadCoinLeaderboard(period) {
       if (!leaderboardListEl) return;
       leaderboardListEl.innerHTML = 'Loading…';
-      if (lbRangeEl) lbRangeEl.textContent = period === 'daily' ? 'Last 24h' : period === 'weekly' ? 'Last 7 days' : 'All time';
+      if (lbRangeEl) {
+        if (period === 'daily') {
+          const now = new Date();
+          const d = now.getUTCDate();
+          const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][now.getUTCMonth()];
+          const y = now.getUTCFullYear();
+          lbRangeEl.textContent = `${d} ${m} ${y} (UTC)`;
+        } else {
+          lbRangeEl.textContent = period === 'weekly' ? 'Last 7 days' : 'All time';
+        }
+      }
       try {
         let currentAddr = null;
         try {
@@ -437,11 +447,19 @@ export class GameHandler {
           const u = AuthService.getUser();
           if (u && u.wallet_address) currentAddr = String(u.wallet_address).toLowerCase();
         } catch (err) {}
-        const { entries = [], me } = await COINFLIP_SERVICE.getLeaderboard({
+        const res = await COINFLIP_SERVICE.getLeaderboard({
           period,
           limit: 10,
           me: currentAddr || undefined,
         });
+        const entries = res.entries ?? [];
+        const me = res.me;
+
+        // Ignore stale response when user switched tab before request completed
+        const container = leaderboardListEl.closest('.voidrun-leaderboard');
+        const activePeriod = container?.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod ?? 'all';
+        if (activePeriod !== period) return;
+
         const rows = (entries || []).map((e) => {
           const displayName = (e.domainName && String(e.domainName).trim())
             ? `${String(e.domainName).trim()}.somi`
@@ -839,8 +857,8 @@ export class GameHandler {
                 coinImage.src = resultUpper === 'HEADS' ? '/heads.webp' : '/tails.webp';
                 console.log('Win - Result:', result, 'Image:', coinImage.src);
               }
-              // XP is now granted server-side in coinflip resolve
-              NotificationManager.showXPPopup('COIN FLIP WIN', 30, '#ffaa00');
+              // XP is now granted server-side in coinflip resolve (100 XP on win)
+              NotificationManager.showXPPopup('COIN FLIP WIN', 100, '#ffaa00');
               const payoutWei = BigInt(resolveData.payoutAmount);
               const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
               const betSomi = Number(ethers.formatEther(betWei));
@@ -882,8 +900,8 @@ export class GameHandler {
               console.log('Loss - Result:', result, 'Image:', coinImage.src);
             }
             SoundManager.playDeathSound();
-            // XP is now granted server-side in coinflip resolve
-            NotificationManager.showXPPopup('COIN FLIP', 10, '#ffaa00');
+            // XP is now granted server-side in coinflip resolve (50 XP on loss)
+            NotificationManager.showXPPopup('COIN FLIP', 50, '#ffaa00');
             const lossSomi = -Number(ethers.formatEther(betWei));
             await this.refreshGameHouseBalanceWithDelta(lossSomi);
             const coinLbPeriod = this.modal.bodyEl.querySelector('.voidrun-lb-tab.active')?.dataset?.coinLbPeriod || 'all';

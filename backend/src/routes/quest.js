@@ -33,4 +33,7 @@ router.get('/game-play/:address', questGetLimiter, validateWalletAddress, QuestC
 // Get user activities (recent quest activities / game plays)
 router.get('/activities/:address', questGetLimiter, validateWalletAddress, QuestController.getUserActivities);
 
+// Public: domains sold through this app since 1 March 2026 (for domain building modal)
+router.get('/domain-sales-count', questGetLimiter, QuestController.getDomainSalesCount);
+
 export { router as questRoutes };

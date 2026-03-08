@@ -52,6 +52,8 @@ export async function generateSwapContent(walletAddress = null) {
   const fromIsTestnet = fromTokenInfo.network === 'testnet';
   const toIsTestnet = toTokenInfo.network === 'testnet';
 
+  const settings = SWAP_CONFIG.settings;
+
   return `
     <style>
       .swap-container {
@@ -323,9 +325,133 @@ export async function generateSwapContent(walletAddress = null) {
         color: var(--theme-color);
         font-weight: 700;
       }
+      /* ── USD Value display ── */
+      .swap-usd-value {
+        font-family: 'Courier New', monospace;
+        font-size: 0.82em;
+        color: rgba(255,255,255,0.4);
+        margin-top: 2px;
+        min-height: 1em;
+        transition: color 0.2s;
+      }
+      .swap-usd-value.has-value {
+        color: rgba(255,255,255,0.55);
+      }
+      /* ── Slippage Settings ── */
+      .swap-slippage-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        background: rgba(0,0,0,0.25);
+        border: 1px solid rgba(var(--theme-rgb), 0.2);
+        border-radius: 8px;
+      }
+      .swap-slippage-label {
+        font-family: 'Courier New', monospace;
+        font-size: 0.8em;
+        color: rgba(255,255,255,0.6);
+        white-space: nowrap;
+      }
+      .slippage-options {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .slippage-preset-btn {
+        background: rgba(255,255,255,0.07);
+        border: 1px solid rgba(255,255,255,0.15);
+        color: rgba(255,255,255,0.7);
+        padding: 3px 9px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-family: 'Courier New', monospace;
+        font-size: 0.78em;
+        transition: all 0.2s;
+        white-space: nowrap;
+      }
+      .slippage-preset-btn:hover {
+        background: rgba(var(--theme-rgb), 0.15);
+        border-color: rgba(var(--theme-rgb), 0.4);
+        color: var(--theme-color);
+      }
+      .slippage-preset-btn.active {
+        background: rgba(var(--theme-rgb), 0.2);
+        border-color: rgba(var(--theme-rgb), 0.6);
+        color: var(--theme-color);
+        font-weight: 700;
+      }
+      .slippage-custom-wrap {
+        display: flex;
+        align-items: center;
+        background: rgba(255,255,255,0.07);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 10px;
+        padding: 2px 6px;
+        transition: border-color 0.2s;
+      }
+      .slippage-custom-wrap:focus-within {
+        border-color: rgba(var(--theme-rgb), 0.6);
+      }
+      .slippage-custom-wrap.active {
+        border-color: rgba(var(--theme-rgb), 0.6);
+        background: rgba(var(--theme-rgb), 0.15);
+      }
+      #custom-slippage-input {
+        background: transparent;
+        border: none;
+        outline: none;
+        color: rgba(255,255,255,0.9);
+        font-family: 'Courier New', monospace;
+        font-size: 0.78em;
+        width: 48px;
+        text-align: right;
+        -moz-appearance: textfield;
+      }
+      #custom-slippage-input::-webkit-outer-spin-button,
+      #custom-slippage-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+      #custom-slippage-input::placeholder { color: rgba(255,255,255,0.35); }
+      .slippage-pct-symbol {
+        color: rgba(255,255,255,0.5);
+        font-family: 'Courier New', monospace;
+        font-size: 0.78em;
+        padding-left: 2px;
+      }
+      /* ── Route pill ── */
+      .route-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.82em;
+        color: rgba(255,255,255,0.9);
+      }
+      .route-pill .hop {
+        background: rgba(255,255,255,0.08);
+        border-radius: 6px;
+        padding: 1px 6px;
+      }
+      .route-pill .arrow {
+        color: rgba(var(--theme-rgb), 0.8);
+        font-size: 0.85em;
+      }
     </style>
 
     <div class="swap-container">
+      <!-- Slippage Settings Row -->
+      <div class="swap-slippage-row">
+        <span class="swap-slippage-label">Slippage</span>
+        <div class="slippage-options">
+          <button class="slippage-preset-btn${Math.abs(settings.slippageTolerance - 0.001) < 0.0001 ? ' active' : ''}" data-slippage="0.001">0.1%</button>
+          <button class="slippage-preset-btn${Math.abs(settings.slippageTolerance - 0.005) < 0.0001 ? ' active' : ''}" data-slippage="0.005">0.5%</button>
+          <button class="slippage-preset-btn${Math.abs(settings.slippageTolerance - 0.01) < 0.0001 ? ' active' : ''}" data-slippage="0.01">1%</button>
+          <button class="slippage-preset-btn${Math.abs(settings.slippageTolerance - 0.02) < 0.0001 ? ' active' : ''}" data-slippage="0.02">2%</button>
+          <div class="slippage-custom-wrap" id="slippage-custom-wrap">
+            <input type="number" id="custom-slippage-input" placeholder="Custom" min="0.01" max="50" step="0.1" />
+            <span class="slippage-pct-symbol">%</span>
+          </div>
+        </div>
+      </div>
       <div class="swap-box from-box">
         <div class="swap-header">
           <span class="swap-label">FROM</span>
@@ -345,6 +471,7 @@ export async function generateSwapContent(walletAddress = null) {
           <div class="swap-amount-top">
             <input type="number" class="swap-amount-input" id="from-amount" value="0" step="any" min="0" placeholder="0" />
           </div>
+          <div id="from-usd-value" class="swap-usd-value"></div>
           <div class="swap-percent">
             <button class="swap-percent-btn" data-percent="25">25%</button>
             <button class="swap-percent-btn" data-percent="50">50%</button>
@@ -377,6 +504,7 @@ export async function generateSwapContent(walletAddress = null) {
           <div class="swap-amount-top">
             <div class="swap-amount-input" id="to-amount" style="pointer-events: none; opacity: 0.7; font-size: 2.2em; font-weight: 700; color: #fff; font-family: 'Courier New', monospace;">0</div>
           </div>
+          <div id="to-usd-value" class="swap-usd-value"></div>
         </div>
       </div>
 
@@ -390,20 +518,36 @@ export async function generateSwapContent(walletAddress = null) {
           <span id="price-impact" class="text-green">--</span>
         </div>
         <div class="detail-row">
-          <span>Fee</span>
-          <span id="swap-fee">0.3%</span>
+          <span>Liquidity Provider Fee</span>
+          <span id="swap-fee">--</span>
+        </div>
+        <div class="detail-row">
+          <span>Platform Fee</span>
+          <span id="platform-fee">--</span>
+        </div>
+        <div class="detail-row">
+          <span>Minimum Received</span>
+          <span id="min-received">--</span>
+        </div>
+        <div class="detail-row">
+          <span>Route</span>
+          <span id="swap-route" class="route-pill">--</span>
+        </div>
+        <div class="detail-row">
+          <span>Slippage Tolerance</span>
+          <span id="slippage-tolerance">${(settings.slippageTolerance * 100).toFixed(2)}%</span>
         </div>
         <div class="detail-row highlight">
           <span>XP Reward</span>
-          <span class="text-neon" id="swap-xp-reward">--</span>
+          <span class="text-neon" id="quote-xp-reward">—</span>
         </div>
       </div>
 
       <div class="swap-xp-summary">
         <div class="swap-xp-summary-left">
           <span class="swap-xp-summary-label">XP Reward</span>
-          <span class="text-neon" id="swap-xp-reward">+50 XP</span>
-          <span class="swap-xp-range-badge" id="swap-xp-range-badge">8.01–10 SOMI</span>
+          <span class="text-neon" id="swap-xp-reward">75 XP</span>
+          <span class="swap-xp-range-badge" id="swap-xp-range-badge">if 10+ SOMI</span>
         </div>
         <button class="swap-xp-info-btn" id="swap-show-xp-table-btn" type="button" aria-label="Show XP table" title="Show XP table">i</button>
       </div>
@@ -1330,6 +1474,14 @@ export async function generateDomainContent(walletAddress = null) {
         font-weight: bold;
         font-family: 'Courier New', monospace;
       }
+      .domain-stats-footer {
+        margin-top: auto;
+        padding-top: 12px;
+        text-align: right;
+        font-size: 0.75em;
+        color: rgba(255, 255, 255, 0.45);
+        font-family: 'Courier New', monospace;
+      }
     </style>
 
     <div class="domain-container">
@@ -1426,6 +1578,10 @@ export async function generateDomainContent(walletAddress = null) {
             ${isConnected ? 'Loading domains...' : 'Please connect your wallet to view your domains'}
           </div>
         </div>
+      </div>
+
+      <div id="domain-sales-count" class="domain-stats-footer" aria-live="polite">
+        Loading…
       </div>
     </div>
   `;

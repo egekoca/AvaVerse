@@ -1012,9 +1012,10 @@ body {
   text-align: center;
   margin-bottom: 2px;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.25;
+  overflow: visible;
 }
 
 .leaderboard-podium-1st .leaderboard-podium-name {
@@ -1067,6 +1068,32 @@ body {
   width: 1.1rem;
   height: 1.1rem;
   margin-right: 6px;
+}
+
+/* Costume hexagon icons (Sovereign) next to name — same order as My Profile, side by side */
+.leaderboard-costume-hexagons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.leaderboard-costume-hexagon {
+  width: 12px;
+  height: 14px;
+  display: inline-block;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  flex-shrink: 0;
+}
+
+.leaderboard-podium-name .leaderboard-costume-hexagons {
+  margin-right: 5px;
+}
+
+.leaderboard-podium-name .leaderboard-costume-hexagon {
+  width: 14px;
+  height: 16px;
 }
 
 /* Your position row when not in top 15 */

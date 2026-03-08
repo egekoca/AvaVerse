@@ -288,7 +288,7 @@ export async function resolve(req, res) {
         const user = await User.findByAddress(game.playerAddress);
         if (user) {
           await user.updateStat('gamesPlayed', 1);
-          await user.addXP(30);
+          await user.addXP(100);
           updatedUser = user;
         }
       } catch (e) {
@@ -302,7 +302,7 @@ export async function resolve(req, res) {
         gameSeed,
         deadline,
         serverSignature,
-        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 30 }),
+        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 100 }),
       });
     } else {
       let serverSignature = '0x';
@@ -352,7 +352,7 @@ export async function resolve(req, res) {
         const user = await User.findByAddress(game.playerAddress);
         if (user) {
           await user.updateStat('gamesPlayed', 1);
-          await user.addXP(10);
+          await user.addXP(50);
           updatedUser = user;
         }
       } catch (e) {
@@ -365,7 +365,7 @@ export async function resolve(req, res) {
         gameSeed,
         deadline,
         serverSignature,
-        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 10 }),
+        ...(updatedUser && { xp: updatedUser.xp, level: updatedUser.level, stats: updatedUser.stats, xpGranted: 50 }),
       });
     }
   } catch (error) {
@@ -580,11 +580,23 @@ export async function getPotLimits(req, res) {
   }
 }
 
-/** Return start timestamp (ms) for period filter. coinflip_results.created_at is in ms. */
-function getCoinflipPeriodStart(period) {
-  const now = Date.now();
-  if (period === 'daily') return now - 24 * 60 * 60 * 1000;
-  if (period === 'weekly') return now - 7 * 24 * 60 * 60 * 1000;
+/** Return { startMs, endMs?, rangeLabel } for period filter. coinflip_results.created_at is in ms. Daily = calendar day UTC. */
+function getCoinflipPeriodFilter(period) {
+  const now = new Date();
+  if (period === 'daily') {
+    const y = now.getUTCFullYear();
+    const m = now.getUTCMonth();
+    const d = now.getUTCDate();
+    const startMs = Date.UTC(y, m, d);
+    const endMs = Date.UTC(y, m, d + 1);
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const rangeLabel = `${d} ${months[m]} ${y} (UTC)`;
+    return { startMs, endMs, rangeLabel };
+  }
+  if (period === 'weekly') {
+    const startMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return { startMs, rangeLabel: 'Last 7 days' };
+  }
   return null;
 }
 
@@ -598,13 +610,11 @@ export async function getLeaderboard(req, res) {
     const limit = Math.min(Number(req.query.limit) || 50, 100);
     const rawPeriod = (req.query.period || 'all').toLowerCase();
     const period = ['daily', 'weekly'].includes(rawPeriod) ? rawPeriod : 'all';
-    const startMs = getCoinflipPeriodStart(period);
-    const rangeLabel =
-      period === 'daily'
-        ? 'Last 24h'
-        : period === 'weekly'
-          ? 'Last 7 days'
-          : 'All time';
+    const pf = getCoinflipPeriodFilter(period);
+    const rangeLabel = pf ? pf.rangeLabel : 'All time';
+    if (process.env.NODE_ENV !== 'production' && pf) {
+      console.log('[Coinflip] Leaderboard period=', period, 'filter startMs=', pf.startMs, 'endMs=', pf.endMs ?? '(none)');
+    }
 
     if (!USE_SUPABASE || !supabase) {
       return res.json({ entries: [], total: 0, period, rangeLabel });
@@ -615,7 +625,10 @@ export async function getLeaderboard(req, res) {
       .select('player_address, bet_amount, payout_amount, created_at')
       .order('created_at', { ascending: false })
       .limit(5000);
-    if (startMs != null) query = query.gte('created_at', startMs);
+    if (pf) {
+      query = query.gte('created_at', pf.startMs);
+      if (pf.endMs != null) query = query.lt('created_at', pf.endMs);
+    }
 
     const { data: rows, error } = await query;
     if (error) {

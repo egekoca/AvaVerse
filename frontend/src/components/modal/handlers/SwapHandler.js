@@ -100,19 +100,36 @@ export class SwapHandler {
     if (fromAmountInput) {
       this.quoteTimeout = null;
       this.inputHandler = () => {
-        // Clear previous timeout
+        const amt = fromAmountInput.value?.trim();
+        const num = parseFloat(amt);
+        const fromBtn = this.modal.bodyEl.querySelector('#swap-from-btn');
+        const toBtn = this.modal.bodyEl.querySelector('#swap-to-btn');
+        const fromToken = fromBtn?.dataset?.token || fromBtn?.querySelector('[data-token-symbol]')?.textContent?.trim() || 'SOMI';
+        const toToken = toBtn?.dataset?.token || toBtn?.querySelector('[data-token-symbol]')?.textContent?.trim() || 'WSOMI';
+        if (!amt || isNaN(num) || num <= 0) {
+          this.setXpDisplayEmpty();
+        } else if (fromToken === 'SOMI' || fromToken === 'WSOMI') {
+          this.setXpDisplayFromSomiAmount(num);
+        }
         if (this.quoteTimeout) clearTimeout(this.quoteTimeout);
-        // Debounce: wait 500ms after user stops typing
-        this.quoteTimeout = setTimeout(() => {
-          this.handleQuote();
-        }, 500);
+        this.quoteTimeout = setTimeout(() => this.handleQuote(), 500);
       };
       this.changeHandler = () => {
         if (this.quoteTimeout) clearTimeout(this.quoteTimeout);
         this.handleQuote();
       };
+      this.focusHandler = () => {
+        if (fromAmountInput.value === '0') fromAmountInput.value = '';
+      };
+      this.blurHandler = () => {
+        if (fromAmountInput.value === '' || fromAmountInput.value === null) {
+          fromAmountInput.value = '0';
+        }
+      };
       fromAmountInput.addEventListener('input', this.inputHandler);
       fromAmountInput.addEventListener('change', this.changeHandler);
+      fromAmountInput.addEventListener('focus', this.focusHandler);
+      fromAmountInput.addEventListener('blur', this.blurHandler);
     }
 
     // Switch tokens button
@@ -133,6 +150,9 @@ export class SwapHandler {
       this.percentHandlers.push({ btn, handler });
       btn.addEventListener('click', handler);
     });
+
+    // Slippage settings
+    this.initSlippageSettings();
 
     // Show XP table toggle (i button)
     const showXpTableBtn = this.modal.bodyEl.querySelector('#swap-show-xp-table-btn');
@@ -171,8 +191,12 @@ export class SwapHandler {
     if (fromAmountInput && this.inputHandler) {
       fromAmountInput.removeEventListener('input', this.inputHandler);
       fromAmountInput.removeEventListener('change', this.changeHandler);
+      fromAmountInput.removeEventListener('focus', this.focusHandler);
+      fromAmountInput.removeEventListener('blur', this.blurHandler);
       this.inputHandler = null;
       this.changeHandler = null;
+      this.focusHandler = null;
+      this.blurHandler = null;
     }
 
     // Remove switch button listener
@@ -195,6 +219,87 @@ export class SwapHandler {
     if (showXpTableBtn && this.xpTableToggleHandler) {
       showXpTableBtn.removeEventListener('click', this.xpTableToggleHandler);
       this.xpTableToggleHandler = null;
+    }
+  }
+
+  /**
+   * Set XP reward display when no amount entered: show max tier hint (75 XP if 10+ SOMI).
+   */
+  setXpDisplayEmpty() {
+    const xpRewardEl = this.modal.bodyEl?.querySelector('#swap-xp-reward');
+    const xpRangeEl = this.modal.bodyEl?.querySelector('#swap-xp-range-badge');
+    const quoteXpEl = this.modal.bodyEl?.querySelector('#quote-xp-reward');
+    if (xpRewardEl) xpRewardEl.textContent = '75 XP';
+    if (xpRangeEl) xpRangeEl.textContent = 'if 10+ SOMI';
+    if (quoteXpEl) quoteXpEl.textContent = '75 XP';
+  }
+
+  /**
+   * Update XP reward display from SOMI-equivalent amount (used on input and after quote).
+   * @param {number} somiAmount - Transaction size in SOMI terms
+   */
+  setXpDisplayFromSomiAmount(somiAmount) {
+    const xpReward = getSwapXpForSomiAmount(somiAmount);
+    const label =
+      somiAmount <= 2 ? '0–2 SOMI' :
+      somiAmount <= 4 ? '2.01–4 SOMI' :
+      somiAmount <= 6 ? '4.01–6 SOMI' :
+      somiAmount <= 8 ? '6.01–8 SOMI' :
+      somiAmount <= 10 ? '8.01–10 SOMI' :
+      '10+ SOMI';
+    const xpRewardEl = this.modal.bodyEl?.querySelector('#swap-xp-reward');
+    const xpRangeEl = this.modal.bodyEl?.querySelector('#swap-xp-range-badge');
+    const quoteXpEl = this.modal.bodyEl?.querySelector('#quote-xp-reward');
+    const xpText = `+${xpReward} XP`;
+    if (xpRewardEl) xpRewardEl.textContent = xpText;
+    if (xpRangeEl) xpRangeEl.textContent = label;
+    if (quoteXpEl) quoteXpEl.textContent = xpText;
+  }
+
+  /**
+   * Initialize slippage preset buttons and custom input.
+   * Updates SWAP_CONFIG.settings.slippageTolerance and refreshes the quote.
+   */
+  initSlippageSettings() {
+    const presetBtns = this.modal.bodyEl.querySelectorAll('.slippage-preset-btn');
+    const customInput = this.modal.bodyEl.querySelector('#custom-slippage-input');
+    const customWrap = this.modal.bodyEl.querySelector('#slippage-custom-wrap');
+
+    const setSlippage = (value) => {
+      SWAP_CONFIG.settings.slippageTolerance = value;
+
+      // Update preset active states
+      presetBtns.forEach(btn => {
+        const btnVal = parseFloat(btn.dataset.slippage);
+        btn.classList.toggle('active', Math.abs(btnVal - value) < 0.00001);
+      });
+
+      // Update custom input highlight
+      const matchesPreset = Array.from(presetBtns).some(b => Math.abs(parseFloat(b.dataset.slippage) - value) < 0.00001);
+      if (customWrap) customWrap.classList.toggle('active', !matchesPreset);
+
+      // Update displayed slippage in quote-info
+      const slippageEl = this.modal.bodyEl.querySelector('#slippage-tolerance');
+      if (slippageEl) slippageEl.textContent = `${(value * 100).toFixed(2)}%`;
+
+      // Re-fetch quote with new slippage
+      this.handleQuote();
+    };
+
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (customInput) customInput.value = '';
+        setSlippage(parseFloat(btn.dataset.slippage));
+      });
+    });
+
+    if (customInput) {
+      customInput.addEventListener('input', () => {
+        const raw = parseFloat(customInput.value);
+        if (!isNaN(raw) && raw > 0 && raw <= 50) {
+          setSlippage(raw / 100);
+        }
+      });
     }
   }
 
@@ -844,19 +949,16 @@ export class SwapHandler {
     const swapBtn = this.modal.bodyEl.querySelector('#swap-btn');
     const quoteInfo = this.modal.bodyEl.querySelector('#quote-info');
 
-    const setXpDefaults = () => {
-      const xpRewardEl = this.modal.bodyEl.querySelector('#swap-xp-reward');
-      const xpRangeEl = this.modal.bodyEl.querySelector('#swap-xp-range-badge');
-      if (xpRewardEl) xpRewardEl.textContent = '+50 XP';
-      if (xpRangeEl) xpRangeEl.textContent = '8.01–10 SOMI';
-    };
-
     // Validate input
     if (!amount || parseFloat(amount) <= 0 || fromToken === toToken) {
       if (toAmountInput) toAmountInput.textContent = '0'; // to-amount is a div, use textContent
       if (quoteInfo) quoteInfo.classList.add('hidden');
       if (swapBtn && this.modal.walletAddress) swapBtn.disabled = true;
-      setXpDefaults();
+      const fromUsdEl = this.modal.bodyEl.querySelector('#from-usd-value');
+      const toUsdEl   = this.modal.bodyEl.querySelector('#to-usd-value');
+      if (fromUsdEl) { fromUsdEl.textContent = ''; fromUsdEl.classList.remove('has-value'); }
+      if (toUsdEl)   { toUsdEl.textContent   = ''; toUsdEl.classList.remove('has-value'); }
+      this.setXpDisplayEmpty();
       return;
     }
 
@@ -867,6 +969,7 @@ export class SwapHandler {
       if ((fromToken === 'SOMI' && toToken === 'WSOMI') || (fromToken === 'WSOMI' && toToken === 'SOMI')) {
         // 1:1 wrapping/unwrapping - output is same as input
         const inputAmountNum = parseFloat(amount);
+        const slippageTolerance = SWAP_CONFIG.settings?.slippageTolerance ?? 0;
         quote = {
           fromToken,
           toToken,
@@ -875,6 +978,8 @@ export class SwapHandler {
           rate: '1.0',
           priceImpact: '< 0.01%',
           fee: '0',
+          minimumReceived: (inputAmountNum * (1 - slippageTolerance)).toFixed(6),
+          route: `${fromToken} -> ${toToken}`,
           estimated: false
         };
       } else {
@@ -899,6 +1004,10 @@ export class SwapHandler {
       const rateEl = this.modal.bodyEl.querySelector('#swap-rate');
       const impactEl = this.modal.bodyEl.querySelector('#price-impact');
       const feeEl = this.modal.bodyEl.querySelector('#swap-fee');
+      const platformFeeEl = this.modal.bodyEl.querySelector('#platform-fee');
+      const minReceivedEl = this.modal.bodyEl.querySelector('#min-received');
+      const routeEl = this.modal.bodyEl.querySelector('#swap-route');
+      const slippageEl = this.modal.bodyEl.querySelector('#slippage-tolerance');
 
       if (rateEl) {
         let rateText = `1 ${fromToken} = ${quote.rate} ${toToken}`;
@@ -907,36 +1016,182 @@ export class SwapHandler {
         }
         rateEl.innerHTML = rateText;
       }
+      if (impactEl) {
+        const impactNum = parseFloat(quote.priceImpact);
+        impactEl.textContent = quote.priceImpact;
+        impactEl.style.color = '';
+        if (!isNaN(impactNum)) {
+          if (impactNum < -20)      impactEl.style.color = '#ff4d4d';
+          else if (impactNum < -5) impactEl.style.color = '#ffaa00';
+        }
+      }
+
+      // Liquidity provider fee (AMM)
       if (impactEl) impactEl.textContent = quote.priceImpact;
-      // Update XP reward (SOMI-equivalent tier)
+      // Update XP reward from SOMI-equivalent amount (so user sees correct XP for this swap)
       const somiAmount = (fromToken === 'SOMI' || fromToken === 'WSOMI')
         ? parseFloat(amount)
         : (toToken === 'SOMI' || toToken === 'WSOMI')
           ? parseFloat(quote.outputAmount || 0)
           : 0;
-      const xpReward = getSwapXpForSomiAmount(somiAmount);
-      const xpRewardEl = this.modal.bodyEl.querySelector('#swap-xp-reward');
-      if (xpRewardEl) xpRewardEl.textContent = `+${xpReward} XP`;
-      const xpRangeEl = this.modal.bodyEl.querySelector('#swap-xp-range-badge');
-      if (xpRangeEl) {
-        const label =
-          somiAmount <= 2 ? '0–2 SOMI' :
-          somiAmount <= 4 ? '2.01–4 SOMI' :
-          somiAmount <= 6 ? '4.01–6 SOMI' :
-          somiAmount <= 8 ? '6.01–8 SOMI' :
-          somiAmount <= 10 ? '8.01–10 SOMI' :
-          '10+ SOMI';
-        xpRangeEl.textContent = label;
-      }
+      this.setXpDisplayFromSomiAmount(somiAmount);
       if (feeEl) {
         if ((fromToken === 'SOMI' && toToken === 'WSOMI') || (fromToken === 'WSOMI' && toToken === 'SOMI')) {
-          feeEl.textContent = 'Network fee only';
-        } else if (quote.platformFee) {
-          feeEl.textContent = `${quote.platformFee} ${fromToken} (2.5%)`;
-        } else {
+          feeEl.textContent = '0 (wrap/unwrap)';
+        } else if (quote.fee) {
           feeEl.textContent = `${quote.fee} ${fromToken}`;
+        } else {
+          feeEl.textContent = '--';
         }
       }
+
+      // Platform fee (Somiverse fee taken from input)
+      const settings = SWAP_CONFIG.settings || {};
+      if (platformFeeEl) {
+        const isWrap = (fromToken === 'SOMI' && toToken === 'WSOMI') || (fromToken === 'WSOMI' && toToken === 'SOMI');
+        if (isWrap) {
+          platformFeeEl.textContent = '0 (wrap/unwrap)';
+        } else if (quote.hops > 1) {
+          // Multi-hop now goes through FeeSwapRouter — fee is charged
+          const pctMulti = settings.platformFee != null ? (settings.platformFee * 100).toFixed(2) : null;
+          platformFeeEl.textContent = pctMulti
+            ? `${quote.platformFee} ${fromToken} (${pctMulti}%)`
+            : `${quote.platformFee} ${fromToken}`;
+        } else if (quote.platformFee && parseFloat(quote.platformFee) > 0) {
+          const pct = settings.platformFee != null ? (settings.platformFee * 100).toFixed(2) : null;
+          platformFeeEl.textContent = pct
+            ? `${quote.platformFee} ${fromToken} (${pct}%)`
+            : `${quote.platformFee} ${fromToken}`;
+        } else if (settings.platformFee != null) {
+          platformFeeEl.textContent = `${(settings.platformFee * 100).toFixed(2)}%`;
+        } else {
+          platformFeeEl.textContent = '--';
+        }
+      }
+
+      // Slippage tolerance
+      const slippageTolerance = typeof settings.slippageTolerance === 'number'
+        ? settings.slippageTolerance
+        : 0;
+      if (slippageEl) {
+        slippageEl.textContent = slippageTolerance
+          ? `${(slippageTolerance * 100).toFixed(2)}%`
+          : '--';
+      }
+
+      // Minimum received (based on current quote and slippage)
+      if (minReceivedEl) {
+        const quoteMin = parseFloat(quote.minimumReceived || '0');
+        if (quoteMin > 0) {
+          minReceivedEl.textContent = `${quoteMin.toFixed(6)} ${toToken}`;
+        } else {
+          const outNum = parseFloat(quote.outputAmount || '0');
+          if (outNum > 0 && slippageTolerance >= 0) {
+            const minOut = slippageTolerance > 0 ? outNum * (1 - slippageTolerance) : outNum;
+            minReceivedEl.textContent = `${minOut.toFixed(6)} ${toToken}`;
+          } else {
+            minReceivedEl.textContent = `0 ${toToken}`;
+          }
+        }
+      }
+
+      // Route text — render as visual pills
+      if (routeEl) {
+        const rawRoute = quote.route || `${fromToken} -> ${toToken}`;
+        const hops = rawRoute.split('->').map(s => s.trim()).filter(Boolean);
+        if (hops.length > 1) {
+          routeEl.innerHTML = hops.map((h, i) =>
+            `<span class="hop">${h}</span>${i < hops.length - 1 ? '<span class="arrow">›</span>' : ''}`
+          ).join('');
+        } else {
+          routeEl.textContent = rawRoute;
+        }
+      }
+
+      // USD value display (async, non-blocking)
+      const fromUsdEl = this.modal.bodyEl.querySelector('#from-usd-value');
+      const toUsdEl   = this.modal.bodyEl.querySelector('#to-usd-value');
+      const inputAmt     = parseFloat(amount) || 0;
+      // Use full-precision raw amount for USD (not display-truncated outputAmount)
+      const outputAmtRaw = parseFloat(quote.outputAmountRaw || quote.outputAmount) || 0;
+      const platformFee  = SWAP_CONFIG.settings?.platformFee ?? 0.025;
+      const isWrapUnwrap = (fromToken === 'SOMI' && toToken === 'WSOMI') ||
+                           (fromToken === 'WSOMI' && toToken === 'SOMI');
+
+      const formatUSD = (val) => {
+        if (!isFinite(val) || val <= 0) return '';
+        if (val >= 1000) return `≈ $${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (val >= 0.01)   return `≈ $${val.toFixed(2)}`;
+        if (val >= 0.0001) return `≈ $${val.toFixed(4)}`;
+        return '';
+      };
+
+      if (fromUsdEl) { fromUsdEl.textContent = ''; fromUsdEl.classList.remove('has-value'); }
+      if (toUsdEl)   { toUsdEl.textContent   = ''; toUsdEl.classList.remove('has-value'); }
+
+      // Fetch both token prices in parallel
+      Promise.allSettled([
+        SwapService.getTokenUSDPrice(fromToken),
+        SwapService.getTokenUSDPrice(toToken)
+      ]).then(([fromResult, toResult]) => {
+        const fromPrice = fromResult.status === 'fulfilled' ? fromResult.value : null;
+        const toPrice   = toResult.status === 'fulfilled'   ? toResult.value   : null;
+
+        // FROM USD
+        if (fromPrice != null && inputAmt > 0 && fromUsdEl && fromUsdEl.isConnected) {
+          const txt = formatUSD(inputAmt * fromPrice);
+          if (txt) { fromUsdEl.textContent = txt; fromUsdEl.classList.add('has-value'); }
+        }
+
+        // Recalculate price impact from USD values (more accurate than token-amount estimate)
+        if (!isWrapUnwrap && fromPrice != null && toPrice != null && inputAmt > 0 && outputAmtRaw > 0) {
+          const fromUSD = inputAmt * fromPrice;
+          const toUSD   = outputAmtRaw * toPrice;
+          if (fromUSD > 0) {
+            const impactPct = (toUSD - fromUSD) / fromUSD * 100; // negative = loss
+            const impactStr = impactPct >= 0 ? `+${impactPct.toFixed(2)}%` : `${impactPct.toFixed(2)}%`;
+            const impactElNow = this.modal.bodyEl.querySelector('#price-impact');
+            if (impactElNow && impactElNow.isConnected) {
+              impactElNow.textContent = impactStr;
+              if      (impactPct < -20) impactElNow.style.color = '#ff4d4d';
+              else if (impactPct < -5)  impactElNow.style.color = '#ffaa00';
+              else                      impactElNow.style.color = '#4caf50';
+            }
+          }
+        }
+
+        // TO USD — prefer direct toPrice × raw output; fall back to fromUSD × netFactor
+        if (outputAmtRaw > 0 && toUsdEl && toUsdEl.isConnected) {
+          let toUSDVal = null;
+          if (toPrice != null) {
+            toUSDVal = outputAmtRaw * toPrice;
+          } else if (fromPrice != null) {
+            const fromUSDVal = inputAmt * fromPrice;
+            toUSDVal = fromUSDVal * (isWrapUnwrap ? 1.0 : (1 - platformFee));
+          }
+          if (toUSDVal != null) {
+            const baseTxt = formatUSD(toUSDVal);
+            if (baseTxt) {
+              // Show value-loss warning when the received USD is significantly below sent USD
+              const fromUSDVal = fromPrice != null ? inputAmt * fromPrice : null;
+              if (!isWrapUnwrap && fromUSDVal > 1 && toUSDVal > 0) {
+                const lossPct = (fromUSDVal - toUSDVal) / fromUSDVal * 100;
+                if (lossPct > 5) {
+                  const color = lossPct > 20 ? '#ff4d4d' : '#ffaa00';
+                  toUsdEl.innerHTML = `${baseTxt} <span style="color:${color};font-size:0.85em;">(-${lossPct.toFixed(1)}%)</span>`;
+                  toUsdEl.classList.add('has-value');
+                } else {
+                  toUsdEl.textContent = baseTxt;
+                  toUsdEl.classList.add('has-value');
+                }
+              } else {
+                toUsdEl.textContent = baseTxt;
+                toUsdEl.classList.add('has-value');
+              }
+            }
+          }
+        }
+      });
 
       // Show quote info
       if (quoteInfo) quoteInfo.classList.remove('hidden');
@@ -962,7 +1217,7 @@ export class SwapHandler {
       if (quoteInfo) quoteInfo.classList.add('hidden');
       // Use modal's showMessage method
       this.modal.showMessage('Failed to get quote: ' + error.message, 'error');
-      setXpDefaults();
+      this.setXpDisplayEmpty();
     }
   }
 

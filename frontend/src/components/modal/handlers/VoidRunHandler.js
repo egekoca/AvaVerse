@@ -13,24 +13,17 @@ import { getWinSharePopup } from '../../WinSharePopup.js';
 import { domainService } from '../../../services/DomainService.js';
 
 /**
- * Compute date range labels for leaderboard periods.
+ * Compute date range labels for leaderboard periods. Daily = current calendar day UTC (e.g. 8 Mar 2026 (UTC)).
  */
 function getLeaderboardRangeLabel(period) {
-  const now = new Date();
   if (period === 'daily') {
+    const now = new Date();
+    const d = now.getUTCDate();
+    const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][now.getUTCMonth()];
     const y = now.getUTCFullYear();
-    const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(now.getUTCDate()).padStart(2, '0');
-    return `${d}.${m}.${y} 00:00–23:59 UTC`;
+    return `${d} ${m} ${y} (UTC)`;
   }
-  if (period === 'weekly') {
-    const dayOfWeek = now.getUTCDay();
-    const mondayOffset = (dayOfWeek + 6) % 7;
-    const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - mondayOffset));
-    const sunday = new Date(monday.getTime() + 6 * 24 * 60 * 60 * 1000);
-    const fmt = (dt) => `${String(dt.getUTCDate()).padStart(2, '0')}.${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
-    return `${fmt(monday)} – ${fmt(sunday)}.${sunday.getUTCFullYear()} UTC`;
-  }
+  if (period === 'weekly') return 'Last 7 days';
   return '';
 }
 
@@ -129,12 +122,19 @@ async function loadLeaderboardInto(leaderboardListEl, lbRangeEl, period) {
       if (u && u.wallet_address) currentAddr = String(u.wallet_address).toLowerCase();
     } catch (err) {}
 
-    const { entries = [], me } = await VoidRunService.getLeaderboard({
+    const res = await VoidRunService.getLeaderboard({
       byPlayer: true,
       limit: 10,
       period,
       me: currentAddr || undefined,
     });
+    const entries = res.entries ?? [];
+    const me = res.me;
+
+    // Ignore stale response: user may have switched tab before this request completed
+    const container = leaderboardListEl.closest('.voidrun-leaderboard');
+    const activePeriod = container?.querySelector('.voidrun-lb-tab.active')?.dataset?.lbPeriod ?? 'all';
+    if (activePeriod !== period) return;
 
     const rows = (entries || []).map((e) => {
       const displayName = (e.domainName && String(e.domainName).trim())
@@ -1545,8 +1545,8 @@ export class VoidRunHandler {
           console.error('Lose finalization error', e);
           setMsg(e?.message || 'Finalize failed');
         }
-        // XP is now granted server-side in VoidRun lose endpoint
-        NotificationManager.showXPPopup('VOID RUN', 10, '#ffaa00');
+        // XP is now granted server-side in VoidRun lose endpoint (50 XP on loss)
+        NotificationManager.showXPPopup('VOID RUN', 50, '#ffaa00');
         const betEth = this.normalizeBetToEth(gameData);
         if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
           this.gameHandler.refreshGameHouseBalanceWithDelta(-betEth);
@@ -1663,8 +1663,8 @@ export class VoidRunHandler {
       this.lastWonGame = { gameData: this.voidrunGameData, gameState: this.voidrunGameState };
       SoundManager.playPayoutCoinsSound(0.65);
       this.renderBoardInPlace();
-      // XP is now granted server-side in VoidRun cashout endpoint
-      NotificationManager.showXPPopup('VOID RUN WIN', 30, '#ffaa00');
+      // XP is now granted server-side in VoidRun cashout endpoint (100 XP on win)
+      NotificationManager.showXPPopup('VOID RUN WIN', 100, '#ffaa00');
       const profitSomi = Number(ethers.formatEther(payoutWei - betWei));
       if (this.gameHandler && typeof this.gameHandler.refreshGameHouseBalanceWithDelta === 'function') {
         this.gameHandler.refreshGameHouseBalanceWithDelta(profitSomi);

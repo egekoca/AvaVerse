@@ -23,7 +23,7 @@ export const SWAP_CONFIG = {
   },
 
   // FeeSwapRouter - proxy contract that collects 2.5% fee + swaps in a single TX
-  feeSwapRouter: '0xF29Ba4Ef6B755a7C65396be2fDF5ADF51536F755',
+  feeSwapRouter: '0x9614e7b5dEf94FA75708615aefa6cBC85C83e2D4',
   
   // Token addresses
   tokens: {
@@ -93,12 +93,19 @@ export const SWAP_CONFIG = {
   
   // Swap settings
   settings: {
-    slippageTolerance: 0.15, // 15% slippage (balanced for production)
+    slippageTolerance: 0.01, // 1.00% default slippage tolerance
     deadline: 600, // 10 minutes
     fee: 0.003, // 0.3% AMM swap fee (display only)
     platformFee: 0.025, // 2.5% platform fee deducted from input before swap
     feeRecipient: '0xd7557aAEA058af3B1356e996E39F1Ca4b1f2A0AA', // Treasury wallet for platform fees
     xpReward: 50 // XP reward for successful swap
+  },
+
+  // Preferred intermediate routes for QuickSwap (used for quote + execution path search)
+  routing: {
+    // Legacy config — no longer used. Routes are now discovered automatically
+    // by trying all token combinations from SWAP_CONFIG.tokens.
+    preferredIntermediates: []
   },
   
   // Fallback rates (when router query fails)
@@ -245,6 +252,8 @@ export default SWAP_CONFIG;
 // FeeSwapRouter ABI (proxy contract: fee + swap in a single TX)
 export const FEE_SWAP_ROUTER_ABI = [
   'function swapNativeToToken(address tokenOut, address deployer, uint256 deadline, uint256 amountOutMin, uint160 limitSqrtPrice) payable returns (uint256 amountOut)',
-  'function swapTokenToToken(address tokenIn, address tokenOut, address deployer, uint256 deadline, uint256 amountIn, uint256 amountOutMin, uint160 limitSqrtPrice, bool unwrapToNative) returns (uint256 amountOut)'
+  'function swapTokenToToken(address tokenIn, address tokenOut, address deployer, uint256 deadline, uint256 amountIn, uint256 amountOutMin, uint160 limitSqrtPrice, bool unwrapToNative) returns (uint256 amountOut)',
+  'function swapNativeToTokenMultiHop(bytes path, uint256 deadline, uint256 amountOutMin) payable returns (uint256 amountOut)',
+  'function swapTokenToTokenMultiHop(bytes path, address tokenIn, uint256 deadline, uint256 amountIn, uint256 amountOutMin, bool unwrapToNative) returns (uint256 amountOut)'
 ];
 
