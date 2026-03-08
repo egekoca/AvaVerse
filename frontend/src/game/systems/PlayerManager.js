@@ -250,7 +250,7 @@ export class PlayerManager {
     this.currentSomName = null;
     
     if (this.player) {
-      this.player.resetPosition();
+      // Do not reset position or move camera on wallet connect/disconnect (user stays where they are)
       this.player.removeNameLabel();
       
       // Only reset color if disconnecting (profileData is null)
@@ -262,8 +262,6 @@ export class PlayerManager {
         this.player.setLegendaryMode(false);
         this.player.setNeonColor(0x00ffff); // Default Cyan (level 0)
       }
-      
-      this.cameraManager.followTarget(this.player.getPosition());
     }
   }
 
