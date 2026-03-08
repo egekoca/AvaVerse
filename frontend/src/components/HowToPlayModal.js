@@ -1,7 +1,8 @@
 /**
  * HowToPlayModal – Single-page guide for first-time players.
- * Shows movement (WASD or arrow keys), building entry (Enter or click),
- * and Level 1 character preview (same Titan mesh as ProfileModal / Market). Shown as near full-screen modal after first registration.
+ * Desktop: movement (WASD or arrow keys), building entry (Enter or click button).
+ * Mobile (≤768px): touch/drag to move, tap on building name to enter.
+ * Level 1 character preview (same Titan mesh as ProfileModal / Market). Shown as near full-screen modal after first registration.
  */
 export class HowToPlayModal {
   constructor() {
@@ -244,6 +245,37 @@ export class HowToPlayModal {
           filter: brightness(1.1);
           transform: translateY(-1px);
         }
+        .how-to-play-desktop-only { display: block; }
+        .how-to-play-mobile-only { display: none; }
+        @media (max-width: 768px) {
+          .how-to-play-desktop-only { display: none; }
+          .how-to-play-mobile-only { display: block; }
+        }
+        .how-to-play-touch-hint {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 12px 16px;
+          margin: 12px 0;
+          background: rgba(0, 255, 204, 0.08);
+          border: 1px solid rgba(0, 255, 204, 0.35);
+          border-radius: 8px;
+          font-size: 0.9rem;
+          color: rgba(255,255,255,0.9);
+        }
+        .how-to-play-tap-name-mock {
+          display: inline-block;
+          padding: 10px 20px;
+          margin: 12px 0;
+          background: rgba(0, 0, 0, 0.5);
+          border: 1px solid ${themeColor};
+          color: ${themeColor};
+          font-family: inherit;
+          font-size: 13px;
+          text-transform: uppercase;
+          letter-spacing: 1px;
+          border-radius: 6px;
+        }
       </style>
       <div class="how-to-play-modal">
         <div class="how-to-play-header">
@@ -261,31 +293,48 @@ export class HowToPlayModal {
           <div>
             <div class="how-to-play-section">
               <h3>Movement</h3>
-              <p>Move your character with the keyboard (WASD or arrow keys).</p>
-              <div class="how-to-play-movement-row">
-                <div class="how-to-play-keypad">
-                  <span class="kp-key kp-up">W</span>
-                  <span class="kp-key kp-left">A</span>
-                  <span class="kp-key kp-down">S</span>
-                  <span class="kp-key kp-right">D</span>
+              <div class="how-to-play-desktop-only">
+                <p>Move your character with the keyboard (WASD or arrow keys).</p>
+                <div class="how-to-play-movement-row">
+                  <div class="how-to-play-keypad">
+                    <span class="kp-key kp-up">W</span>
+                    <span class="kp-key kp-left">A</span>
+                    <span class="kp-key kp-down">S</span>
+                    <span class="kp-key kp-right">D</span>
+                  </div>
+                  <span class="kp-or">or</span>
+                  <div class="how-to-play-keypad">
+                    <span class="kp-key kp-up">↑</span>
+                    <span class="kp-key kp-left">←</span>
+                    <span class="kp-key kp-down">↓</span>
+                    <span class="kp-key kp-right">→</span>
+                  </div>
                 </div>
-                <span class="kp-or">or</span>
-                <div class="how-to-play-keypad">
-                  <span class="kp-key kp-up">↑</span>
-                  <span class="kp-key kp-left">←</span>
-                  <span class="kp-key kp-down">↓</span>
-                  <span class="kp-key kp-right">→</span>
-                </div>
+              </div>
+              <div class="how-to-play-mobile-only">
+                <p>Move your character by touching and dragging on the screen. Your finger controls the movement direction.</p>
+                <div class="how-to-play-touch-hint">👆 Drag on the screen to move</div>
               </div>
             </div>
             <div class="how-to-play-section">
               <h3>Entering buildings</h3>
-              <p>Walk up to a building. When you are close enough, a button will appear above it.</p>
+              <div class="how-to-play-desktop-only">
+                <p>Walk up to a building. When you are close enough, a button will appear above it.</p>
+              </div>
+              <div class="how-to-play-mobile-only">
+                <p>Walk up to a building. When you are close enough, the building name will appear above it.</p>
+              </div>
               <div class="how-to-play-building-preview-wrap">
                 <canvas id="how-to-play-building-canvas"></canvas>
               </div>
-              <p>Press <strong>Enter</strong> or <strong>click the button</strong> to go inside (Swap, Game House, Domain Service, and more).</p>
-              <div class="how-to-play-action-button-mock">ENTER</div>
+              <div class="how-to-play-desktop-only">
+                <p>Press <strong>Enter</strong> or <strong>click the button</strong> to go inside (Swap, Game House, Domain Service, and more).</p>
+                <div class="how-to-play-action-button-mock">ENTER</div>
+              </div>
+              <div class="how-to-play-mobile-only">
+                <p><strong>Tap on the building name</strong> to go inside (Swap, Game House, Domain Service, and more).</p>
+                <div class="how-to-play-tap-name-mock">Tap name to enter</div>
+              </div>
             </div>
             <div class="how-to-play-footer">
               <button type="button" class="how-to-play-start-btn">Got it — Start</button>
