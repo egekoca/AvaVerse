@@ -679,7 +679,10 @@ export class VoidRunHandler {
         }
       }
       if (controlsEl) {
-        controlsEl.innerHTML = `<div style="background: rgba(120,120,120,0.08); border: 1px solid rgba(120,120,120,0.12); color:#bdbdbd; padding:12px; border-radius:8px; font-weight:700;">TIMEOUT — This game expired before confirmation.</div>`;
+        controlsEl.innerHTML = `
+          <div style="background: rgba(120,120,120,0.08); border: 1px solid rgba(120,120,120,0.12); color:#bdbdbd; padding:12px; border-radius:8px; font-weight:700;">TIMEOUT — This game expired before confirmation.</div>
+          ${allowNew ? `<div class="voidrun-result-inpanel lost voidrun-result-inpanel--compact" style="margin-top:12px;"><button type="button" class="voidrun-btn-new-inpanel" data-action="voidrun-new-from-last-result">New Void Run</button></div>` : ''}
+        `;
       }
       this.injectLastGameResultStyles();
     } else {
