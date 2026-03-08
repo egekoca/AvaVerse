@@ -273,13 +273,6 @@ export class Modal {
       }, 50);
     }
 
-    // Auto-focus on first interactive element
-    setTimeout(() => {
-      const focusable = this.bodyEl.querySelector('input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled])');
-      if (focusable) {
-        focusable.focus();
-      }
-    }, 50);
   }
 
   /**
