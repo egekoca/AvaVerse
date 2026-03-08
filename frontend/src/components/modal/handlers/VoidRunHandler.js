@@ -904,6 +904,7 @@ export class VoidRunHandler {
         .voidrun-row-tiles { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: center; align-items: center; min-width: 0; flex: 1; overflow: hidden; }
         .voidrun-tile { flex: 0 1 46px; height: 46px; min-width: 28px; min-height: 28px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(45,50,58,0.95); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); aspect-ratio: 1; }
         .voidrun-tile.clickable { border-color: #00ff64; background: rgba(0,255,100,0.2); box-shadow: 0 0 12px rgba(0,255,100,0.4), inset 0 0 0 1px rgba(0,255,100,0.3); }
+        .voidrun-tile.clickable:hover { background: rgba(0,255,100,0.4); border-color: #00ff64; box-shadow: 0 0 18px rgba(0,255,100,0.5); transform: scale(1.06); }
         .voidrun-tile.safe { background: rgba(0,255,100,0.5); border-color: #00ff64; }
         .voidrun-tile.death { background: rgba(255,80,80,0.6); border-color: #ff5050; }
         .voidrun-tile.past { opacity: 0.95; }
@@ -1263,6 +1264,11 @@ export class VoidRunHandler {
     const gameConfig = typeof gameData.gameConfig === 'string' ? JSON.parse(gameData.gameConfig) : gameData.gameConfig;
     const rows = (gameData.rows && gameData.rows.length) ? gameData.rows : (gameConfig.rows || []);
     this.attachBoardListenersInPanel(gameData, gameState, rows);
+
+    // Ensure victory/lost panel buttons (New Void Run, Share win) have correct styles when shown in-place
+    if (this.isGameOverWon || this.isGameOverLost) {
+      this.injectLastGameResultStyles();
+    }
 
     if (boardRowsEl && rows.length > 0) {
       const currentRowIndex = gameState.currentRow;
