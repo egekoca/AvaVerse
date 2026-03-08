@@ -137,8 +137,8 @@ export class Game {
     });
 
     // Input Action (Enter Key)
-    this.inputSystem.onAction(() => {
-      if (this.interactionSystem.interact()) {
+    this.inputSystem.onAction(async () => {
+      if (await this.interactionSystem.interact()) {
         this.inputSystem.disable();
       }
     });
