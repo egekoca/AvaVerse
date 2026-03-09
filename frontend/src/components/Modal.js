@@ -241,7 +241,7 @@ export class Modal {
             onmouseover="this.style.color='var(--theme-color, #aa00ff)'"
             onmouseout="this.style.color='rgba(255,255,255,0.7)'"
           >
-            <img src="/somniablack.png" alt="Somnia" style="width: 20px; height: 20px; border-radius: 50%;" />
+            <img src="/avapng.png" alt="Avalanche" style="width: 20px; height: 20px; border-radius: 50%;" />
             <span>Powered by Somnia Domain Service</span>
           </a>
         `;
@@ -377,7 +377,7 @@ export class Modal {
           width: 22px;
           height: 22px;
           border-radius: 11px;
-          background: var(--chain-icon, url('/somniablack.png')) center/cover no-repeat;
+          background: var(--chain-icon, url('/avapng.png')) center/cover no-repeat;
           box-shadow: 0 0 8px rgba(0,0,0,0.35);
         }
         .bridge-network-item.active,
@@ -414,7 +414,7 @@ export class Modal {
           width: 36px;
           height: 36px;
           border-radius: 18px;
-          background: var(--token-icon, url('/somniablack.png')) center/cover no-repeat;
+          background: var(--token-icon, url('/avapng.png')) center/cover no-repeat;
           position: relative;
           box-shadow: 0 0 12px rgba(255,255,255,0.12);
         }
@@ -425,7 +425,7 @@ export class Modal {
           border-radius: 7px;
           bottom: -3px;
           right: -3px;
-          background: var(--chain-icon, url('/somniablack.png')) center/cover no-repeat;
+          background: var(--chain-icon, url('/avapng.png')) center/cover no-repeat;
           border: 2px solid #1e1e1e;
           box-shadow: 0 0 6px rgba(0,0,0,0.35);
         }
@@ -438,8 +438,8 @@ export class Modal {
             <button class="bridge-close-btn" id="bridge-selector-close">×</button>
             <div class="panel-left">
               <div class="bridge-select-title">Networks</div>
-              <div class="bridge-network-item active" data-network="all" data-chain-icon="/somniablack.png">
-                <div class="bridge-network-icon" style="--chain-icon:url('/somniablack.png');"></div>
+              <div class="bridge-network-item active" data-network="all" data-chain-icon="/avapng.png">
+                <div class="bridge-network-icon" style="--chain-icon:url('/avapng.png');"></div>
                 <span>All Networks</span>
               </div>
               <div class="bridge-network-item" data-network="base" data-chain-icon="https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/base/info/logo.png">

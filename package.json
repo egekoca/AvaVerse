@@ -1,7 +1,7 @@
 {
-  "name": "somiverse",
+  "name": "avaverse",
   "version": "2.0.4",
-  "description": "Cyberpunk Metropolis - Three.js Tabanlı 3D Oyun",
+  "description": "AvaVerse - Interactive 3D Metaverse on Avalanche",
   "private": true,
   "workspaces": [
     "frontend",
@@ -21,7 +21,7 @@
     "cyberpunk",
     "defi"
   ],
-  "author": "SomiVerse Team",
+  "author": "AvaVerse Team",
   "license": "MIT",
   "devDependencies": {
     "solc": "^0.8.34"

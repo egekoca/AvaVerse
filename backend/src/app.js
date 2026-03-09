@@ -14,6 +14,7 @@ import { costumeRoutes } from './routes/costume.js';
 import { authRoutes } from './routes/auth.js';
 import { nftDeployRoutes } from './routes/nft-deploy.js';
 import { somniaQuestRoutes } from './routes/somniaquests.js';
+import { dashboardRoutes } from './routes/dashboard.js';
 import { globalLimiter, xpLimiter, profileLimiter, gameLimiter } from './middleware/rateLimiter.js';
 import { formatErrorResponse, logError } from './utils/errorMessages.js';
 
@@ -68,6 +69,7 @@ app.use('/api/quest', questRoutes);
 app.use('/api/somniaquests', somniaQuestRoutes);
 app.use('/api/nft-deploy', nftDeployRoutes);
 app.use('/api/costume', costumeRoutes);
+app.use('/api/dashboard', gameLimiter, dashboardRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

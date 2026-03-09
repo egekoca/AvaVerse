@@ -290,42 +290,7 @@ export class CityBase {
     island.position.set(x, y + 0.01, z);
     this.scene.add(island);
 
-    // Load and place logo in center
-    this.loadRoundaboutLogo(innerRadius, y, x, z);
-  }
-
-  loadRoundaboutLogo(radius, y, x = 0, z = 0) {
-    // Load SomniaNoBackGround.png as texture
-    const textureLoader = new THREE.TextureLoader();
-    textureLoader.load(
-      '/SomniaNoBackGround.png',
-      (texture) => {
-        // Create a plane to display the image
-        const logoSize = radius * 2.6; // Logo size based on roundabout inner radius (larger)
-        const geometry = new THREE.PlaneGeometry(logoSize, logoSize);
-        
-        // Create material with the texture
-        const material = new THREE.MeshBasicMaterial({
-          map: texture,
-          transparent: true,
-          opacity: 1.0,
-          side: THREE.DoubleSide,
-          fog: false
-        });
-        
-        // Create mesh
-        const logo = new THREE.Mesh(geometry, material);
-        logo.rotation.x = -Math.PI / 2; // Rotate to horizontal (flat on ground)
-        logo.position.set(x, y + 0.05, z); // Center of roundabout, slightly above ground
-        logo.renderOrder = 999; // Render on top
-        
-        this.scene.add(logo);
-      },
-      undefined,
-      (error) => {
-        console.error('Error loading roundabout logo:', error);
-      }
-    );
+    // Ground logo removed (AvaVerse - no center roundabout logo)
   }
 }
 

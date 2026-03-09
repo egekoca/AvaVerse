@@ -189,8 +189,8 @@ const COWSWAP_SETTLEMENT_ABI = [
   }
 ];
 
-// Somnia Mainnet Chain ID (from network config)
-const SOMNIA_CHAIN_ID = 5031;
+// Avalanche C-Chain Mainnet Chain ID
+const AVALANCHE_CHAIN_ID = 43114;
 
 // Base Mainnet addresses
 const BASE_MAINNET_RPC = 'https://mainnet.base.org';
@@ -199,8 +199,8 @@ const BASE_USDC_ADDRESS = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'; // Base 
 // Ethereum Mainnet RPC
 const ETHEREUM_MAINNET_RPC = 'https://eth.llamarpc.com';
 
-// Somnia Mainnet RPC
-const SOMNIA_MAINNET_RPC = 'https://api.infra.mainnet.somnia.network';
+// Avalanche C-Chain Mainnet RPC
+const AVALANCHE_MAINNET_RPC = 'https://api.avax.network/ext/bc/C/rpc';
 
 class BridgeServiceClass {
   constructor() {
@@ -365,7 +365,7 @@ class BridgeServiceClass {
     
     try {
       // Use Somnia Mainnet RPC for native SOMI balance
-      const provider = new ethers.JsonRpcProvider(SOMNIA_MAINNET_RPC);
+      const provider = new ethers.JsonRpcProvider(AVALANCHE_MAINNET_RPC);
       const balance = await provider.getBalance(address);
       return ethers.formatEther(balance); // SOMI has 18 decimals
     } catch (error) {
@@ -502,7 +502,7 @@ class BridgeServiceClass {
    * 
    * @param {string} userAddress - User's wallet address
    * @param {string} recipient - Recipient address on Somnia
-   * @param {number} chainId - Destination chain ID (Somnia = 5031)
+   * @param {number} chainId - Destination chain ID (Avalanche C-Chain = 43114)
    * @returns {Promise<string>} Deposit ID (bytes32)
    */
   async generateDepositId(userAddress, recipient, chainId) {
@@ -544,7 +544,7 @@ class BridgeServiceClass {
       gasPrice: 0,
       data: '0x',
       nonce: sourceHash, // Use source hash as nonce (OP Stack style)
-      chainId: SOMNIA_CHAIN_ID,
+      chainId: AVALANCHE_CHAIN_ID,
       type: 0
     };
 
@@ -553,7 +553,7 @@ class BridgeServiceClass {
     // For now, we'll use a combination approach
     const txData = ethers.AbiCoder.defaultAbiCoder().encode(
       ['bytes32', 'address', 'uint256', 'uint256'],
-      [sourceHash, recipient, ethers.parseEther(value), SOMNIA_CHAIN_ID]
+      [sourceHash, recipient, ethers.parseEther(value), AVALANCHE_CHAIN_ID]
     );
     
     return ethers.keccak256(txData);
@@ -631,7 +631,7 @@ class BridgeServiceClass {
       // Generate preliminary deposit ID (will be replaced by actual ID from event)
       // Note: The actual deposit ID is the L2 transaction hash that will be created on Somnia
       // It's calculated from L1 block hash and log index, but we'll get it from the event
-      const preliminaryDepositId = await this.generateDepositId(userAddress, finalRecipient, SOMNIA_CHAIN_ID);
+      const preliminaryDepositId = await this.generateDepositId(userAddress, finalRecipient, AVALANCHE_CHAIN_ID);
       console.log('Preliminary Deposit ID (will be replaced by actual ID from event):', preliminaryDepositId);
 
       // Prepare Multicall calls

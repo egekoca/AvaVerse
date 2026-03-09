@@ -46,8 +46,8 @@ export const SWAP_CONFIG = {
       icon: '◈', 
       decimals: 18,
       network: 'mainnet',
-      logo: '/somniablack.png',
-      chainLogo: '/somniablack.png'
+      logo: '/avapng.png',
+      chainLogo: '/avapng.png'
     },
     WSOMI: { 
       symbol: 'WSOMI', 
@@ -55,8 +55,8 @@ export const SWAP_CONFIG = {
       icon: '◈', 
       decimals: 18,
       network: 'mainnet',
-      logo: '/somniablack.png',
-      chainLogo: '/somniablack.png'
+      logo: '/avapng.png',
+      chainLogo: '/avapng.png'
     },
     USDC: {
       symbol: 'USDC',
@@ -65,7 +65,7 @@ export const SWAP_CONFIG = {
       decimals: 6,
       network: 'mainnet',
       logo: 'https://raw.githubusercontent.com/QuickSwap/quickswap-default-token-list/main/assets/USDC.png',
-      chainLogo: '/somniablack.png'
+      chainLogo: '/avapng.png'
     },
     USDT: {
       symbol: 'USDT',
@@ -74,7 +74,7 @@ export const SWAP_CONFIG = {
       decimals: 6,
       network: 'mainnet',
       logo: 'https://raw.githubusercontent.com/QuickSwap/quickswap-default-token-list/main/assets/USDT.webp',
-      chainLogo: '/somniablack.png'
+      chainLogo: '/avapng.png'
     },
     WETH: {
       symbol: 'WETH',
@@ -83,7 +83,7 @@ export const SWAP_CONFIG = {
       decimals: 18,
       network: 'mainnet',
       logo: 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2/logo.png',
-      chainLogo: '/somniablack.png'
+      chainLogo: '/avapng.png'
     }
   },
   

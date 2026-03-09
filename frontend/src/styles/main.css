@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
 @import './leaderboard.css';
+@import './dashboard.css';
 
 /* === ROOT VE GENEL STİLLER === */
 :root {
@@ -3012,6 +3013,32 @@ body.leaderboard-modal-open {
   color: #00ffaa;
 }
 
+.header-statistics-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid rgba(170, 0, 255, 0.4);
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85em;
+  transition: all 0.2s;
+}
+.header-statistics-btn:hover {
+  background: rgba(170, 0, 255, 0.25);
+  box-shadow: 0 0 10px rgba(170, 0, 255, 0.5);
+}
+.header-statistics-btn.hidden {
+  display: none;
+}
+.header-statistics-icon {
+  width: 20px;
+  height: 20px;
+}
+
 /* Leaderboard icon (XP ranking) - left of market */
 .header-leaderboard-btn {
   display: flex;
@@ -5533,6 +5560,7 @@ body.admin-panel-open .daily-quest {
 
   /* Nav item rows */
   .header-nav .header-admin-btn,
+  .header-nav .header-statistics-btn,
   .header-nav .header-leaderboard-btn,
   .header-nav .header-market-btn,
   .header-nav .header-profile-btn {
@@ -5553,6 +5581,7 @@ body.admin-panel-open .daily-quest {
     transition: background 0.15s;
   }
   .header-nav .header-admin-btn:hover,
+  .header-nav .header-statistics-btn:hover,
   .header-nav .header-leaderboard-btn:hover,
   .header-nav .header-market-btn:hover,
   .header-nav .header-profile-btn:hover {
@@ -5571,6 +5600,7 @@ body.admin-panel-open .daily-quest {
 
   /* Icons inside nav — fixed size */
   .header-nav .header-admin-icon,
+  .header-nav .header-statistics-icon,
   .header-nav .header-leaderboard-icon,
   .header-nav .header-market-icon,
   .header-nav .header-profile-icon {

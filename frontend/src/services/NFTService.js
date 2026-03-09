@@ -72,7 +72,7 @@ class NFTServiceClass {
               }]
             });
           } else {
-            throw new Error('Please switch to Somnia Mainnet in your wallet');
+            throw new Error('Please switch to Avalanche C-Chain in your wallet');
           }
         }
       }

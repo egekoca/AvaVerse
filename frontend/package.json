@@ -1,7 +1,7 @@
 {
-  "name": "somiverse-frontend",
+  "name": "avaverse-frontend",
   "version": "1.0.0",
-  "description": "Cyberpunk Metropolis - Three.js Oyunu",
+  "description": "AvaVerse - 3D Metaverse on Avalanche",
   "type": "module",
   "scripts": {
     "dev": "vite",

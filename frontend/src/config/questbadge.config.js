@@ -9,10 +9,10 @@
 export const QUEST_BADGE_CONFIG = {
   mainnet: {
     contractAddress: import.meta.env.VITE_QUEST_BADGE_CONTRACT_ADDRESS || '0x0000000000000000000000000000000000000000',
-    chainId: 5031,
-    network: 'Somnia Mainnet',
-    rpcUrl: 'https://api.infra.mainnet.somnia.network',
-    explorer: 'https://explorer.somnia.network',
+    chainId: 43114,
+    network: 'Avalanche C-Chain',
+    rpcUrl: 'https://api.avax.network/ext/bc/C/rpc',
+    explorer: 'https://snowtrace.io',
   },
   testnet: {
     contractAddress: import.meta.env.VITE_QUEST_BADGE_CONTRACT_ADDRESS || '0x0000000000000000000000000000000000000000',

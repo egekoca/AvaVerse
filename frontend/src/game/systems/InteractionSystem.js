@@ -104,7 +104,7 @@ export class InteractionSystem {
       try {
         await ensureSomniaMainnet();
       } catch (err) {
-        const msg = err?.message || 'Please switch to Somnia Mainnet in your wallet.';
+        const msg = err?.message || 'Please switch to Avalanche C-Chain in your wallet.';
         NotificationManager.showNotificationBar(msg, 'warning');
         return false; // No modal opened — do not disable game input
       }

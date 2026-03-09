@@ -4,10 +4,10 @@
  */
 
 export const DOMAIN_CONFIG = {
-  // Somnia Mainnet
+  // Avalanche C-Chain Mainnet
   mainnet: {
     registry: '0x611D77150354Fc327803484359527478e0E7CC63',
-    chainId: 5031
+    chainId: 43114
   },
   
   // Somnia Testnet (if needed)

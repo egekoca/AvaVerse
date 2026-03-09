@@ -62,7 +62,7 @@ class GearboxServiceClass {
     try {
       // Create read-only provider
       // Gearbox is on Somnia Mainnet (chainId 5031), use mainnet RPC
-      const mainnetRpcUrl = 'https://api.infra.mainnet.somnia.network'; // Mainnet RPC
+      const mainnetRpcUrl = 'https://api.avax.network/ext/bc/C/rpc'; // Mainnet RPC
       this.provider = new ethers.JsonRpcProvider(mainnetRpcUrl);
       
       // Check if Gearbox is available on Somnia
@@ -86,7 +86,7 @@ class GearboxServiceClass {
   getProvider() {
     // Gearbox is on Somnia Mainnet (chainId 5031), not testnet
     // Use mainnet RPC URL from MetaMask network config
-    const mainnetRpcUrl = 'https://api.infra.mainnet.somnia.network'; // Mainnet RPC
+    const mainnetRpcUrl = 'https://api.avax.network/ext/bc/C/rpc'; // Mainnet RPC
     return new ethers.JsonRpcProvider(mainnetRpcUrl);
   }
 
@@ -135,7 +135,7 @@ class GearboxServiceClass {
     }
     
     // Gearbox is on Somnia Mainnet (chainId 5031)
-    const targetChainId = 5031;
+    const targetChainId = 43114;
     const chainIdHex = await window.ethereum.request({ method: 'eth_chainId' });
     const currentChainId = parseInt(chainIdHex, 16);
     
@@ -151,18 +151,18 @@ class GearboxServiceClass {
             method: 'wallet_addEthereumChain',
             params: [{
               chainId: '0x' + targetChainId.toString(16),
-              chainName: 'Somnia Mainnet',
-              rpcUrls: ['https://api.infra.mainnet.somnia.network'],
+              chainName: 'Avalanche C-Chain',
+              rpcUrls: ['https://api.avax.network/ext/bc/C/rpc'],
               nativeCurrency: {
-                name: 'Somnia Token',
-                symbol: 'SOMI',
+                name: 'Avalanche',
+                symbol: 'AVAX',
                 decimals: 18
               },
-              blockExplorerUrls: ['https://explorer.somnia.network']
+              blockExplorerUrls: ['https://snowtrace.io']
             }]
           });
         } else {
-          throw new Error('Please switch to Somnia Mainnet in your wallet');
+          throw new Error('Please switch to Avalanche C-Chain in your wallet');
         }
       }
     }

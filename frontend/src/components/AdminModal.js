@@ -39,7 +39,7 @@ export class AdminModal {
             <span class="admin-label">Contract Balance</span>
             <span class="admin-value" id="admin-voidrun-balance">
               <span class="admin-token">
-                <img src="/somniablack.png" alt="SOMI" class="admin-token-icon" />
+                <img src="/avapng.png" alt="SOMI" class="admin-token-icon" />
                 <span class="admin-token-amount">Loading...</span>
               </span>
             </span>
@@ -49,7 +49,7 @@ export class AdminModal {
             <div class="admin-input-with-token">
               <input type="number" min="0" step="0.01" id="admin-voidrun-amount" class="admin-input" placeholder="0.00" />
               <span class="admin-input-token">
-                <img src="/somniablack.png" alt="SOMI" class="admin-token-icon" />
+                <img src="/avapng.png" alt="SOMI" class="admin-token-icon" />
                 <span class="admin-token-label">SOMI</span>
               </span>
             </div>
@@ -74,7 +74,7 @@ export class AdminModal {
             <span class="admin-label">Contract Balance</span>
             <span class="admin-value" id="admin-questbadge-balance">
               <span class="admin-token">
-                <img src="/somniablack.png" alt="SOMI" class="admin-token-icon" />
+                <img src="/avapng.png" alt="SOMI" class="admin-token-icon" />
                 <span class="admin-token-amount">Loading...</span>
               </span>
             </span>
@@ -83,7 +83,7 @@ export class AdminModal {
             <span class="admin-label">Current Mint Price</span>
             <span class="admin-value" id="admin-questbadge-mintprice">
               <span class="admin-token">
-                <img src="/somniablack.png" alt="SOMI" class="admin-token-icon" />
+                <img src="/avapng.png" alt="SOMI" class="admin-token-icon" />
                 <span class="admin-token-amount">Loading...</span>
               </span>
             </span>
@@ -93,7 +93,7 @@ export class AdminModal {
             <div class="admin-input-with-token">
               <input type="text" inputmode="decimal" id="admin-questbadge-newprice" class="admin-input" placeholder="e.g. 5" />
               <span class="admin-input-token">
-                <img src="/somniablack.png" alt="SOMI" class="admin-token-icon" />
+                <img src="/avapng.png" alt="SOMI" class="admin-token-icon" />
                 <span class="admin-token-label">SOMI</span>
               </span>
             </div>
@@ -107,7 +107,7 @@ export class AdminModal {
             <div class="admin-input-with-token">
               <input type="number" min="0" step="0.01" id="admin-questbadge-amount" class="admin-input" placeholder="0.00" />
               <span class="admin-input-token">
-                <img src="/somniablack.png" alt="SOMI" class="admin-token-icon" />
+                <img src="/avapng.png" alt="SOMI" class="admin-token-icon" />
                 <span class="admin-token-label">SOMI</span>
               </span>
             </div>

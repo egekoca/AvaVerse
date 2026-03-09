@@ -131,7 +131,7 @@ class SwapServiceClass {
    * @returns {ethers.JsonRpcProvider} Read-only JSON-RPC provider for Somnia Mainnet
    */
   getMainnetProvider() {
-    return new ethers.JsonRpcProvider('https://api.infra.mainnet.somnia.network');
+    return new ethers.JsonRpcProvider('https://api.avax.network/ext/bc/C/rpc');
   }
   
   /**
@@ -748,7 +748,7 @@ class SwapServiceClass {
    * @returns {Promise<void>}
    */
   async ensureMainnet() {
-    const targetChainId = 5031;
+    const targetChainId = 43114;
     if (!window.ethereum) {
       throw new Error('No wallet detected');
     }
@@ -768,14 +768,14 @@ class SwapServiceClass {
             method: 'wallet_addEthereumChain',
             params: [{
               chainId: '0x' + targetChainId.toString(16),
-              chainName: 'Somnia Mainnet',
-              rpcUrls: ['https://api.infra.mainnet.somnia.network'],
+              chainName: 'Avalanche C-Chain',
+              rpcUrls: ['https://api.avax.network/ext/bc/C/rpc'],
               nativeCurrency: {
-                name: 'Somnia Token',
-                symbol: 'SOMI',
+                name: 'Avalanche',
+                symbol: 'AVAX',
                 decimals: 18
               },
-              blockExplorerUrls: ['https://explorer.somnia.network']
+              blockExplorerUrls: ['https://snowtrace.io']
             }]
           });
         } else {
@@ -1434,7 +1434,7 @@ class SwapServiceClass {
       // Use appropriate provider based on network
       let provider;
       if (tokenInfo.network === 'mainnet') {
-        provider = new ethers.JsonRpcProvider('https://api.infra.mainnet.somnia.network');
+        provider = new ethers.JsonRpcProvider('https://api.avax.network/ext/bc/C/rpc');
       } else {
         provider = this.getProvider(); // Testnet RPC
       }
@@ -1490,7 +1490,7 @@ class SwapServiceClass {
     try {
       const chainIdHex = await window.ethereum.request({ method: 'eth_chainId' });
       const currentChainId = parseInt(chainIdHex, 16);
-      return currentChainId === 5031; // Somnia Mainnet
+      return currentChainId === 43114; // Avalanche C-Chain
     } catch (error) {
       return false;
     }
@@ -1528,7 +1528,7 @@ class SwapServiceClass {
     }
 
     // Ensure MetaMask is on Somnia Mainnet (will switch automatically if needed)
-    const targetChainId = 5031;
+    const targetChainId = 43114;
     if (!window.ethereum) {
       throw new Error('No wallet detected');
     }
@@ -1548,14 +1548,14 @@ class SwapServiceClass {
             method: 'wallet_addEthereumChain',
             params: [{
               chainId: '0x' + targetChainId.toString(16),
-              chainName: 'Somnia Mainnet',
-              rpcUrls: ['https://api.infra.mainnet.somnia.network'],
+              chainName: 'Avalanche C-Chain',
+              rpcUrls: ['https://api.avax.network/ext/bc/C/rpc'],
               nativeCurrency: {
-                name: 'Somnia Token',
-                symbol: 'SOMI',
+                name: 'Avalanche',
+                symbol: 'AVAX',
                 decimals: 18
               },
-              blockExplorerUrls: ['https://explorer.somnia.network']
+              blockExplorerUrls: ['https://snowtrace.io']
             }]
           });
         } else {
@@ -1571,7 +1571,7 @@ class SwapServiceClass {
     const amountIn = ethers.parseUnits(amount.toString(), 18);
 
     // Check native SOMI balance
-    const provider = new ethers.JsonRpcProvider('https://api.infra.mainnet.somnia.network');
+    const provider = new ethers.JsonRpcProvider('https://api.avax.network/ext/bc/C/rpc');
     const balance = await provider.getBalance(userAddress);
     if (balance < amountIn) {
       throw new Error('Insufficient SOMI balance');
@@ -1666,7 +1666,7 @@ class SwapServiceClass {
     }
 
     // Ensure MetaMask is on Somnia Mainnet (will switch automatically if needed)
-    const targetChainId = 5031;
+    const targetChainId = 43114;
     if (!window.ethereum) {
       throw new Error('No wallet detected');
     }
@@ -1686,14 +1686,14 @@ class SwapServiceClass {
             method: 'wallet_addEthereumChain',
             params: [{
               chainId: '0x' + targetChainId.toString(16),
-              chainName: 'Somnia Mainnet',
-              rpcUrls: ['https://api.infra.mainnet.somnia.network'],
+              chainName: 'Avalanche C-Chain',
+              rpcUrls: ['https://api.avax.network/ext/bc/C/rpc'],
               nativeCurrency: {
-                name: 'Somnia Token',
-                symbol: 'SOMI',
+                name: 'Avalanche',
+                symbol: 'AVAX',
                 decimals: 18
               },
-              blockExplorerUrls: ['https://explorer.somnia.network']
+              blockExplorerUrls: ['https://snowtrace.io']
             }]
           });
         } else {
@@ -1709,7 +1709,7 @@ class SwapServiceClass {
     const amountIn = ethers.parseUnits(amount.toString(), 18);
 
     // Check WSOMI balance
-    const provider = new ethers.JsonRpcProvider('https://api.infra.mainnet.somnia.network');
+    const provider = new ethers.JsonRpcProvider('https://api.avax.network/ext/bc/C/rpc');
     const balance = await weth9Contract.balanceOf(userAddress);
     if (balance < amountIn) {
       throw new Error('Insufficient WSOMI balance');

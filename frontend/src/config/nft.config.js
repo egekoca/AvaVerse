@@ -4,13 +4,13 @@
  */
 
 export const NFT_CONFIG = {
-  // Somnia Mainnet
+  // Avalanche C-Chain Mainnet
   mainnet: {
     contractAddress: '0xf501A383Aa92bA00bb37A561E568470BcD9af205',
-    chainId: 5031,
-    network: 'Somnia Mainnet',
-    rpcUrl: 'https://api.infra.mainnet.somnia.network',
-    explorer: 'https://explorer.somnia.network',
+    chainId: 43114,
+    network: 'Avalanche C-Chain',
+    rpcUrl: 'https://api.avax.network/ext/bc/C/rpc',
+    explorer: 'https://snowtrace.io',
     baseURI: 'https://somiverse.fun/api/nft/',
     maxSupply: 0 // 0 = unlimited
   },

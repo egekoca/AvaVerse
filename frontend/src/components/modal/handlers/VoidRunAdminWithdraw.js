@@ -33,7 +33,7 @@ function formatSomi(wei) {
 }
 
 function getExplorerTxUrl(hash) {
-  return `https://explorer.somnia.network/tx/${hash}`;
+  return `https://snowtrace.io/tx/${hash}`;
 }
 
 export function getVoidRunAdminWithdrawHtml() {
@@ -140,11 +140,11 @@ export function initVoidRunAdminWithdraw(modal) {
     if (window.ethereum?.request) {
       const chainIdHex = await window.ethereum.request({ method: 'eth_chainId' });
       const currentChainId = parseInt(chainIdHex, 16);
-      if (currentChainId !== 5031) {
+      if (currentChainId !== 43114) {
         try {
           await window.ethereum.request({
             method: 'wallet_switchEthereumChain',
-            params: [{ chainId: '0x' + (5031).toString(16) }],
+            params: [{ chainId: '0x' + (43114).toString(16) }],
           });
         } catch (switchError) {
           if (switchError?.code === 4902) {
@@ -152,14 +152,14 @@ export function initVoidRunAdminWithdraw(modal) {
               method: 'wallet_addEthereumChain',
               params: [{
                 chainId: '0x' + (5031).toString(16),
-                chainName: 'Somnia Mainnet',
-                rpcUrls: ['https://api.infra.mainnet.somnia.network'],
-                nativeCurrency: { name: 'Somnia Token', symbol: 'SOMI', decimals: 18 },
-                blockExplorerUrls: ['https://explorer.somnia.network'],
+                chainName: 'Avalanche C-Chain',
+                rpcUrls: ['https://api.avax.network/ext/bc/C/rpc'],
+                nativeCurrency: { name: 'Avalanche', symbol: 'AVAX', decimals: 18 },
+                blockExplorerUrls: ['https://snowtrace.io'],
               }],
             });
           } else {
-            throw new Error('Please switch to Somnia Mainnet in your wallet');
+            throw new Error('Please switch to Avalanche C-Chain in your wallet');
           }
         }
       }

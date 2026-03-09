@@ -317,12 +317,12 @@ export class VoidRunHandler {
             </div>
             <div class="voidrun-bet-section">
               <div class="voidrun-bet-label-wrap">
-                <img src="/SomniaNoBackGround.png" class="voidrun-bet-logo" alt="SOMI" />
+                <img src="/avapng.png" class="voidrun-bet-logo" alt="SOMI" />
                 <label class="voidrun-bet-label" for="voidrun-bet-amount">Bet (SOMI)</label>
               </div>
               <div class="voidrun-bet-row">
                 <input type="text" id="voidrun-bet-amount" inputmode="decimal" value="${this.lastBetAmount != null && parseFloat(this.lastBetAmount) >= 1 ? String(this.lastBetAmount) : '1'}" placeholder="1" />
-                ${['1', '5', '10'].map((amt, i) => `<button type="button" class="voidrun-bet-btn${i === 0 ? ' active' : ''}" data-bet="${amt}"><span class="voidrun-bet-amt">${amt} SOMI</span> <img src="/SomniaNoBackGround.png" class="voidrun-bet-btn-logo" alt="" aria-hidden="true" /></button>`).join('')}
+                ${['1', '5', '10'].map((amt, i) => `<button type="button" class="voidrun-bet-btn${i === 0 ? ' active' : ''}" data-bet="${amt}"><span class="voidrun-bet-amt">${amt} SOMI</span> <img src="/avapng.png" class="voidrun-bet-btn-logo" alt="" aria-hidden="true" /></button>`).join('')}
                 <button type="button" class="voidrun-shuffle-btn" id="voidrun-preview-shuffle" data-action="voidrun-preview-shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>Shuffle</button>
               </div>
               <div id="voidrun-max-bet-hint" style="font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px;">Max bet: loading…</div>

@@ -20,6 +20,8 @@ import { AdminModal } from './components/AdminModal.js';
 import { HowToPlayModal } from './components/HowToPlayModal.js';
 import { initConsoleSecurity } from './utils/logger.js';
 import { getVoidRunAdminWithdrawHtml, initVoidRunAdminWithdraw } from './components/modal/handlers/VoidRunAdminWithdraw.js';
+import { DashboardView } from './components/DashboardView.js';
+import { canAccessDashboard } from './services/DashboardService.js';
 
 async function main() {
   // SECURITY: prevent leaking wallet/profile/user ids in console by default
@@ -52,6 +54,31 @@ async function main() {
 
   await game.init();
   game.start();
+
+  // Dashboard (statistics) – full-screen view at #/dashboard for allowed wallets only
+  const dashboardContainer = document.createElement('div');
+  dashboardContainer.id = 'dashboard-container';
+  dashboardContainer.className = 'dashboard-container hidden';
+  document.body.appendChild(dashboardContainer);
+  const dashboardView = new DashboardView(dashboardContainer);
+
+  function applyDashboardRoute() {
+    const hash = (window.location.hash || '').toLowerCase();
+    const isDashboard = hash === '#/dashboard';
+    const allowed = canAccessDashboard(header.account);
+    if (isDashboard && allowed) {
+      dashboardContainer.classList.remove('hidden');
+      dashboardView.show();
+      if (dailyQuestPanel) dailyQuestPanel.hide();
+    } else {
+      dashboardContainer.classList.add('hidden');
+      dashboardView.hide();
+      if (dailyQuestPanel) dailyQuestPanel.show();
+      if (isDashboard && !allowed) window.location.hash = '';
+    }
+  }
+  window.addEventListener('hashchange', applyDashboardRoute);
+  applyDashboardRoute();
 
   function openVoidRunTreasuryWithdraw() {
     try {

@@ -1,6 +1,6 @@
 /**
  * Loader Component
- * Loading screen with SomiVerse logo
+ * Loading screen with AvaVerse logo
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -22,7 +22,7 @@ export class Loader {
     this.element.innerHTML = `
       <div class="loader-bg"></div>
       <div class="loader-content">
-        <img src="/Somi.png" alt="SomiVerse" class="loader-logo" style="display: block; width: 400px; max-width: 80vw; height: auto; margin-bottom: 20px;" />
+        <img src="/avapng.png" alt="AvaVerse" class="loader-logo" style="display: block; width: 400px; max-width: 80vw; height: auto; margin-bottom: 20px;" />
         <div class="loader-text">CONNECTING TO SYSTEM...</div>
         <div class="loader-bar-container" style="display: flex; align-items: center; justify-content: center; gap: 20px;">
           <div id="loader-3d-container" style="width: 60px; height: 60px; position: relative; flex-shrink: 0;"></div>
@@ -39,7 +39,7 @@ export class Loader {
     const img = this.element.querySelector('.loader-logo');
     if (img) {
       img.onerror = () => {
-        console.error('Failed to load Somi.png');
+        console.error('Failed to load avapng.png');
       };
       img.onload = () => {
         // Intentionally no console logs (avoid noisy output in user console)

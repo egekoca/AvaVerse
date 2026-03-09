@@ -43,10 +43,10 @@ export async function generateSwapContent(walletAddress = null) {
   const toTokenInfo = SWAP_CONFIG.tokenInfo[defaultTo] || {};
   
   // Determine logo URLs
-  const fromLogo = fromTokenInfo.logo || '/somniablack.png';
-  const fromChainLogo = fromTokenInfo.chainLogo || '/somniablack.png';
-  const toLogo = toTokenInfo.logo || '/somniablack.png';
-  const toChainLogo = toTokenInfo.chainLogo || '/somniablack.png';
+  const fromLogo = fromTokenInfo.logo || '/avapng.png';
+  const fromChainLogo = fromTokenInfo.chainLogo || '/avapng.png';
+  const toLogo = toTokenInfo.logo || '/avapng.png';
+  const toChainLogo = toTokenInfo.chainLogo || '/avapng.png';
   
   // Check if testnet (for grayscale effect)
   const fromIsTestnet = fromTokenInfo.network === 'testnet';
@@ -110,7 +110,7 @@ export async function generateSwapContent(walletAddress = null) {
         width: 44px;
         height: 44px;
         border-radius: 50%;
-        background: var(--token-icon, url('/somniablack.png')) center/cover no-repeat;
+        background: var(--token-icon, url('/avapng.png')) center/cover no-repeat;
         filter: ${fromIsTestnet ? 'grayscale(0.7) brightness(0.8)' : 'none'};
       }
       .swap-token-icon .badge {
@@ -118,7 +118,7 @@ export async function generateSwapContent(walletAddress = null) {
         width: 18px;
         height: 18px;
         border-radius: 50%;
-        background: var(--chain-icon, url('/somniablack.png')) center/cover no-repeat;
+        background: var(--chain-icon, url('/avapng.png')) center/cover no-repeat;
         bottom: -2px;
         right: -2px;
         border: 2px solid #0d0a14;
@@ -780,7 +780,7 @@ export function generateLendingContent(walletAddress = null) {
           </div>
           <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px;">
             <div style="width: 24px; height: 24px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3);">
-              <img src="/somniablack.png" alt="WSOMI" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+              <img src="/avapng.png" alt="WSOMI" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
             </div>
             <span style="font-weight: bold; color: #fff;">WSOMI</span>
           </div>
@@ -870,7 +870,7 @@ export function generateLendingContent(walletAddress = null) {
         <div class="position-row" style="display: flex; align-items: center; gap: 15px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 4px;">
           <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
             <div style="width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3);">
-              <img src="/somniablack.png" alt="SOMI" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+              <img src="/avapng.png" alt="SOMI" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
             </div>
             <div>
               <div style="font-weight: bold; color: #fff; font-size: 1em;">SOMI</div>
@@ -1690,14 +1690,14 @@ export async function generateBridgeContent(walletAddress = null) {
         width: 44px;
         height: 44px;
         border-radius: 50%;
-        background: var(--token-icon, url('/somniablack.png')) center/cover no-repeat;
+        background: var(--token-icon, url('/avapng.png')) center/cover no-repeat;
       }
       .bridge-token-icon .badge {
         position: absolute;
         width: 18px;
         height: 18px;
         border-radius: 50%;
-        background: var(--chain-icon, url('/somniablack.png')) center/cover no-repeat;
+        background: var(--chain-icon, url('/avapng.png')) center/cover no-repeat;
         bottom: -2px;
         right: -2px;
         border: 2px solid #0d0a14;
@@ -1707,14 +1707,14 @@ export async function generateBridgeContent(walletAddress = null) {
         width: 44px;
         height: 44px;
         border-radius: 50%;
-        background: var(--token-icon, url('/somniablack.png')) center/cover no-repeat;
+        background: var(--token-icon, url('/avapng.png')) center/cover no-repeat;
       }
       .bridge-token-icon .badge {
         position: absolute;
         width: 18px;
         height: 18px;
         border-radius: 50%;
-        background: var(--chain-icon, url('/somniablack.png')) center/cover no-repeat;
+        background: var(--chain-icon, url('/avapng.png')) center/cover no-repeat;
         bottom: -2px;
         right: -2px;
         border: 2px solid #0d0a14;
@@ -1815,11 +1815,11 @@ export async function generateBridgeContent(walletAddress = null) {
       <div class="bridge-card">
         <div class="bridge-row">
           <span class="bridge-label">Buy</span>
-          <div class="bridge-token-btn" style="cursor: default; gap: 10px; --token-icon:url('/somniablack.png'); --chain-icon:url('/somniablack.png');">
+          <div class="bridge-token-btn" style="cursor: default; gap: 10px; --token-icon:url('/avapng.png'); --chain-icon:url('/avapng.png');">
             <div class="bridge-token-icon"><div class="badge"></div></div>
             <div style="display:flex;flex-direction:column;gap:2px;">
               <span>SOMI</span>
-              <small class="bridge-chain">Somnia</small>
+              <small class="bridge-chain">Avalanche</small>
             </div>
           </div>
         </div>
@@ -1834,7 +1834,7 @@ export async function generateBridgeContent(walletAddress = null) {
       <button class="primary-btn bridge-btn" ${buttonDisabled} data-action="bridge">
         <span class="btn-text">${buttonText}</span>
       </button>
-      <div class="bridge-footer">Bridge assets to Somnia Mainnet (SOMI)</div>
+      <div class="bridge-footer">Bridge assets to Avalanche Mainnet (AVAX)</div>
     </div>
 
   `;

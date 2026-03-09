@@ -1,18 +1,25 @@
 /**
- * Network guard for SomiVerse: all building transactions must run on Somnia Mainnet.
+ * Network guard for AvaVerse: all building transactions must run on Avalanche C-Chain Mainnet.
  * Use before any building interaction and on wallet connect/sign-in.
  */
 
-export const SOMNIA_MAINNET_CHAIN_ID = 5031;
-export const SOMNIA_MAINNET_RPC = 'https://api.infra.mainnet.somnia.network';
-export const SOMNIA_MAINNET_EXPLORER = 'https://explorer.somnia.network';
+export const AVALANCHE_MAINNET_CHAIN_ID = 43114;
+export const AVALANCHE_MAINNET_RPC = 'https://api.avax.network/ext/bc/C/rpc';
+export const AVALANCHE_MAINNET_EXPLORER = 'https://snowtrace.io';
+
+/** @deprecated Use AVALANCHE_MAINNET_* and ensureAvalancheMainnet */
+export const SOMNIA_MAINNET_CHAIN_ID = AVALANCHE_MAINNET_CHAIN_ID;
+/** @deprecated */
+export const SOMNIA_MAINNET_RPC = AVALANCHE_MAINNET_RPC;
+/** @deprecated */
+export const SOMNIA_MAINNET_EXPLORER = AVALANCHE_MAINNET_EXPLORER;
 
 /**
- * Ensure the user's wallet is on Somnia Mainnet. If not, try to switch; if chain missing, add it.
+ * Ensure the user's wallet is on Avalanche C-Chain Mainnet. If not, try to switch; if chain missing, add it.
  * @returns {Promise<void>}
  * @throws {Error} If no wallet, or user rejects switch/add, or switch fails
  */
-export async function ensureSomniaMainnet() {
+export async function ensureAvalancheMainnet() {
   if (typeof window === 'undefined' || !window.ethereum) {
     throw new Error('No wallet detected. Please install MetaMask.');
   }
@@ -20,35 +27,40 @@ export async function ensureSomniaMainnet() {
   const chainIdHex = await window.ethereum.request({ method: 'eth_chainId' });
   const currentChainId = parseInt(chainIdHex, 16);
 
-  if (currentChainId === SOMNIA_MAINNET_CHAIN_ID) {
+  if (currentChainId === AVALANCHE_MAINNET_CHAIN_ID) {
     return;
   }
 
   try {
     await window.ethereum.request({
       method: 'wallet_switchEthereumChain',
-      params: [{ chainId: '0x' + SOMNIA_MAINNET_CHAIN_ID.toString(16) }]
+      params: [{ chainId: '0x' + AVALANCHE_MAINNET_CHAIN_ID.toString(16) }]
     });
   } catch (switchError) {
     if (switchError?.code === 4902) {
       await window.ethereum.request({
         method: 'wallet_addEthereumChain',
         params: [{
-          chainId: '0x' + SOMNIA_MAINNET_CHAIN_ID.toString(16),
-          chainName: 'Somnia Mainnet',
-          rpcUrls: [SOMNIA_MAINNET_RPC],
+          chainId: '0x' + AVALANCHE_MAINNET_CHAIN_ID.toString(16),
+          chainName: 'Avalanche C-Chain',
+          rpcUrls: [AVALANCHE_MAINNET_RPC],
           nativeCurrency: {
-            name: 'Somnia Token',
-            symbol: 'SOMI',
+            name: 'Avalanche',
+            symbol: 'AVAX',
             decimals: 18
           },
-          blockExplorerUrls: [SOMNIA_MAINNET_EXPLORER]
+          blockExplorerUrls: [AVALANCHE_MAINNET_EXPLORER]
         }]
       });
     } else {
-      throw new Error('Please switch to Somnia Mainnet in your wallet to use this feature.');
+      throw new Error('Please switch to Avalanche C-Chain in your wallet to use this feature.');
     }
   }
+}
+
+/** @deprecated Use ensureAvalancheMainnet */
+export async function ensureSomniaMainnet() {
+  return ensureAvalancheMainnet();
 }
 
 /**
@@ -66,9 +78,9 @@ export async function hasWalletConnected() {
 }
 
 /**
- * Ensure wallet is connected and on Somnia Mainnet. Use before building transactions.
+ * Ensure wallet is connected and on Avalanche C-Chain Mainnet. Use before building transactions.
  * @returns {Promise<string>} Connected account address (lowercase)
- * @throws {Error} If no wallet or not on Somnia Mainnet (after attempt to switch/add)
+ * @throws {Error} If no wallet or not on Avalanche Mainnet (after attempt to switch/add)
  */
 export async function ensureWalletAndSomniaMainnet() {
   if (typeof window === 'undefined' || !window.ethereum) {
@@ -78,6 +90,6 @@ export async function ensureWalletAndSomniaMainnet() {
   if (!Array.isArray(accounts) || accounts.length === 0) {
     throw new Error('Please connect your wallet first.');
   }
-  await ensureSomniaMainnet();
+  await ensureAvalancheMainnet();
   return accounts[0].toLowerCase();
 }

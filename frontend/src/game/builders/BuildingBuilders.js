@@ -228,40 +228,34 @@ export function buildLendingTower(group) {
     group.add(line);
   }
 
-  // Somnia Logo (3D GLB model) - Rotating
+  // AvaVerse logo (Avalanche) - Rotating plane with texture
   const logoContainer = new THREE.Group();
   logoContainer.position.y = 60;
   group.add(logoContainer);
-  
-  // Load Somnia 3D logo
-  gltfLoader.load('/base.glb', (gltf) => {
-    const model = gltf.scene;
-    
-    // Scale and position the model
-    model.scale.set(12, 12, 12);
-    
-    // Make all meshes glow with pink/magenta color
-    model.traverse((child) => {
-      if (child.isMesh) {
-        child.material = new THREE.MeshBasicMaterial({ 
-          color: 0xff0088, 
-          fog: false 
-        });
-        child.frustumCulled = false;
-      }
+
+  const texLoader = new THREE.TextureLoader();
+  texLoader.load('/avapng.png', (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const logoSize = 20;
+    const geometry = new THREE.PlaneGeometry(logoSize, logoSize);
+    const material = new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      side: THREE.DoubleSide,
+      fog: false
     });
-    
-    logoContainer.add(model);
-  }, undefined, (error) => {
-    console.error('Error loading Somnia logo:', error);
-    // Fallback: create simple torus if GLB fails to load
+    const logo = new THREE.Mesh(geometry, material);
+    logo.frustumCulled = false;
+    logoContainer.add(logo);
+  }, undefined, (err) => {
+    console.error('Error loading AvaVerse logo:', err);
     const fallback = new THREE.Mesh(
       new THREE.TorusGeometry(8, 1.5, 16, 48),
       new THREE.MeshBasicMaterial({ color: 0xff0088, fog: false })
     );
     logoContainer.add(fallback);
   });
-  
+
   group.userData.animItem = logoContainer;
 
   // "LEND" text on building surface (single face)
@@ -669,26 +663,28 @@ export function buildGameHouse(group) {
   setAlwaysVisible(topRing);
   group.add(topRing);
 
-  // Somnia Logo (3D GLB model) - Rotating, gold version
+  // AvaVerse logo (Avalanche) - Rotating, gold-tinted plane
   const logoContainer = new THREE.Group();
   logoContainer.position.y = towerHeight + middleHeight + topHeight + 5;
   group.add(logoContainer);
 
-  gltfLoader.load('/base.glb', (gltf) => {
-    const model = gltf.scene;
-    model.scale.set(7, 7, 7);
-    model.traverse((child) => {
-      if (child.isMesh) {
-        child.material = new THREE.MeshBasicMaterial({
-          color: 0xffaa00,
-          fog: false
-        });
-        child.frustumCulled = false;
-      }
+  const texLoaderGame = new THREE.TextureLoader();
+  texLoaderGame.load('/avapng.png', (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const logoSize = 14;
+    const geometry = new THREE.PlaneGeometry(logoSize, logoSize);
+    const material = new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      side: THREE.DoubleSide,
+      fog: false,
+      color: 0xffdd88
     });
-    logoContainer.add(model);
-  }, undefined, (error) => {
-    console.error('Error loading Somnia logo for Game House:', error);
+    const logo = new THREE.Mesh(geometry, material);
+    logo.frustumCulled = false;
+    logoContainer.add(logo);
+  }, undefined, (err) => {
+    console.error('Error loading AvaVerse logo for Game House:', err);
     const fallback = new THREE.Mesh(
       new THREE.TorusGeometry(5, 1, 16, 48),
       new THREE.MeshBasicMaterial({ color: 0xffaa00, fog: false })

@@ -48,7 +48,7 @@ export class NetworkManager {
     // If switching to mainnet, try to switch wallet network
     if (targetNetwork === 'mainnet') {
       try {
-        const targetChainId = 5031;
+        const targetChainId = 43114;
         if (window.ethereum) {
           const chainIdHex = await window.ethereum.request({ method: 'eth_chainId' });
           const currentChainId = parseInt(chainIdHex, 16);
@@ -65,14 +65,14 @@ export class NetworkManager {
                   method: 'wallet_addEthereumChain',
                   params: [{
                     chainId: '0x' + targetChainId.toString(16),
-                    chainName: 'Somnia Mainnet',
-                    rpcUrls: ['https://api.infra.mainnet.somnia.network'],
+                    chainName: 'Avalanche C-Chain',
+                    rpcUrls: ['https://api.avax.network/ext/bc/C/rpc'],
                     nativeCurrency: {
-                      name: 'Somnia Token',
-                      symbol: 'SOMI',
+                      name: 'Avalanche',
+                      symbol: 'AVAX',
                       decimals: 18
                     },
-                    blockExplorerUrls: ['https://explorer.somnia.network']
+                    blockExplorerUrls: ['https://snowtrace.io']
                   }]
                 });
               } else {

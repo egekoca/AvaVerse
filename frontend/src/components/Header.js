@@ -83,7 +83,7 @@ export class Header {
     this.element.id = 'game-header';
     this.element.innerHTML = `
       <div class="header-left">
-        <img src="/Somi.png" alt="SomiVerse" class="header-logo" />
+        <img src="/avapng.png" alt="AvaVerse" class="header-logo" />
       </div>
       <div class="header-center"></div>
       <div class="header-right">
@@ -141,6 +141,14 @@ export class Header {
             </svg>
             <span class="nav-label">Admin</span>
           </button>
+          <button type="button" class="header-statistics-btn hidden" id="header-statistics" title="Statistics Dashboard" aria-label="Statistics Dashboard">
+            <svg class="header-statistics-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6" y1="20" x2="6" y2="14"/>
+            </svg>
+            <span class="nav-label">Statistics</span>
+          </button>
           <div class="wallet-section">
             <button class="wallet-button" id="header-connect">
               <span class="wallet-text">CONNECT WALLET</span>
@@ -181,6 +189,10 @@ export class Header {
 
     // Admin icon: open admin panel
     this.element.querySelector('#header-admin').addEventListener('click', () => this.openAdminPanel());
+
+    // Statistics icon: open dashboard (allowed wallets only)
+    const statsBtn = this.element.querySelector('#header-statistics');
+    if (statsBtn) statsBtn.addEventListener('click', () => { window.location.hash = '#/dashboard'; });
 
     // Profile icon: open My Profile
     this.element.querySelector('#header-profile').addEventListener('click', () => this.openProfile());
@@ -412,8 +424,9 @@ export class Header {
               detail: { account: accounts[0], profile, somName: this.somName } 
             }));
 
-            // Update admin icon visibility
+            // Update admin and statistics icon visibility
             this.updateAdminIcon(accounts[0]);
+            this.updateStatisticsIcon(accounts[0]);
           } else {
             // No valid session or wallet changed - user needs to connect and sign again
             if (this.isConnected) {
@@ -769,8 +782,9 @@ export class Header {
         detail: { account, profile, somName: this.somName } 
       }));
 
-      // Update admin icon visibility
+      // Update admin and statistics icon visibility
       this.updateAdminIcon(account);
+      this.updateStatisticsIcon(account);
       
       return;
     }
@@ -858,8 +872,9 @@ export class Header {
         detail: { account, profile, somName: this.somName, isNewUser: !!authData.isNewUser } 
       }));
 
-      // Update admin icon visibility
+      // Update admin and statistics icon visibility
       this.updateAdminIcon(account);
+      this.updateStatisticsIcon(account);
     } catch (error) {
       console.error('Authentication failed:', error);
       
@@ -919,9 +934,11 @@ export class Header {
     
     this.element.querySelector('#header-wallet-info').classList.add('hidden');
 
-    // Hide admin icon
+    // Hide admin and statistics icons
     const adminBtn = this.element.querySelector('#header-admin');
     if (adminBtn) adminBtn.classList.add('hidden');
+    const statisticsBtn = this.element.querySelector('#header-statistics');
+    if (statisticsBtn) statisticsBtn.classList.add('hidden');
 
     ProfileService.clearCurrentProfile();
 
@@ -987,6 +1004,18 @@ export class Header {
   openCostumeMarket() {
     if (!this.marketModal || !this.account) return;
     this.marketModal.open(this.account);
+  }
+
+  async updateStatisticsIcon(account) {
+    const btn = this.element.querySelector('#header-statistics');
+    if (!btn || !account) return;
+    try {
+      const { canAccessDashboard } = await import('../services/DashboardService.js');
+      const show = canAccessDashboard(account);
+      btn.classList.toggle('hidden', !show);
+    } catch {
+      btn.classList.add('hidden');
+    }
   }
 
   async updateAdminIcon(account) {

@@ -53,7 +53,7 @@ export class AuthController {
       
       // Generate SIWE-compliant message
       const timestamp = new Date().toISOString();
-      const message = `Welcome to SomiVerse!
+      const message = `Welcome to AvaVerse!
 
 Please sign this message to authenticate.
 

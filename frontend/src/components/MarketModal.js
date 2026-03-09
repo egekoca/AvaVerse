@@ -42,7 +42,7 @@ export class MarketModal {
         <div class="market-modal-header">
           <h2 class="market-modal-title">COSTUME MARKET</h2>
           <div class="market-modal-balance">
-            <img src="/SomniaNoBackGround.png" class="market-modal-balance-logo" alt="SOMI" onerror="this.style.display='none'" />
+            <img src="/avapng.png" class="market-modal-balance-logo" alt="AVAX" onerror="this.style.display='none'" />
             <span class="market-modal-balance-label">Balance</span>
             <span class="market-modal-balance-value">— SOMI</span>
           </div>
@@ -158,7 +158,7 @@ export class MarketModal {
         ? '<div class="market-costume-action"><span class="market-costume-purchased">Purchased</span></div>'
         : `<div class="market-costume-action">
              <div class="market-costume-price-row">
-               <img src="/SomniaNoBackGround.png" class="market-costume-somi-logo" alt="SOMI" onerror="this.style.display='none'" />
+               <img src="/avapng.png" class="market-costume-somi-logo" alt="AVAX" onerror="this.style.display='none'" />
                <span class="market-costume-price-amount">${item.price} SOMI</span>
                <button type="button" class="market-costume-buy-btn">Buy</button>
              </div>

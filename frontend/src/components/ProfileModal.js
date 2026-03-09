@@ -687,7 +687,7 @@ export class ProfileModal {
           Unlock the legendary crystal costume with crown, aura, shoulder orbs, and particle effects.
         </p>
         <div class="legendary-purchase-price">
-          <img src="/SomniaNoBackGround.png" class="legendary-somi-logo" alt="SOMI" onerror="this.style.display='none'" />
+          <img src="/avapng.png" class="legendary-somi-logo" alt="AVAX" onerror="this.style.display='none'" />
           <span id="legendary-price-label">0.1 SOMI</span>
         </div>
         <button class="legendary-purchase-btn" id="legendary-buy-btn">Purchase</button>
@@ -1548,7 +1548,7 @@ export class ProfileModal {
               
               if (metadata) {
                 // Validate and sanitize image URL
-                let imageUrl = '/Somi.png'; // Default fallback
+                let imageUrl = '/avapng.png'; // Default fallback
                 if (metadata.image) {
                   try {
                     // Check if it's a valid absolute URL
@@ -1567,7 +1567,7 @@ export class ProfileModal {
                     }
                   } catch (e) {
                     // Invalid URL, use fallback
-                    imageUrl = '/Somi.png';
+                    imageUrl = '/avapng.png';
                   }
                 }
                 
@@ -1582,7 +1582,7 @@ export class ProfileModal {
               return {
                 id: tokenId,
                 name: `NFT #${tokenId}`,
-                image: '/Somi.png',
+                image: '/avapng.png',
                 description: '',
                 attributes: []
               };
@@ -1591,7 +1591,7 @@ export class ProfileModal {
               return {
                 id: tokenId,
                 name: `NFT #${tokenId}`,
-                image: '/Somi.png',
+                image: '/avapng.png',
                 description: '',
                 attributes: []
               };
@@ -1627,7 +1627,7 @@ export class ProfileModal {
       noNfts.style.display = 'none';
       nftGrid.innerHTML = nfts.map(nft => {
         // Validate and sanitize image URL
-        let imageUrl = '/Somi.png'; // Default fallback
+        let imageUrl = '/avapng.png'; // Default fallback
         if (nft.image) {
           try {
             // Check if it's a valid URL
@@ -1638,7 +1638,7 @@ export class ProfileModal {
             }
           } catch (e) {
             // Invalid URL, use fallback
-            imageUrl = '/Somi.png';
+            imageUrl = '/avapng.png';
           }
         }
         
@@ -1646,7 +1646,7 @@ export class ProfileModal {
         return `
           <div class="nft-item" title="${name}">
             <div class="nft-icon" style="background-image: url('${imageUrl}'); background-size: cover; background-position: center;">
-              ${imageUrl === '/Somi.png' ? '◆' : ''}
+              ${imageUrl === '/avapng.png' ? '◆' : ''}
             </div>
             <div class="nft-name">${name}</div>
           </div>

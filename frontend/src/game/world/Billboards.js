@@ -24,7 +24,7 @@ export class Billboards {
     
     try {
       const logoTexture = await new Promise((resolve, reject) => {
-        textureLoader.load('/Somi.png', resolve, undefined, reject);
+        textureLoader.load('/avapng.png', resolve, undefined, reject);
       });
       
       logoTexture.colorSpace = THREE.SRGBColorSpace;

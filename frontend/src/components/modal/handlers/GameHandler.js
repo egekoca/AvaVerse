@@ -67,7 +67,7 @@ export class GameHandler {
         const balance = await SwapService.getTokenBalance('SOMI', addr);
         const text = this.formatBalanceText(balance);
         this.modal.setHeaderCenter(
-          `<span class="modal-header-balance-wrap"><img src="/SomniaNoBackGround.png" alt="Somnia" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span id="game-house-balance" class="somi-balance">${text} SOMI</span></span>`
+          `<span class="modal-header-balance-wrap"><img src="/avapng.png" alt="Avalanche" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span id="game-house-balance" class="somi-balance">${text} SOMI</span></span>`
         );
       } catch (e) {
         this.modal.setHeaderCenter('');
@@ -116,7 +116,7 @@ export class GameHandler {
     const deltaStr = `${isWin ? '+' : '-'}${formattedAbs}`;
     const deltaClass = isWin ? 'game-house-balance-delta game-house-balance-delta--win' : 'game-house-balance-delta game-house-balance-delta--loss';
 
-    const newHtml = `<span class="modal-header-balance-wrap"><img src="/SomniaNoBackGround.png" alt="Somnia" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span id="game-house-balance" class="somi-balance">${displayBalance} SOMI</span> <span class="${deltaClass}">${deltaStr} SOMI</span></span>`;
+    const newHtml = `<span class="modal-header-balance-wrap"><img src="/avapng.png" alt="Avalanche" class="modal-header-balance-logo" /><span class="modal-header-balance-label">Balance</span> <span id="game-house-balance" class="somi-balance">${displayBalance} SOMI</span> <span class="${deltaClass}">${deltaStr} SOMI</span></span>`;
     this.modal.setHeaderCenter(newHtml);
 
     const removeDelta = () => {
@@ -368,14 +368,14 @@ export class GameHandler {
           <button class="back-btn" data-action="back-to-games">← BACK</button>
           <div class="coin-bet-section">
             <div class="coin-bet-label-wrap">
-              <img src="/SomniaNoBackGround.png" class="coin-bet-logo" alt="SOMI" />
+              <img src="/avapng.png" class="coin-bet-logo" alt="SOMI" />
               <label class="coin-bet-label">Bet (SOMI)</label>
             </div>
             <div class="coin-bet-row">
               <input id="coin-bet-amount" class="coin-bet-input" value="1" placeholder="1" />
-              <button type="button" class="coin-bet-btn active" data-bet="1"><span>1 SOMI</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
-              <button type="button" class="coin-bet-btn" data-bet="5"><span>5 SOMI</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
-              <button type="button" class="coin-bet-btn" data-bet="10"><span>10 SOMI</span> <img src="/SomniaNoBackGround.png" class="coin-bet-btn-logo" alt="" /></button>
+              <button type="button" class="coin-bet-btn active" data-bet="1"><span>1 SOMI</span> <img src="/avapng.png" class="coin-bet-btn-logo" alt="" /></button>
+              <button type="button" class="coin-bet-btn" data-bet="5"><span>5 SOMI</span> <img src="/avapng.png" class="coin-bet-btn-logo" alt="" /></button>
+              <button type="button" class="coin-bet-btn" data-bet="10"><span>10 SOMI</span> <img src="/avapng.png" class="coin-bet-btn-logo" alt="" /></button>
             </div>
             <div id="coin-max-bet-hint" style="font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px;">Max bet: loading…</div>
             <div id="coin-payout" style="font-size:12px;color:rgba(255,255,255,0.7);margin-top:6px;">Win payout: — SOMI</div>

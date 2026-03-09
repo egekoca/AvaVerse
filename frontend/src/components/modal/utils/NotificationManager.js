@@ -287,7 +287,7 @@ export class NotificationManager {
    * @param {string} txHash - Transaction hash
    */
   static showTxLink(txHash) {
-    const explorerUrl = `https://explorer.somnia.network/tx/${txHash}`;
+    const explorerUrl = `https://snowtrace.io/tx/${txHash}`;
     const footer = document.querySelector('.modal-footer');
     if (!footer) return;
 
