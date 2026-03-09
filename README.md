@@ -1,8 +1,8 @@
-# SomiVerse
+# AvaVerse
 
 <div align="center">
 
-![SomiVerse](https://img.shields.io/badge/SomiVerse-3D%20Metaverse-blue?style=for-the-badge)
+![AvaVerse](https://img.shields.io/badge/SomiVerse-3D%20Metaverse-blue?style=for-the-badge)
 ![Three.js](https://img.shields.io/badge/Three.js-0.160.0-black?style=flat-square&logo=three.js)
 ![Ethers.js](https://img.shields.io/badge/Ethers.js-6.9.0-blue?style=flat-square)
 ![Express](https://img.shields.io/badge/Express-4.18.2-green?style=flat-square&logo=express)
@@ -17,7 +17,7 @@
 
 ## 🎮 Overview
 
-SomiVerse is a cutting-edge browser-based 3D metaverse game that seamlessly combines immersive cyberpunk aesthetics with real blockchain functionality. Players navigate a futuristic cityscape, interact with various buildings to perform DeFi operations, mint NFTs, register domains, play casino games, and earn experience points through on-chain activities.
+Avaverse is a cutting-edge browser-based 3D metaverse game that seamlessly combines immersive cyberpunk aesthetics with real blockchain functionality. Players navigate a futuristic cityscape, interact with various buildings to perform DeFi operations, mint NFTs, register domains, play casino games, and earn experience points through on-chain activities.
 
 ### Key Highlights
 
